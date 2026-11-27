@@ -19,6 +19,9 @@ internal sealed class MoodleSection(SettingsPage page, SettingsContext context)
         page.MoodleSave.Click += async (_, _) => await SaveAsync();
     }
 
+    /// <summary>Relit l'adresse enregistrée (elle a pu changer hors des réglages).</summary>
+    public void Reload() => page.MoodleUrlField.Text = context.Config.Moodle.Url;
+
     private async Task SaveAsync()
     {
         context.Config.Moodle.Url = page.MoodleUrlField.Text.Trim();

@@ -19,6 +19,7 @@ public partial class SettingsPage : UserControl
     private readonly SettingsContext _context;
     private readonly KeysSection _keys;
     private readonly EntSection _ent;
+    private readonly MoodleSection _moodle;
     private readonly VoiceSection _voice;
     private readonly WakeSection _wake;
     private readonly HotkeySection _hotkey;
@@ -33,6 +34,7 @@ public partial class SettingsPage : UserControl
             appearanceChanged, wake, wakeToggled, mcp);
         _keys = new KeysSection(this, _context);
         _ent = new EntSection(this, _context);
+        _moodle = new MoodleSection(this, _context);
         _voice = new VoiceSection(this, _context);
         _wake = new WakeSection(this, _context);
         _hotkey = new HotkeySection(this, _context);
@@ -40,10 +42,13 @@ public partial class SettingsPage : UserControl
 
         _context.KeysChanged += () => KeysChanged?.Invoke();
 
+        // L'ordre compte : l'ENT remplit le prénom et la classe quand ils sont
+        // vides, puis l'identité imposé ce que l'élève a saisi lui-même. Une
+        // identité posée avant l'ENT écraserait ce que l'ENT venait d'apporter.
+        _ent.Bind();
         new IdentitySection(this, _context).Bind();
         _keys.Bind();
-        _ent.Bind();
-        new MoodleSection(this, _context).Bind();
+        _moodle.Bind();
         _voice.Bind();
         new AppearanceSection(this, _context).Bind();
         new ComputerSection(this, _context).Bind();
@@ -55,12 +60,20 @@ public partial class SettingsPage : UserControl
 
     public event Action? KeysChanged;
 
+    /// <summary>Les services et les rappels partagés par les sections (tests inclus).</summary>
+    internal SettingsContext Context => _context;
+
     /// <summary>L'indication des clés, mise à jour quand une clé est enregistrée ailleurs.</summary>
     internal void UpdateKeyHints() => _keys.UpdateHints();
 
     /// <summary>Relit ce qui a pu changer en dehors des réglages (clés, ENT, voix).</summary>
     public void Reload()
     {
+        // Comme avant la découpe : les champs de clés, de Moodle et de voix
+        // ElevenLabs sont relus depuis la configuration, puis l'état affiché.
+        _keys.Reload();
+        _moodle.Reload();
+        _voice.Reload();
         _ent.Refresh();
         _keys.UpdateHints();
         _voice.Refresh();

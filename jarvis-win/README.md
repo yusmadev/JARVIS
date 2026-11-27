@@ -341,7 +341,12 @@ dotnet publish Jarvis.csproj -c Release -r win-x64 --self-contained false -o pub
 
 Les tests couvrent la logique qui ne dépend ni de l'écran ni du réseau : calcul
 d'une expression, nettoyage du texte lu à voix haute, rapprochement d'un devoir
-avec une phrase, échelle de révision.
+avec une phrase, échelle de révision, et le schéma des outils.
+
+Les réglages y passent aussi, hors écran : `Jarvis.Tests/SettingsPageTests.cs`
+construit la vraie page sur un fil STA, avec une configuration et des secrets
+jetables. Le fichier de configuration sert de témoin — s'il n'apparaît pas,
+c'est qu'afficher ou recharger les réglages n'a rien écrit.
 
 ```powershell
 ..\.dotnet\dotnet.exe test Jarvis.Tests\Jarvis.Tests.csproj
@@ -400,6 +405,7 @@ Ui/BubbleWindow.xaml       bulle à côté de la boule
 Ui/ReminderWindow.xaml     rappel des devoirs
 Core/RevisionStore.cs      fiches et échéances (J+1…J+30)
 Ui/EntLoginWindow.xaml     connexion WebView2
+Ui/Theme.xaml              palette et styles
 installer/Jarvis.iss       installateur Inno Setup
 Assets/jarvis.ico          icône (générée par tools/make-icon.ps1)
 Jarvis.Tests/              tests xunit (dotnet test)

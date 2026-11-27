@@ -42,6 +42,9 @@ internal sealed class VoiceSection(SettingsPage page, SettingsContext context)
         Refresh();
     }
 
+    /// <summary>Relit l'identifiant de voix ElevenLabs enregistré.</summary>
+    public void Reload() => page.ElevenVoiceField.Text = context.Config.Voice.ElevenVoiceId;
+
     /// <summary>La liste des voix du moteur choisi (naturelles ou Windows).</summary>
     public void FillVoices()
     {
@@ -87,7 +90,7 @@ internal sealed class VoiceSection(SettingsPage page, SettingsContext context)
 
         if (engine == 2)
         {
-            bool key = context.Secrets.Get("elevenlabs").Length > 0;
+            bool key = !string.IsNullOrWhiteSpace(context.Secrets.Get("elevenlabs"));
             page.ElevenStatus.Text = context.Voice.LastError.Length > 0
                 ? context.Voice.LastError
                 : key

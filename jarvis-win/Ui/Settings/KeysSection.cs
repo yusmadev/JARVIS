@@ -28,19 +28,26 @@ internal sealed class KeysSection(SettingsPage page, SettingsContext context)
         RefreshHealth();
     }
 
+    /// <summary>Relit les clés enregistrées, comme le faisait la page d'avant la découpe.</summary>
+    public void Reload()
+    {
+        page.GroqField.Password = context.Secrets.Get("groq");
+        page.OpenRouterField.Password = context.Secrets.Get("openrouter");
+    }
+
     /// <summary>Rien de ce qui est affiché ici ne révèle une clé : seulement sa présence.</summary>
     public void UpdateHints()
     {
-        page.GroqHint.Text = context.Secrets.Get("groq").Length == 0
+        page.GroqHint.Text = string.IsNullOrWhiteSpace(context.Secrets.Get("groq"))
             ? "Colle ici ta clé Groq."
             : "Clé Groq déjà chiffrée — colle une nouvelle clé uniquement pour la remplacer.";
-        page.OpenRouterHint.Text = context.Secrets.Get("openrouter").Length == 0
+        page.OpenRouterHint.Text = string.IsNullOrWhiteSpace(context.Secrets.Get("openrouter"))
             ? "Colle ici ta clé OpenRouter."
             : "Clé OpenRouter déjà chiffrée — colle une nouvelle clé uniquement pour la remplacer.";
-        page.UnoRouterHint.Text = context.Secrets.Get("unorouter").Length == 0
+        page.UnoRouterHint.Text = string.IsNullOrWhiteSpace(context.Secrets.Get("unorouter"))
             ? "Colle ici ta clé UnoRouter. Plus de 100 modèles gratuits finissent par « :free »."
             : "Clé UnoRouter déjà chiffrée — colle une nouvelle clé uniquement pour la remplacer.";
-        page.ElevenHint.Text = context.Secrets.Get("elevenlabs").Length == 0
+        page.ElevenHint.Text = string.IsNullOrWhiteSpace(context.Secrets.Get("elevenlabs"))
             ? "Colle ici ta clé ElevenLabs."
             : "Clé ElevenLabs déjà chiffrée — colle une nouvelle clé uniquement pour la remplacer.";
     }
