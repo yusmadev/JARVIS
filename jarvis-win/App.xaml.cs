@@ -720,8 +720,7 @@ public partial class App : Application
 			}
 			catch (Exception ex)
 			{
-				Exception ex2 = ex;
-				_chat.PostSystem(ex2.Message);
+				_chat.PostSystem(ex.Message);
 				return;
 			}
 			finally
@@ -989,10 +988,9 @@ public partial class App : Application
 				}
 				return;
 			}
-			catch (Exception ex2)
+			catch (Exception ex)
 			{
-				Exception ex3 = ex2;
-				_chat.PostSystem(ex3.Message);
+				_chat.PostSystem(ex.Message);
 				return;
 			}
 			finally

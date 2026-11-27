@@ -65,14 +65,13 @@ public partial class App
 		}
 		catch (Exception ex)
 		{
-			Exception ex2 = ex;
-			report.AppendLine("Erreur : " + ex2.Message);
+			report.AppendLine("Erreur : " + ex.Message);
 		}
 		try
 		{
 			File.WriteAllText(path, report.ToString());
 		}
-		catch (Exception ex3) when ((ex3 is IOException || ex3 is UnauthorizedAccessException) ? true : false)
+		catch (Exception ex) when ((ex is IOException || ex is UnauthorizedAccessException) ? true : false)
 		{
 		}
 		Application.Current.Shutdown();
@@ -91,14 +90,13 @@ public partial class App
 		}
 		catch (Exception ex)
 		{
-			Exception ex2 = ex;
-			report = "Erreur : " + ex2.Message;
+			report = "Erreur : " + ex.Message;
 		}
 		try
 		{
 			File.WriteAllText(path + ".txt", report);
 		}
-		catch (Exception ex3) when ((ex3 is IOException || ex3 is UnauthorizedAccessException) ? true : false)
+		catch (Exception ex) when ((ex is IOException || ex is UnauthorizedAccessException) ? true : false)
 		{
 		}
 		Application.Current.Shutdown();
@@ -115,14 +113,13 @@ public partial class App
 		}
 		catch (Exception ex)
 		{
-			Exception ex2 = ex;
-			report = "Erreur : " + ex2.Message + "\n\n" + EdgeTts.LastRequest;
+			report = "Erreur : " + ex.Message + "\n\n" + EdgeTts.LastRequest;
 		}
 		try
 		{
 			File.WriteAllText(path + ".txt", report);
 		}
-		catch (Exception ex3) when ((ex3 is IOException || ex3 is UnauthorizedAccessException) ? true : false)
+		catch (Exception ex) when ((ex is IOException || ex is UnauthorizedAccessException) ? true : false)
 		{
 		}
 		Application.Current.Shutdown();
@@ -148,8 +145,7 @@ public partial class App
 		}
 		catch (Exception ex)
 		{
-			Exception ex2 = ex;
-			report = "Erreur : " + ex2.Message;
+			report = "Erreur : " + ex.Message;
 		}
 		File.WriteAllText(path, report);
 		Application.Current.Shutdown();
@@ -227,8 +223,7 @@ public partial class App
 		}
 		catch (Exception ex)
 		{
-			Exception ex2 = ex;
-			report.AppendLine("Erreur du test : " + ex2.Message);
+			report.AppendLine("Erreur du test : " + ex.Message);
 		}
 		finally
 		{
@@ -336,8 +331,7 @@ public partial class App
 		}
 		catch (Exception ex)
 		{
-			Exception ex2 = ex;
-			report.AppendLine("échec : " + ex2.Message);
+			report.AppendLine("échec : " + ex.Message);
 		}
 		File.WriteAllText(path, report.ToString());
 		Shutdown();
@@ -359,8 +353,7 @@ public partial class App
 		}
 		catch (Exception ex)
 		{
-			Exception ex2 = ex;
-			report.AppendLine($"échec en {watch.ElapsedMilliseconds} ms : {ex2.Message}");
+			report.AppendLine($"échec en {watch.ElapsedMilliseconds} ms : {ex.Message}");
 		}
 		report.AppendLine("état : " + string.Join(" · ", from status in LlmHealth.Snapshot(config.Llm.Order)
 			select status.Label + (status.Ready ? " prêt" : $" pause {Math.Ceiling(status.Wait.TotalSeconds)} s")));
@@ -389,8 +382,7 @@ public partial class App
 		}
 		catch (Exception ex)
 		{
-			Exception ex2 = ex;
-			report.AppendLine($"local absent : échec en {watch.ElapsedMilliseconds} ms — {ex2.Message}");
+			report.AppendLine($"local absent : échec en {watch.ElapsedMilliseconds} ms — {ex.Message}");
 		}
 		File.WriteAllText(path, report.ToString());
 		Shutdown();
@@ -433,8 +425,7 @@ public partial class App
 			}
 			catch (Exception ex)
 			{
-				Exception ex2 = ex;
-				report.AppendLine("  Erreur : " + ex2.Message);
+				report.AppendLine("  Erreur : " + ex.Message);
 			}
 		}
 		string[] groqModels = new string[7]
@@ -611,10 +602,9 @@ public partial class App
 			}
 			return result;
 		}
-		catch (Exception ex2)
+		catch (Exception ex)
 		{
-			Exception ex3 = ex2;
-			return "Erreur : " + ex3.Message;
+			return "Erreur : " + ex.Message;
 		}
 	}
 
@@ -728,10 +718,9 @@ public partial class App
 			}
 			return result;
 		}
-		catch (Exception ex2)
+		catch (Exception ex)
 		{
-			Exception ex3 = ex2;
-			return "Erreur : " + ex3.Message;
+			return "Erreur : " + ex.Message;
 		}
 	}
 
@@ -809,8 +798,7 @@ public partial class App
 		}
 		catch (Exception ex)
 		{
-			Exception ex2 = ex;
-			report.AppendLine("Erreur : " + ex2.Message);
+			report.AppendLine("Erreur : " + ex.Message);
 		}
 		File.WriteAllText(path, report.ToString());
 		Application.Current.Shutdown();
@@ -870,8 +858,7 @@ public partial class App
 		}
 		catch (Exception ex)
 		{
-			Exception ex2 = ex;
-			report.AppendLine("Erreur : " + ex2.Message);
+			report.AppendLine("Erreur : " + ex.Message);
 		}
 		File.WriteAllText(path, report.ToString());
 		Application.Current.Shutdown();
@@ -898,8 +885,7 @@ public partial class App
 		}
 		catch (Exception ex)
 		{
-			Exception ex2 = ex;
-			report.AppendLine("Erreur : " + ex2.Message);
+			report.AppendLine("Erreur : " + ex.Message);
 		}
 		File.WriteAllText(path, report.ToString());
 		Application.Current.Shutdown();
@@ -942,14 +928,13 @@ public partial class App
 		}
 		catch (Exception ex)
 		{
-			Exception ex2 = ex;
-			report.AppendLine("Erreur : " + ex2.Message);
+			report.AppendLine("Erreur : " + ex.Message);
 		}
 		try
 		{
 			File.WriteAllText(path, report.ToString());
 		}
-		catch (Exception ex3) when ((ex3 is IOException || ex3 is UnauthorizedAccessException) ? true : false)
+		catch (Exception ex) when ((ex is IOException || ex is UnauthorizedAccessException) ? true : false)
 		{
 		}
 		Application.Current.Shutdown();
@@ -967,14 +952,13 @@ public partial class App
 		}
 		catch (Exception ex)
 		{
-			Exception ex2 = ex;
-			text = "Erreur : " + ex2.Message;
+			text = "Erreur : " + ex.Message;
 		}
 		try
 		{
 			File.WriteAllText(path, $"Question : {question}\n\n{text}\n");
 		}
-		catch (Exception ex3) when ((ex3 is IOException || ex3 is UnauthorizedAccessException) ? true : false)
+		catch (Exception ex) when ((ex is IOException || ex is UnauthorizedAccessException) ? true : false)
 		{
 		}
 		Application.Current.Shutdown();

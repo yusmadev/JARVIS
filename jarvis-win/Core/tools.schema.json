@@ -1,0 +1,611 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "emploi_du_temps",
+      "description": "Cours de la semaine publiés par l'ENT : jours, horaires, matières, salles, cours annulés.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "Jour de référence au format AAAA-MM-JJ ; vide pour aujourd'hui."
+          }
+        },
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "devoirs_ent",
+      "description": "Devoirs du cahier de textes de l'ENT, avec matière, consigne et date de remise.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "jours": {
+            "type": "integer",
+            "description": "Fenêtre en jours à partir d'aujourd'hui (défaut 21)."
+          }
+        },
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "devoir_fait",
+      "description": "Marque un devoir du cahier de textes comme fait (ou à refaire) dans Mon Bureau Numérique. À appeler dès que l'élève dit qu'il a fait un devoir, avant de répondre.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "devoir": {
+            "type": "string",
+            "description": "Titre du devoir, matière, ou identifiant renvoyé par devoirs_ent."
+          },
+          "fait": {
+            "type": "boolean",
+            "description": "true pour marquer fait (défaut), false pour remettre à faire."
+          }
+        },
+        "required": [
+          "devoir"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "moodle_echeances",
+      "description": "Échéances Moodle : devoirs à rendre, quiz, ateliers, avec leur date.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "jours": {
+            "type": "integer",
+            "description": "Fenêtre en jours (défaut 30)."
+          }
+        },
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "moodle_cours",
+      "description": "Liste des cours Moodle où l'élève est inscrit.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "notes_personnelles",
+      "description": "Cherche dans le coffre de notes et le journal des échanges (mémoire longue de Jarvis).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "recherche": {
+            "type": "string",
+            "description": "Mots à retrouver dans les notes."
+          }
+        },
+        "required": [
+          "recherche"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "competences",
+      "description": "Liste les compétences de Jarvis : des méthodes de travail écrites en Markdown dans le dossier skills de l'élève.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "lire_competence",
+      "description": "Lit le texte complet d'une compétence par son nom (méthode de travail détaillée).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "nom": {
+            "type": "string",
+            "description": "Nom de la compétence."
+          }
+        },
+        "required": [
+          "nom"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "lancer_application",
+      "description": "Lance une application ou un site (chrome, word, excel, bloc-notes, calculatrice, explorateur, paramètres, spotify, terminal, ou une adresse web).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "nom": {
+            "type": "string",
+            "description": "Nom de l'application ou URL."
+          }
+        },
+        "required": [
+          "nom"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "fermer_application",
+      "description": "Ferme une application et ses fenêtres. Demande une confirmation à l'élève.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "nom": {
+            "type": "string",
+            "description": "Nom de l'application à fermer."
+          }
+        },
+        "required": [
+          "nom"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "ouvrir_fichier",
+      "description": "Ouvre un fichier ou un dossier avec l'application par défaut de Windows.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "chemin": {
+            "type": "string",
+            "description": "Chemin du fichier ou dossier."
+          }
+        },
+        "required": [
+          "chemin"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "chercher_fichiers",
+      "description": "Cherche des fichiers par morceau de nom dans le profil de l'élève (Bureau, Documents, Téléchargements).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "motif": {
+            "type": "string",
+            "description": "Morceau du nom du fichier."
+          },
+          "dossier": {
+            "type": "string",
+            "description": "Dossier de départ ; vide = profil utilisateur."
+          }
+        },
+        "required": [
+          "motif"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "lire_fichier",
+      "description": "Lit le contenu texte d'un fichier (max 300 Ko).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "chemin": {
+            "type": "string",
+            "description": "Chemin du fichier."
+          }
+        },
+        "required": [
+          "chemin"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "ecrire_fichier",
+      "description": "Écrit un fichier texte. Demande une confirmation à l'élève ; jamais dans Windows ni Program Files.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "chemin": {
+            "type": "string",
+            "description": "Chemin du fichier à écrire."
+          },
+          "contenu": {
+            "type": "string",
+            "description": "Texte complet du fichier."
+          }
+        },
+        "required": [
+          "chemin",
+          "contenu"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "presse_papiers",
+      "description": "Lit ou remplace le presse-papiers de Windows.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "lire",
+              "ecrire"
+            ],
+            "description": "lire ou ecrire."
+          },
+          "texte": {
+            "type": "string",
+            "description": "Texte à copier quand action = ecrire."
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "fenetres",
+      "description": "Liste les fenêtres visibles : titre, application, taille et position.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "capture_ecran",
+      "description": "Prend une capture de l'écran, l'enregistre et renvoie le texte reconnu (OCR) : sert à lire ce qui est affiché.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "cliquer_texte",
+      "description": "Clique sur un bouton ou un lien dont le texte est visible dans la fenêtre active.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "texte": {
+            "type": "string",
+            "description": "Libellé exact de l'élément à cliquer."
+          }
+        },
+        "required": [
+          "texte"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "cliquer",
+      "description": "Clique à des coordonnées de l'écran.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "integer",
+            "description": "Abscisse en pixels."
+          },
+          "y": {
+            "type": "integer",
+            "description": "Ordonnée en pixels."
+          },
+          "bouton": {
+            "type": "string",
+            "enum": [
+              "gauche",
+              "droit"
+            ],
+            "description": "Bouton de la souris."
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "taper_texte",
+      "description": "Tape du texte au clavier dans la fenêtre active.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "texte": {
+            "type": "string",
+            "description": "Texte à taper."
+          }
+        },
+        "required": [
+          "texte"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "appuyer_touches",
+      "description": "Envoie une combinaison de touches (ctrl+s, alt+f4, entree, echap…).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "touches": {
+            "type": "string",
+            "description": "Combinaison avec + entre les touches."
+          }
+        },
+        "required": [
+          "touches"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "executer_commande",
+      "description": "Exécute une commande Windows et renvoie sa sortie. Demande une confirmation à l'élève.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "commande": {
+            "type": "string",
+            "description": "Commande à exécuter."
+          }
+        },
+        "required": [
+          "commande"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "alimenter",
+      "description": "Redémarre ou éteint l'ordinateur (30 s de délai), ou annule. Demande une confirmation.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "redemarrer",
+              "eteindre",
+              "annuler"
+            ]
+          }
+        },
+        "required": [
+          "action"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "tableau",
+      "description": "Règle absolue pour Pythagore : un triangle seul ne suffit JAMAIS. Construis les trois carrés avec le type « carre » (un par côté), et donne à chacun son « label » (a^2, b^2, c^2), centré automatiquement. Pour l'hypoténuse BC, donne x1,y1 = B, x2,y2 = C et x3,y3 = A : le carré est alors collé à BC. N'utilise pas « polygone » pour un carré. À appeler dans toutes les matières dès que l'élève mentionne le tableau, un dessin, un schéma, une figure, une chronologie, une carte mentale, un graphique, ou demande une explication visuelle : maths (géométrie, fonctions, Pythagore), histoire et géo (frise, acteurs, croquis, légende), SVT et physique (schéma légendé, cycle, forces), français et langues (phrase annotée, carte d'idées), économie (flowchart). Dessine une explication sur le tableau blanc, comme un professeur : la figure se construit élément par élément, chaque élément apparaissant quand tu prononces sa phrase. Zone de dessin 1000 × 600 (x vers la droite, y vers le bas). Décris d'abord les éléments, puis les étapes : chaque étape a une phrase courte (dit) et les identifiants des éléments qui apparaissent (montre). Un seul élément nouveau par étape, sinon l'élève ne suit pas. Types : point (x1,y1) ; segment, droite, fleche (x1,y1 vers x2,y2) ; cercle (x1,y1 centre, r) ; rectangle (x1,y1 vers x2,y2) ; carre (côté A x1,y1 vers B x2,y2, construit du côté opposé au point x3,y3 — obligatoire pour le carré de l'hypoténuse : A et B sont les deux extrémités de l'hypoténuse, x3,y3 le sommet opposé du triangle ; label = libellé centré, par exemple a^2) ; polygone (points [[x,y],...], rempli) ; aire (polygone plein) ; angle (sommet x1,y1, rayons vers x2,y2 et x3,y3) ; texte (x1,y1, texte, taille) ; note (post-it x1,y1 coin haut-gauche, x2,y2 coin bas-droit, texte, couleur ; le texte est replié, idéal pour une idée, un acteur, une définition) ; image (cadre x1,y1 vers x2,y2, src = URL http(s) ou chemin local, credit) ; courbe (zone x1,y1 vers x2,y2, expression en x, de, a). Couleurs : bleu, vert, orange, violet, rouge, gris, encre. Exemple d'étape : {\"dit\": \"Je trace le côté BC.\", \"montre\": [\"bc\"], \"focus\": [\"bc\"]}.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "titre": {
+            "type": "string",
+            "description": "Titre court du tableau."
+          },
+          "elements": {
+            "type": "array",
+            "description": "Éléments de la figure, chacun avec un identifiant unique.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "Identifiant court, par exemple bc ou angle_a."
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "point",
+                    "segment",
+                    "droite",
+                    "fleche",
+                    "cercle",
+                    "rectangle",
+                    "carre",
+                    "polygone",
+                    "aire",
+                    "angle",
+                    "texte",
+                    "note",
+                    "image",
+                    "courbe"
+                  ]
+                },
+                "x1": {
+                  "type": "number"
+                },
+                "y1": {
+                  "type": "number"
+                },
+                "x2": {
+                  "type": "number"
+                },
+                "y2": {
+                  "type": "number"
+                },
+                "x3": {
+                  "type": "number"
+                },
+                "y3": {
+                  "type": "number"
+                },
+                "r": {
+                  "type": "number",
+                  "description": "Rayon d'un cercle."
+                },
+                "points": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    }
+                  },
+                  "description": "Sommets d'un polygone : [[x,y],...]"
+                },
+                "texte": {
+                  "type": "string",
+                  "description": "Texte à écrire (x^2 pour un exposant, H_2O pour un indice)."
+                },
+                "label": {
+                  "type": "string",
+                  "description": "Libellé centré automatiquement dans la forme, par exemple a^2 pour un carré."
+                },
+                "src": {
+                  "type": "string",
+                  "description": "Image : URL http(s) ou chemin d'un fichier local."
+                },
+                "credit": {
+                  "type": "string",
+                  "description": "Crédit ou licence de l'image, affiché en petit."
+                },
+                "taille": {
+                  "type": "number",
+                  "description": "Taille du texte, 20 par défaut, 32 pour un titre."
+                },
+                "couleur": {
+                  "type": "string"
+                },
+                "rempli": {
+                  "type": "boolean"
+                },
+                "pointille": {
+                  "type": "boolean"
+                },
+                "epaisseur": {
+                  "type": "number"
+                },
+                "expression": {
+                  "type": "string",
+                  "description": "Pour une courbe : f(x), par exemple x^2 - 2x."
+                },
+                "de": {
+                  "type": "number",
+                  "description": "Début de l'intervalle de la courbe."
+                },
+                "a": {
+                  "type": "number",
+                  "description": "Fin de l'intervalle de la courbe."
+                }
+              },
+              "required": [
+                "id",
+                "type"
+              ]
+            }
+          },
+          "etapes": {
+            "type": "array",
+            "description": "Étapes de l'explication, dans l'ordre. Une phrase et ce qui apparaît.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "dit": {
+                  "type": "string",
+                  "description": "Phrase courte à prononcer, en français naturel."
+                },
+                "montre": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Identifiants des éléments à faire apparaître."
+                },
+                "efface": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Identifiants à retirer du tableau."
+                },
+                "focus": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Élément que le crayon désigne pendant la phrase."
+                }
+              },
+              "required": [
+                "dit"
+              ]
+            }
+          }
+        },
+        "required": [
+          "titre"
+        ]
+      }
+    }
+  }
+]
