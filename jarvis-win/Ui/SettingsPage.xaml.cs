@@ -87,6 +87,22 @@ public partial class SettingsPage : UserControl
         ClassField.LostFocus += (_, _) => SaveIdentity();
 
         CopyReport.Click += (_, _) => CopyDiagnostic();
+        OpenLog.Click += (_, _) =>
+        {
+            try
+            {
+                // Le fichier n'existe qu'après la première panne ou le premier démarrage.
+                if (!File.Exists(Log.Path))
+                {
+                    Log.Write("journal ouvert depuis les réglages");
+                }
+                Process.Start(new ProcessStartInfo(Log.Path) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                ReportStatus.Text = "Journal indisponible : " + ex.Message;
+            }
+        };
 
         MoodleUrlField.Text = config.Moodle.Url;
         MoodleUrlField.LostFocus += (_, _) =>

@@ -64,8 +64,10 @@ public static class TextClean
             return text;
         }
         string clean = text;
-        clean = Regex.Replace(clean, "[\u00A0\u2007\u2009\u200A\u202F\u3000\u200B]", " ");
-        clean = Regex.Replace(clean, "[\u200C\u200D\uFEFF\u00AD]", "");
+        // Les espaces particulières deviennent une espace ordinaire ; les
+        // caractères de largeur nulle disparaissent, sans couper un mot en deux.
+        clean = Regex.Replace(clean, "[\u00A0\u2007\u2009\u200A\u202F\u3000]", " ");
+        clean = Regex.Replace(clean, "[\u200B\u200C\u200D\uFEFF\u00AD]", "");
         clean = clean.Replace('\u2019', '\'').Replace('\u2018', '\'');
         clean = clean.Replace('\u201C', '"').Replace('\u201D', '"');
         clean = Regex.Replace(clean, @"[\u2013\u2014]", " - ");

@@ -4,8 +4,10 @@ Réécriture native de Jarvis : **C# / .NET 10 / WPF**. Aucun Python, aucun
 empaquetage PyInstaller. Un `Jarvis.exe` autonome de 82 Mo, et un installateur
 `Jarvis-Setup.exe` de 76 Mo qui tient dans un dossier propre.
 
-L'ancienne version Python reste dans `../jarvis/` : elle sert de référence pour
-les fonctions pas encore portées.
+L'ancienne version Python est archivée dans `../legacy-python/` : elle n'est
+plus maintenue et sert seulement de référence historique.
+
+La version fait foi dans `Jarvis.csproj` (`<Version>`).
 
 ## Le personnage
 
@@ -194,7 +196,11 @@ Une **tête presque ronde sans bouche**, dessinée en vectoriel (`Ui/OrbView.cs`
   et ajoutés si le modèle les oublie.
 - **Réglages** : prénom et classe, clés d'API, connexion ENT, voix, apparence,
   raccourci global du micro, interrupteur du contrôle de l'ordinateur,
-  compétences et connecteurs MCP.
+  compétences et connecteurs MCP, diagnostic (rapport à copier, journal à ouvrir).
+- **Journal** : les pannes s'écrivent dans `%APPDATA%\Jarvis\jarvis.log` (un
+  mégaoctet, puis `jarvis.log.1`). Jamais de clé ni de jeton : le type de
+  l'exception et son message suffisent à comprendre. Réglages → Diagnostic →
+  **Ouvrir le journal**.
 
 ## Connexion à l'ENT
 
@@ -236,8 +242,11 @@ questions de devoirs. Le jeton est chiffré (DPAPI) et jamais affiché.
 
 ## Pas encore porté
 
-Moodle, dépôt de cours et de PDF, rappels, recherche web sourcée, quiz oral,
-contrôle du PC.
+Trois fonctions de la version Python n'ont pas d'équivalent ici : le **dépôt de
+cours** (PDF, DOCX et photos déposés sur la boule, puis interrogeables), la
+**recherche web sourcée** (Exa) et le **quiz oral**. Moodle, les rappels de
+devoirs et le contrôle du PC, eux, sont portés (`Core/MoodleClient.cs`,
+`CheckReminders`, `Core/ComputerTools.cs`).
 
 ## Installer
 
@@ -253,10 +262,10 @@ contrôle du PC.
   supprime son moteur `_internal` et son entrée « Jarvis 1.0.0 » restée dans la
   liste des applications ;
 - la version installée se lit dans les propriétés de
-  `%LOCALAPPDATA%\Jarvis\Jarvis.exe` (2.23.1 pour cette build).
+  `%LOCALAPPDATA%\Jarvis\Jarvis.exe`.
 
 Les paliers gratuits relevés (LLM, dictée, voix, images) sont détaillés dans
-[`../docs/fournisseurs-gratuits.md`](../docs/fournisseurs-gratuits.md).
+[`docs/fournisseurs-gratuits.md`](../docs/fournisseurs-gratuits.md).
 
 ## Compétences et connecteurs
 
@@ -309,6 +318,12 @@ Prérequis : SDK .NET 10 (le dépôt utilise un SDK local dans `../.dotnet/`).
 & "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" installer\Jarvis.iss
 ```
 
+Sans SDK installé sur la machine, le SDK local du dépôt suffit :
+
+```powershell
+..\.dotnet\dotnet.exe build Jarvis.csproj
+```
+
 À la main :
 
 ```powershell
@@ -321,6 +336,20 @@ Exécutable de 1,5 Mo (nécessite le runtime .NET 10 Desktop) :
 ```powershell
 dotnet publish Jarvis.csproj -c Release -r win-x64 --self-contained false -o publish
 ```
+
+## Tests
+
+Les tests couvrent la logique qui ne dépend ni de l'écran ni du réseau : calcul
+d'une expression, nettoyage du texte lu à voix haute, rapprochement d'un devoir
+avec une phrase, échelle de révision.
+
+```powershell
+..\.dotnet\dotnet.exe test Jarvis.Tests\Jarvis.Tests.csproj
+```
+
+Les vérifications visuelles (`--snapshot`, `--board-check`, `--ui-test`…) restent
+à part : elles pilotent une vraie fenêtre et ne tournent pas en intégration
+continue.
 
 ## Vérifier les vraies données
 
@@ -339,7 +368,9 @@ données personnelles : à relire avant de le partager.
 
 ```
 App.xaml / App.xaml.cs     démarrage, instance unique, raccourci global, micro
-Core/AppConfig.cs          réglages JSON (%APPDATA%\Jarvis)
+App.Dev.cs                 commandes de vérification (--ent-check, --board-check…)
+Core/AppConfig.cs          réglages JSON (%APPDATA%\Jarvis), version et migration
+Core/Log.cs                journal local (%APPDATA%\Jarvis\jarvis.log)
 Core/SecretStore.cs        clés d'API et jetons ENT chiffrés (DPAPI)
 Core/LlmClient.cs          Groq / OpenRouter / UnoRouter / modèle local
 Core/ChatService.cs        historique, prompt système, réponse vocale
@@ -368,6 +399,7 @@ Ui/EntLoginWindow.xaml     connexion WebView2
 Ui/Theme.xaml              palette et styles
 installer/Jarvis.iss       installateur Inno Setup
 Assets/jarvis.ico          icône (générée par tools/make-icon.ps1)
+Jarvis.Tests/              tests xunit (dotnet test)
 ```
 
 ## Outils de développement

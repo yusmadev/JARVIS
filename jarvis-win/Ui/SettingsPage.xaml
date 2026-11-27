@@ -308,6 +308,8 @@
                  Text="Un rapport court : version, système, fournisseur, état de l'ENT, dernière erreur. Les clés d'API n'y figurent jamais." />
       <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
         <Button x:Name="CopyReport" Style="{StaticResource QuietButton}" Content="Copier le rapport" />
+        <Button x:Name="OpenLog" Style="{StaticResource QuietButton}" Content="Ouvrir le journal"
+                Margin="8,0,0,0" />
         <TextBlock x:Name="ReportStatus" Style="{StaticResource Caption}" Margin="12,0,0,0"
                    VerticalAlignment="Center" Text="" />
       </StackPanel>

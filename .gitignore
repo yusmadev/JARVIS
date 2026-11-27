@@ -27,3 +27,9 @@ dist/
 # --- Sorties générées ---
 *.log
 jarvis.log
+
+# Rapports des commandes de vérification (regénérables à la demande)
+design/**/*.txt
+design/**/*.txt.json
+design/**/*.png.txt
+design/tmp-*/

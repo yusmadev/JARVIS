@@ -1,3 +1,6 @@
+> **Version archivée.** Le produit actif est [`../jarvis-win/`](../jarvis-win/)
+> (C# / WPF). Ce dossier Python n'est plus maintenu : voir `ARCHIVE.md`.
+
 # Jarvis
 
 Un assistant scolaire personnel pour Windows. Une boule lumineuse posée sur le bureau,
@@ -146,9 +149,8 @@ Sur un PC Windows avec Python 3.11+ :
    si on change les versions de numpy, scipy, scikit-learn, onnxruntime ou
    openWakeWord.
 
-Le dépôt contient aussi `.github/workflows/build-windows.yml` : pousse un tag
-`v1.0.0` et GitHub Actions construit l'installateur et l'ajoute à la Release.
-Le dossier `jarvis/` est la racine du dépôt.
+L'archive contient aussi `.github/workflows/build-windows.yml` : pousser un tag
+`v1.0.0` faisait construire l'installateur par GitHub Actions.
 
 ## Architecture
 

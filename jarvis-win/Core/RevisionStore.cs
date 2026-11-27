@@ -58,8 +58,9 @@ public sealed class RevisionStore
     {
         if (known)
         {
-            card.Step = Math.Min(card.Step + 1, Ladder.Length - 1);
-            card.Due = DateTime.Today.AddDays(Ladder[card.Step]);
+            card.Step = Math.Min(card.Step + 1, Ladder.Length);
+            // Premier « compris » : la fiche revient demain (J+1), puis J+3, J+7…
+            card.Due = DateTime.Today.AddDays(Ladder[card.Step - 1]);
         }
         else
         {
@@ -76,8 +77,9 @@ public sealed class RevisionStore
         Save();
     }
 
+    /// <summary>Le délai du prochain passage, tel qu'il est annoncé à l'élève.</summary>
     public string NextDelay(RevisionCard card) =>
-        $"J+{Ladder[Math.Min(card.Step + 1, Ladder.Length - 1)]}";
+        $"J+{Ladder[Math.Clamp(card.Step, 0, Ladder.Length - 1)]}";
 
     private List<RevisionCard> Load()
     {

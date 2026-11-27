@@ -41,6 +41,12 @@ public sealed class AppConfig
     public List<HomeworkArchiveItem> HomeworkArchive { get; set; } = [];
     public bool SetupCompleted { get; set; }
 
+    /// <summary>
+    /// Version du format de ce fichier. Un profil enregistré avant la
+    /// numérotation vaut 0 : la migration le ramène à jour une seule fois.
+    /// </summary>
+    public int SchemaVersion { get; set; }
+
     [JsonIgnore]
     public static string Folder => Path.Combine(
         Environment.GetEnvironmentVariable("JARVIS_DATA_DIR") ??
@@ -93,17 +99,7 @@ public sealed class AppConfig
             {
                 string json = File.ReadAllText(FilePath);
                 AppConfig config = JsonSerializer.Deserialize<AppConfig>(json, Options) ?? new AppConfig();
-                config.Voice.NormalizeEngine();
-                config.Llm.NormalizeModels();
-                // Les profils enregistrés avant le retrait de Gemini ne doivent
-                // plus le proposer : la cascade ne garde que les fournisseurs
-                // encore pris en charge.
-                config.Llm.Order = config.Llm.Order
-                    .Where(name => name is "groq" or "openrouter" or "unorouter" or "ollama")
-                    .Distinct()
-                    .ToList();
-                config.Llm.Models.Remove("gemini");
-                config.Wake.Normalize();
+                config.Migrate();
                 return config;
             }
         }
@@ -112,6 +108,30 @@ public sealed class AppConfig
             // Configuration illisible : on repart des valeurs par défaut sans bloquer le démarrage.
         }
         return new AppConfig();
+    }
+
+    /// <summary>
+    /// Ramène un profil enregistré au format courant. Chaque changement de
+    /// structure du fichier s'ajoute ici par un palier numéroté, plutôt que par
+    /// une normalisation dispersée dans <see cref="Load"/>.
+    /// </summary>
+    private void Migrate()
+    {
+        if (SchemaVersion < 1)
+        {
+            // Avant la version 1, les réglages étaient normalisés un à un, sans numéro.
+            Voice.NormalizeEngine();
+            Llm.NormalizeModels();
+            // Les profils enregistrés avant le retrait de Gemini ne doivent plus
+            // le proposer : la cascade ne garde que les fournisseurs pris en charge.
+            Llm.Order = Llm.Order
+                .Where(name => name is "groq" or "openrouter" or "unorouter" or "ollama")
+                .Distinct()
+                .ToList();
+            Llm.Models.Remove("gemini");
+            Wake.Normalize();
+            SchemaVersion = 1;
+        }
     }
 
     public void Save()
