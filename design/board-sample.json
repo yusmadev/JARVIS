@@ -1,0 +1,12 @@
+{
+  "titre": "La dérivée, en clair",
+  "lignes": [
+    "La dérivée, c'est la pente de la courbe en un point.",
+    "f(x) = x^2 donne f'(x) = 2x.",
+    "Exposant et indice : x^2, H_2O."
+  ],
+  "fonctions": [
+    { "expression": "x^2", "de": -3, "a": 3 },
+    { "expression": "2x", "de": -3, "a": 3 }
+  ]
+}

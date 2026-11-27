@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.venv-install*.log
+design/renders/
+demo-voice.mp3
+build.log
+
+# Construction
+build/
+dist/
+installer/Output/
+*.spec.bak
+.pack-tmp/
+install-test.log

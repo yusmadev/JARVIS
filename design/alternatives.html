@@ -1,0 +1,1995 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Jarvis 2.1 — quatre façons de tenir le cahier</title>
+<style>
+  /* ============================================================
+     Un cahier de présentation : papier quadrillé, encre bleu-noir,
+     stylo rouge dans la marge, un seul surlignage jaune.
+     ============================================================ */
+
+  :root {
+    --paper: #ECEEE7;
+    --plate: #F8F9F4;
+    --ink: #101F27;
+    --ink-soft: #3B4E57;
+    --pencil: #67746F;
+    --red: #A83E3B;
+    --marker: #F0DE6A;
+
+    --app-bg: #0E1723;
+    --app-surface: #16212F;
+    --app-alt: #1B2839;
+    --app-line: #26364A;
+    --app-ink: #EDF1F5;
+    --app-muted: #9AA9B9;
+    --app-chalk: #EFE9DB;
+    --ready: #84C9A4;
+    --busy: #E4BC7E;
+
+    --serif: Constantia, Cambria, Georgia, "Times New Roman", serif;
+    --text: Corbel, "Segoe UI", system-ui, sans-serif;
+
+    --grid: 26px;
+    --margin-col: 74px;
+    --sheet: 1200px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    color: var(--ink);
+    font-family: var(--text);
+    font-size: 17px;
+    line-height: 1.62;
+    background-color: var(--paper);
+    background-image:
+      linear-gradient(rgba(20, 36, 45, .075) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(20, 36, 45, .075) 1px, transparent 1px);
+    background-size: var(--grid) var(--grid);
+    background-position: 0 0;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---------- la feuille et sa marge rouge ---------- */
+
+  .sheet {
+    width: min(var(--sheet), 100%);
+    margin: 0 auto;
+    position: relative;
+    background: rgba(236, 238, 231, .86);
+    border-left: 1px solid rgba(20, 36, 45, .16);
+    border-right: 1px solid rgba(20, 36, 45, .16);
+    padding: 0 clamp(20px, 5vw, 64px) 0 var(--margin-col);
+  }
+
+  .sheet::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--margin-col);
+    width: 1px;
+    background: rgba(168, 62, 59, .55);
+  }
+
+  /* la marge elle-même : annotations au stylo rouge */
+  .margin-note {
+    position: absolute;
+    left: calc(-1 * var(--margin-col));
+    top: 116px;
+    width: var(--margin-col);
+    padding-right: 18px;
+    margin: 0;
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 12.5px;
+    line-height: 1.42;
+    color: var(--red);
+    text-align: right;
+  }
+  @media (max-width: 1080px) { .margin-note { display: none; } }
+
+  /* ---------- couverture ---------- */
+
+  .cover {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 30px;
+    padding: 70px 0 46px 0;
+    border-bottom: 1px solid rgba(20, 36, 45, .25);
+    position: relative;
+  }
+
+  @media (min-width: 940px) {
+    .cover { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 48px; align-items: start; }
+  }
+
+  .cover .edition {
+    font-family: var(--serif);
+    font-size: 15px;
+    font-style: italic;
+    color: var(--ink-soft);
+    margin: 0 0 18px;
+  }
+
+  h1 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: clamp(38px, 5.4vw, 66px);
+    line-height: 1.02;
+    letter-spacing: -.02em;
+    margin: 0 0 20px;
+    max-width: 15ch;
+  }
+
+  .cover h1 .second {
+    display: block;
+    position: relative;
+  }
+
+  /* le seul geste animé de la page : le trait de règle sous le titre */
+  .cover h1 .second::after {
+    content: "";
+    display: block;
+    width: 168px;
+    height: 2px;
+    margin-top: 14px;
+    background: var(--red);
+    transform-origin: left center;
+    animation: draw 900ms cubic-bezier(.2, .8, .2, 1) 120ms both;
+  }
+
+  @keyframes draw {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+
+  .intro {
+    font-size: 17.5px;
+    line-height: 1.66;
+    color: var(--ink-soft);
+    margin: 0 0 26px;
+    max-width: 58ch;
+  }
+
+  dl.facts {
+    margin: 0;
+    max-width: 460px;
+    border-top: 1px solid rgba(20, 36, 45, .28);
+  }
+  dl.facts div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 22px;
+    padding: 8px 0 7px;
+    border-bottom: 1px dotted rgba(20, 36, 45, .34);
+  }
+  dl.facts dt { font-size: 14.5px; color: var(--ink-soft); }
+  dl.facts dd {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 18px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  /* l'orbe de couverture sur sa pastille d'encre */
+  .cover-figure {
+    position: relative;
+    justify-self: end;
+    width: 100%;
+    max-width: 340px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 14px;
+  }
+
+  .orb-chip {
+    width: 220px;
+    height: 220px;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at 38% 32%, #22354A, var(--app-alt) 55%, #0C141E 100%);
+    display: grid;
+    place-items: center;
+    box-shadow: inset 0 0 0 1px rgba(20, 36, 45, .35);
+  }
+
+  .galet {
+    width: 116px;
+    height: 116px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 34% 28%, #FFFCF4, #DCD3C0 62%, #B5AB96 100%);
+    box-shadow: 0 0 0 7px rgba(239, 233, 219, .06), 0 14px 28px rgba(0, 0, 0, .45);
+    display: grid;
+    grid-auto-flow: column;
+    gap: 19px;
+    place-items: center;
+    transition: transform .25s ease, box-shadow .3s ease;
+  }
+  .galet .eye {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #101A26;
+    transition: transform .18s ease-out;
+  }
+
+  .cover-figure .annotation {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--red);
+    text-align: right;
+    max-width: 30ch;
+    margin: 0;
+    position: relative;
+  }
+
+  .cover-figure svg.arrow {
+    position: absolute;
+    top: -46px;
+    right: 168px;
+    width: 86px;
+    height: 60px;
+    overflow: visible;
+  }
+
+  /* ---------- contraintes ---------- */
+
+  .constraints {
+    display: grid;
+    gap: 22px 40px;
+    grid-template-columns: 1fr;
+    padding: 34px 0 42px;
+    border-bottom: 1px solid rgba(20, 36, 45, .25);
+  }
+  @media (min-width: 760px) { .constraints { grid-template-columns: 1fr 1fr; } }
+
+  .constraints h2 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: 24px;
+    line-height: 1.25;
+    margin: 0 0 14px;
+  }
+
+  ul.checks {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  ul.checks li {
+    display: flex;
+    gap: 11px;
+    font-size: 15.5px;
+    line-height: 1.5;
+    color: var(--ink-soft);
+    max-width: 56ch;
+  }
+  ul.checks li::before {
+    content: "✓";
+    flex: none;
+    font-family: var(--serif);
+    color: var(--red);
+    line-height: 1.5;
+  }
+
+  /* ---------- planches ---------- */
+
+  section.plate {
+    padding: 54px 0 10px;
+    position: relative;
+  }
+  section.plate + section.plate { border-top: 1px solid rgba(20, 36, 45, .18); }
+
+  .plate-head {
+    display: grid;
+    gap: 8px 30px;
+    grid-template-columns: 1fr;
+    margin-bottom: 22px;
+    align-items: end;
+  }
+  @media (min-width: 900px) {
+    .plate-head { grid-template-columns: minmax(0, 1fr) minmax(0, 340px); }
+  }
+
+  .plate-letter {
+    font-family: var(--serif);
+    font-style: italic;
+    color: var(--red);
+    margin-right: 8px;
+  }
+
+  .plate-head h2 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: clamp(26px, 3.1vw, 38px);
+    line-height: 1.12;
+    letter-spacing: -.01em;
+    margin: 0;
+  }
+
+  .plate-head p {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--ink-soft);
+  }
+  .plate-head p + p { margin-top: 8px; }
+
+  /* la planche : maquette + notes */
+  .plate-body {
+    display: grid;
+    gap: 26px;
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
+  @media (min-width: 980px) {
+    .plate-body { grid-template-columns: minmax(0, 1fr) 268px; gap: 34px; }
+  }
+
+  .board {
+    margin: 0;
+    background: var(--plate);
+    border: 1px solid rgba(20, 36, 45, .28);
+    box-shadow: 3px 4px 0 rgba(20, 36, 45, .11);
+    padding: 12px;
+    position: relative;
+  }
+
+  /* l'onglet de la planche, comme un intercalaire */
+  .board::after {
+    content: attr(data-tab);
+    position: absolute;
+    top: 22px;
+    right: -22px;
+    width: 21px;
+    padding: 9px 0;
+    background: var(--plate);
+    border: 1px solid rgba(20, 36, 45, .28);
+    border-left: none;
+    font-family: var(--serif);
+    font-size: 13px;
+    text-align: center;
+    color: var(--ink-soft);
+  }
+  @media (max-width: 1099px) { .board::after { display: none; } }
+
+  /* fenêtre de l'app, à l'échelle 1 du prototype */
+  .window {
+    background: var(--app-bg);
+    border: 1px solid #0A1119;
+    border-radius: 7px;
+    overflow: hidden;
+    color: var(--app-ink);
+    font-family: var(--text);
+    font-size: 12px;
+    line-height: 1.5;
+    user-select: none;
+    position: relative;
+  }
+
+  .titlebar {
+    height: 30px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 12px;
+    background: #101B28;
+    border-bottom: 1px solid var(--app-line);
+    color: #7F8E9D;
+    font-size: 11.5px;
+  }
+  .titlebar .glyph {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--app-chalk);
+  }
+  .titlebar .traffic {
+    margin-left: auto;
+    display: flex;
+    gap: 9px;
+    color: #5B6B7B;
+    font-size: 11px;
+  }
+  .window-body { display: flex; min-height: 420px; }
+
+  /* ---- A : le cahier ---- */
+  .rail {
+    width: 198px;
+    flex: none;
+    border-right: 1px solid var(--app-line);
+    padding: 14px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .rail .r-head {
+    font-size: 11.5px;
+    color: #64748B;
+    margin: 0 0 10px 10px;
+  }
+  .rail .r-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 8px 10px;
+    border-radius: 5px;
+    font-size: 12.5px;
+    color: var(--app-muted);
+  }
+  .rail .r-item .ico {
+    width: 13px;
+    height: 13px;
+    border: 1px solid currentColor;
+    border-radius: 2px;
+    opacity: .8;
+    flex: none;
+  }
+  .rail .r-item.on {
+    background: var(--app-alt);
+    color: var(--app-ink);
+    box-shadow: inset 2px 0 0 #C9565E;
+  }
+  .rail .r-foot { margin-top: auto; }
+  .rail .r-state {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11px;
+    color: #64748B;
+    padding: 8px 10px;
+  }
+  .rail .r-state i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #6B7A88;
+    display: block;
+  }
+
+  .page-pane {
+    flex: 1;
+    min-width: 0;
+    padding: 22px 26px 18px;
+    display: flex;
+    flex-direction: column;
+  }
+  .page-pane .p-title {
+    font-family: var(--serif);
+    font-size: 25px;
+    line-height: 1.1;
+    margin: 0 0 3px;
+    color: var(--app-ink);
+  }
+  .page-pane .p-sub {
+    font-size: 11px;
+    color: #6B7A88;
+    margin: 0 0 20px;
+  }
+  .bubble {
+    border-radius: 6px;
+    padding: 9px 11px;
+    margin-bottom: 9px;
+    max-width: 84%;
+    font-size: 12px;
+    color: #D9E2EC;
+  }
+  .bubble.user {
+    align-self: flex-end;
+    background: var(--app-alt);
+    border: 1px solid #2C3E54;
+  }
+  .bubble.bot {
+    background: transparent;
+    border-left: 2px solid #4E6379;
+    border-radius: 0;
+    padding-left: 12px;
+  }
+  .bubble .who {
+    display: block;
+    font-size: 10.5px;
+    color: #6B7A88;
+    margin-bottom: 3px;
+  }
+  .composer {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    border: 1px solid var(--app-line);
+    border-radius: 7px;
+    padding: 9px 10px;
+    font-size: 11.5px;
+    color: #6B7A88;
+    background: var(--app-surface);
+  }
+  .composer .grow { flex: 1; }
+  .composer .send {
+    width: 21px;
+    height: 21px;
+    border-radius: 5px;
+    background: var(--app-chalk);
+    color: #101A26;
+    display: grid;
+    place-items: center;
+    font-size: 11px;
+  }
+
+  /* ---- B : focus ---- */
+  .focus-shell {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 4px;
+  }
+  .focus-bar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 13px 26px;
+    font-size: 11.5px;
+    color: #6B7A88;
+  }
+  .focus-bar .mark {
+    font-family: var(--serif);
+    font-size: 16px;
+    color: var(--app-ink);
+  }
+  .focus-bar .tabs { margin-left: auto; display: flex; gap: 16px; }
+  .focus-bar .tabs .on { color: var(--app-chalk); }
+
+  .focus-col {
+    flex: 1;
+    width: min(78%, 470px);
+    margin: 0 auto;
+    padding: 6px 0 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .focus-col .q {
+    font-family: var(--serif);
+    font-size: 23px;
+    line-height: 1.28;
+    color: var(--app-chalk);
+    margin: 0 0 14px;
+  }
+  .focus-col .r-mini {
+    width: 30px;
+    height: 1px;
+    background: #4E6379;
+    margin-bottom: 16px;
+  }
+  .focus-col p.ans {
+    font-size: 12.5px;
+    line-height: 1.62;
+    color: #C4D1DE;
+    margin: 0 0 11px;
+  }
+  .focus-col .cite {
+    font-size: 11px;
+    color: #6B7A88;
+    border-left: 1px solid var(--app-line);
+    padding-left: 10px;
+    margin-top: 2px;
+  }
+  .dock {
+    margin: auto auto 16px;
+    width: min(78%, 470px);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid #33475E;
+    background: #121E2C;
+    border-radius: 999px;
+    padding: 7px 7px 7px 16px;
+    font-size: 11.5px;
+    color: #6B7A88;
+    box-shadow: 0 10px 22px rgba(0, 0, 0, .4);
+  }
+  .dock .grow { flex: 1; }
+  .dock .mic {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 1px solid #3A4C62;
+    display: grid;
+    place-items: center;
+    color: var(--app-chalk);
+    font-size: 10px;
+  }
+  .dock .send2 {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--app-chalk);
+    color: #101A26;
+    display: grid;
+    place-items: center;
+    font-size: 11px;
+  }
+
+  /* ---- C : le tableau ---- */
+  .dash-rail {
+    width: 52px;
+    flex: none;
+    border-right: 1px solid var(--app-line);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 0;
+  }
+  .dash-rail .r-ico {
+    width: 19px;
+    height: 19px;
+    border-radius: 4px;
+    border: 1px solid #34475D;
+  }
+  .dash-rail .r-ico.on { background: var(--app-alt); border-color: var(--app-chalk); }
+  .dash-rail .orbino {
+    margin-top: auto;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, var(--app-chalk), #8E98A3 72%);
+  }
+
+  .dash-pane { flex: 1; min-width: 0; padding: 18px 20px; }
+  .dash-pane .hi {
+    font-family: var(--serif);
+    font-size: 21px;
+    margin: 0 0 2px;
+    color: var(--app-ink);
+  }
+  .dash-pane .hi small {
+    display: block;
+    font-family: var(--text);
+    font-size: 9.5px;
+    color: #6B7A88;
+  }
+  .dash-grid {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+    grid-template-columns: 1.1fr 1fr;
+  }
+  .card {
+    background: var(--app-surface);
+    border: 1px solid var(--app-line);
+    border-radius: 7px;
+    padding: 10px 11px;
+  }
+  .card .ct {
+    font-size: 9px;
+    color: #6B7A88;
+    margin-bottom: 5px;
+  }
+  .card .cv {
+    font-family: var(--serif);
+    font-size: 15px;
+    line-height: 1.22;
+    color: var(--app-chalk);
+  }
+  .card .cm { font-size: 10px; color: var(--app-muted); margin-top: 3px; }
+  .card.wide { grid-column: span 2; }
+  .chips { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 7px; }
+  .chips span {
+    border: 1px solid #33475D;
+    border-radius: 999px;
+    padding: 3px 8px;
+    font-size: 9.5px;
+    color: var(--app-muted);
+  }
+  .miniweek {
+    display: grid;
+    grid-template-columns: 28px repeat(5, 1fr);
+    gap: 3px;
+    margin-top: 6px;
+  }
+  .miniweek .h { font-size: 8.5px; color: #6B7A88; text-align: center; }
+  .miniweek .h.rowh { text-align: left; }
+  .miniweek .cell { height: 12px; background: #1A2737; border-radius: 2px; }
+  .miniweek .cell.l { background: #3B4A5C; }
+  .miniweek .cell.l.today { background: var(--app-chalk); }
+  .hwrow { display: flex; gap: 7px; font-size: 10px; color: #C4D1DE; padding: 2.5px 0; }
+  .hwrow i { color: var(--busy); font-style: normal; min-width: 30px; }
+
+  /* ---- D : la palette ---- */
+  .canvas {
+    flex: 1;
+    position: relative;
+    background:
+      radial-gradient(circle at 50% 40%, rgba(31, 48, 66, .5), transparent 62%),
+      var(--app-bg);
+    padding: 24px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+  }
+  .palette {
+    width: min(78%, 430px);
+    margin-top: 18px;
+    background: rgba(24, 36, 50, .97);
+    border: 1px solid #35495F;
+    border-radius: 7px;
+    box-shadow: 0 20px 44px rgba(0, 0, 0, .55);
+    overflow: hidden;
+  }
+  .palette .pq {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 13px;
+    border-bottom: 1px solid var(--app-line);
+    color: #6B7A88;
+    font-size: 12px;
+  }
+  .palette .pq .caret { width: 1px; height: 14px; background: var(--app-chalk); }
+  .palette .pq kbd {
+    margin-left: auto;
+    font-family: var(--text);
+    font-size: 9.5px;
+    border: 1px solid #33475D;
+    border-radius: 3px;
+    padding: 2px 5px;
+    color: #6B7A88;
+  }
+  .palette .prow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 13px;
+    font-size: 12px;
+    color: var(--app-muted);
+  }
+  .palette .prow .k {
+    width: 17px;
+    height: 17px;
+    border-radius: 3px;
+    border: 1px solid #33475D;
+    flex: none;
+  }
+  .palette .prow .hint { margin-left: auto; font-size: 10px; color: #5D6C7C; }
+  .palette .prow.sel { background: #223247; color: var(--app-ink); }
+  .palette .prow.sel .k { border-color: var(--app-chalk); }
+  .statusbar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-top: 1px solid var(--app-line);
+    background: #111C29;
+    font-size: 10px;
+    color: #5D6C7C;
+  }
+  .statusbar .live {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--ready);
+  }
+  .statusbar .right { margin-left: auto; }
+  .orb-small {
+    position: absolute;
+    right: 26px;
+    bottom: 34px;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 34% 30%, var(--app-chalk), #8E98A3 72%);
+    box-shadow: 0 0 0 6px rgba(239, 233, 219, .05), 0 8px 18px rgba(0, 0, 0, .5);
+    display: grid;
+    grid-auto-flow: column;
+    place-items: center;
+    gap: 5px;
+  }
+  .orb-small i { width: 3.5px; height: 3.5px; border-radius: 50%; background: #101A26; }
+
+  /* ---------- notes de planche ---------- */
+
+  .plate-notes {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--ink-soft);
+    padding-top: 2px;
+  }
+  .plate-notes h3 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: 19px;
+    line-height: 1.3;
+    margin: 0;
+    color: var(--ink);
+  }
+  .plate-notes dl.spec {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    border-top: 1px solid rgba(20, 36, 45, .2);
+    padding-top: 11px;
+  }
+  .plate-notes dl.spec div { display: flex; justify-content: space-between; gap: 12px; }
+  .plate-notes dt { color: var(--pencil); font-size: 13px; }
+  .plate-notes dd { margin: 0; font-size: 13px; text-align: right; }
+  .plate-notes .cost {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 13.5px;
+    color: var(--red);
+  }
+
+  /* ---------- la boule ---------- */
+
+  #visages { padding-top: 54px; border-top: 1px solid rgba(20, 36, 45, .25); position: relative; }
+
+  .states {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 24px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid rgba(20, 36, 45, .2);
+  }
+  .states .lbl {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 14px;
+    color: var(--ink-soft);
+    margin-right: 8px;
+  }
+  .states button {
+    font-family: var(--text);
+    font-size: 13.5px;
+    color: var(--ink-soft);
+    background: transparent;
+    border: 1px solid rgba(20, 36, 45, .25);
+    border-radius: 2px;
+    padding: 5px 14px;
+    cursor: pointer;
+  }
+  .states button:hover { border-color: var(--ink-soft); color: var(--ink); }
+  .states button[aria-pressed="true"] {
+    background: var(--paper);
+    border-color: var(--ink);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--ink);
+  }
+  .states .hint {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 13px;
+    color: var(--pencil);
+    margin-left: 10px;
+  }
+
+  .samples {
+    display: grid;
+    gap: 30px 26px;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  }
+
+  .sample-card {
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+  }
+
+  .stage {
+    height: 200px;
+    border-radius: 3px;
+    background:
+      radial-gradient(circle at 50% 46%, rgba(38, 54, 74, .6), transparent 70%),
+      #101A26;
+    display: grid;
+    place-items: center;
+    position: relative;
+    overflow: hidden;
+    box-shadow: inset 0 0 0 1px rgba(20, 36, 45, .4);
+  }
+
+  .sample-card h3 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: 21px;
+    margin: 0;
+    line-height: 1.2;
+  }
+  .sample-card p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--ink-soft);
+  }
+  .sample-card .tech {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 13px;
+    color: var(--pencil);
+    border-top: 1px solid rgba(20, 36, 45, .18);
+    padding-top: 9px;
+  }
+
+  /* le galet */
+  .stage .galet.big { width: 104px; height: 104px; gap: 17px; }
+  .stage .galet.big .eye { width: 11px; height: 11px; }
+  .stage.dark .galet {
+    background: radial-gradient(circle at 34% 28%, #33465C, #1B2839 62%, #111B26 100%);
+    box-shadow: 0 0 0 7px rgba(239, 233, 219, .035), 0 14px 28px rgba(0, 0, 0, .5);
+  }
+  .stage.dark .galet .eye { background: var(--app-chalk); }
+
+  /* l'anneau */
+  .anneau { position: relative; width: 130px; height: 130px; display: grid; place-items: center; }
+  .anneau .ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(239, 233, 219, .26);
+  }
+  .anneau .arc {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(from 0deg, transparent 0 62%, rgba(239, 233, 219, .92) 88%, transparent 100%);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+            mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+    animation: spin 7s linear infinite;
+  }
+  .anneau .core {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--app-chalk);
+    box-shadow: 0 0 26px 5px rgba(239, 233, 219, .35);
+    animation: breathe 3.4s ease-in-out infinite;
+  }
+
+  /* la braise */
+  .braise { position: relative; width: 150px; height: 150px; display: grid; place-items: center; }
+  .braise .blob {
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 38% 34%, rgba(239, 233, 219, .95), rgba(201, 86, 94, .5) 46%, rgba(201, 86, 94, 0) 72%);
+    filter: blur(7px);
+    animation: ember 4.2s ease-in-out infinite;
+  }
+  .braise .spark {
+    position: absolute;
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: var(--app-chalk);
+    opacity: .8;
+    animation: drift 5s ease-in-out infinite;
+  }
+  .braise .spark:nth-child(2) { left: 27%; top: 62%; animation-delay: -1.2s; }
+  .braise .spark:nth-child(3) { left: 70%; top: 34%; animation-delay: -2.4s; width: 2px; height: 2px; }
+  .braise .spark:nth-child(4) { left: 63%; top: 71%; animation-delay: -3.1s; }
+  .braise .spark:nth-child(5) { left: 34%; top: 27%; animation-delay: -.6s; width: 2px; height: 2px; }
+
+  /* le scribe */
+  .scribe { position: relative; width: 130px; height: 130px; display: grid; place-items: center; }
+  .scribe .ink {
+    width: 76px;
+    height: 94px;
+    background: linear-gradient(180deg, #24384C, #16212F 75%);
+    border: 1px solid #3C5468;
+    border-radius: 50% 50% 48% 48% / 62% 62% 38% 38%;
+    box-shadow: inset 0 1px 0 rgba(239, 233, 219, .18), 0 10px 22px rgba(0, 0, 0, .45);
+    position: relative;
+    animation: tilt 6s ease-in-out infinite;
+  }
+  .scribe .ink::after {
+    content: "";
+    position: absolute;
+    left: 15px;
+    right: 15px;
+    top: 43px;
+    height: 1px;
+    background: rgba(239, 233, 219, .78);
+    box-shadow: 0 0 10px rgba(239, 233, 219, .5);
+  }
+  .scribe .nib {
+    position: absolute;
+    bottom: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 1px;
+    height: 11px;
+    background: rgba(239, 233, 219, .35);
+  }
+
+  /* états */
+  #visages[data-state="ecoute"] .galet {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 12px rgba(132, 201, 164, .14), 0 14px 28px rgba(0, 0, 0, .45);
+  }
+  #visages[data-state="ecoute"] .anneau .ring { border-color: rgba(132, 201, 164, .6); animation: pulse 1.8s ease-out infinite; }
+  #visages[data-state="ecoute"] .anneau .core { background: var(--ready); box-shadow: 0 0 26px 7px rgba(132, 201, 164, .4); }
+  #visages[data-state="ecoute"] .braise .blob { animation-duration: 1.9s; }
+  #visages[data-state="ecoute"] .scribe .ink::after { background: var(--ready); box-shadow: 0 0 12px var(--ready); }
+
+  #visages[data-state="parole"] .anneau .arc {
+    animation-duration: .9s;
+    background: conic-gradient(from 0deg, transparent 0 40%, rgba(239, 233, 219, .95) 72%, transparent 100%);
+  }
+  #visages[data-state="parole"] .anneau .core { animation-duration: .8s; }
+  #visages[data-state="parole"] .galet { animation: talk .42s ease-in-out infinite; }
+  #visages[data-state="parole"] .braise .blob { animation-duration: 1.1s; filter: blur(5px); }
+  #visages[data-state="parole"] .scribe .ink { animation-duration: 1.1s; }
+
+  #visages[data-state="reflexion"] .anneau .arc {
+    animation-duration: 2.4s;
+    background: conic-gradient(from 0deg, transparent 0 55%, rgba(228, 188, 126, .9) 85%, transparent 100%);
+  }
+  #visages[data-state="reflexion"] .anneau .core { background: var(--busy); box-shadow: 0 0 26px 6px rgba(228, 188, 126, .35); }
+  #visages[data-state="reflexion"] .galet { animation: think 2.6s ease-in-out infinite; }
+  #visages[data-state="reflexion"] .braise .blob { filter: blur(10px); opacity: .7; }
+  #visages[data-state="reflexion"] .scribe .ink::after {
+    background: var(--busy);
+    box-shadow: 0 0 12px var(--busy);
+    animation: scan 1.6s ease-in-out infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes breathe {
+    0%, 100% { transform: scale(1); opacity: .9; }
+    50% { transform: scale(1.16); opacity: 1; }
+  }
+  @keyframes ember {
+    0%, 100% { transform: scale(.94); opacity: .82; }
+    50% { transform: scale(1.06); opacity: 1; }
+  }
+  @keyframes drift {
+    0%, 100% { transform: translate(0, 0); opacity: .25; }
+    50% { transform: translate(7px, -10px); opacity: .9; }
+  }
+  @keyframes tilt {
+    0%, 100% { transform: rotate(-4deg); }
+    50% { transform: rotate(4deg); }
+  }
+  @keyframes pulse {
+    0% { transform: scale(1); opacity: .9; }
+    100% { transform: scale(1.16); opacity: 0; }
+  }
+  @keyframes talk {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.045, .97); }
+  }
+  @keyframes think {
+    0%, 100% { transform: rotate(-2deg); }
+    50% { transform: rotate(2deg); }
+  }
+  @keyframes scan {
+    0%, 100% { top: 34px; opacity: .4; }
+    50% { top: 58px; opacity: 1; }
+  }
+
+  /* ---------- fiches de caractère ---------- */
+
+  #caractere { padding-top: 54px; border-top: 1px solid rgba(20, 36, 45, .25); position: relative; }
+
+  .fiches {
+    display: grid;
+    gap: 22px;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  }
+
+  .fiche {
+    background: var(--plate);
+    border: 1px solid rgba(20, 36, 45, .3);
+    box-shadow: 2px 3px 0 rgba(20, 36, 45, .1);
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+  .fiche::before {
+    content: "";
+    height: 6px;
+    background: var(--ink);
+    opacity: .85;
+  }
+  .fiche .fhead {
+    padding: 16px 18px 12px;
+    border-bottom: 1px solid rgba(20, 36, 45, .18);
+  }
+  .fiche .fhead h3 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: 22px;
+    margin: 0 0 4px;
+    line-height: 1.2;
+  }
+  .fiche .fhead p { margin: 0; font-size: 13.5px; color: var(--pencil); }
+  .fiche .fbody {
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 14.5px;
+    line-height: 1.55;
+    color: var(--ink-soft);
+  }
+  .fiche .fbody p { margin: 0; }
+  .dialogue {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border-left: 2px solid rgba(20, 36, 45, .18);
+    padding-left: 12px;
+  }
+  .dialogue .u { font-size: 13px; color: var(--pencil); }
+  .dialogue .j { font-family: var(--serif); font-size: 15.5px; line-height: 1.45; color: var(--ink); }
+  .fiche .fnote {
+    margin-top: auto;
+    padding: 12px 18px 16px;
+    border-top: 1px dashed rgba(20, 36, 45, .22);
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 13.5px;
+    color: var(--ink-soft);
+  }
+
+  /* ---------- comparaison ---------- */
+
+  #comparer { padding-top: 54px; border-top: 1px solid rgba(20, 36, 45, .25); position: relative; }
+
+  .table-scroll { overflow-x: auto; }
+
+  table {
+    width: 100%;
+    min-width: 720px;
+    border-collapse: collapse;
+    font-size: 14.5px;
+    margin-top: 6px;
+  }
+  thead th {
+    text-align: left;
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: 14px;
+    color: var(--ink-soft);
+    padding: 0 14px 9px 0;
+    border-bottom: 1.5px solid var(--ink);
+  }
+  tbody th, tbody td {
+    text-align: left;
+    padding: 12px 14px 12px 0;
+    border-bottom: 1px solid rgba(20, 36, 45, .16);
+    vertical-align: top;
+    font-weight: 400;
+  }
+  tbody th {
+    font-family: var(--serif);
+    font-size: 16px;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  tbody td { color: var(--ink-soft); }
+  tbody td.good { color: #33614A; }
+  tbody td.warn { color: var(--red); }
+
+  /* ---------- recommandation ---------- */
+
+  #choix {
+    padding: 54px 0 20px;
+    border-top: 1px solid rgba(20, 36, 45, .25);
+    margin-top: 34px;
+    position: relative;
+  }
+
+  .reco-grid {
+    display: grid;
+    gap: 30px;
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
+  @media (min-width: 900px) { .reco-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 48px; } }
+
+  h2.big {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: clamp(28px, 3.4vw, 42px);
+    line-height: 1.1;
+    letter-spacing: -.01em;
+    margin: 0 0 18px;
+    max-width: 22ch;
+  }
+
+  .marker {
+    background: linear-gradient(100deg, transparent 0 2%, var(--marker) 2% 98%, transparent 98%) no-repeat;
+    background-size: 100% 62%;
+    background-position: 0 68%;
+    padding: 0 3px;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
+  .reco-copy p { margin: 0 0 14px; font-size: 16.5px; line-height: 1.62; max-width: 60ch; }
+  .reco-copy p:last-child { margin-bottom: 0; }
+
+  ol.steps {
+    list-style: none;
+    counter-reset: step;
+    margin: 26px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 56ch;
+  }
+  ol.steps li {
+    counter-increment: step;
+    display: grid;
+    grid-template-columns: 28px 1fr;
+    gap: 12px;
+    font-size: 15px;
+    line-height: 1.5;
+    color: var(--ink-soft);
+  }
+  ol.steps li::before {
+    content: counter(step);
+    font-family: var(--serif);
+    font-size: 16px;
+    color: var(--red);
+    border-bottom: 1px solid rgba(168, 62, 59, .45);
+    height: 22px;
+  }
+
+  dl.choice {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  dl.choice div {
+    display: grid;
+    grid-template-columns: 108px 1fr;
+    gap: 14px;
+    padding: 11px 0;
+    border-bottom: 1px solid rgba(20, 36, 45, .18);
+    align-items: baseline;
+  }
+  dl.choice div:first-child { border-top: 1px solid var(--ink); }
+  dl.choice dt { font-family: var(--serif); font-style: italic; color: var(--pencil); font-size: 14px; }
+  dl.choice dd { margin: 0; font-size: 15px; color: var(--ink); }
+
+  /* ---------- palette ---------- */
+
+  .palette-strip {
+    margin-top: 44px;
+    padding-top: 26px;
+    border-top: 1px solid rgba(20, 36, 45, .22);
+  }
+  .palette-strip h3 {
+    font-family: var(--serif);
+    font-weight: 400;
+    font-size: 21px;
+    margin: 0 0 6px;
+  }
+  .palette-strip p { margin: 0 0 16px; font-size: 14px; color: var(--ink-soft); max-width: 64ch; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 18px; }
+  .sw { display: flex; align-items: center; gap: 9px; font-size: 13px; color: var(--ink-soft); }
+  .sw i {
+    width: 26px;
+    height: 26px;
+    border: 1px solid rgba(20, 36, 45, .35);
+    display: block;
+  }
+  .sw code { font-family: var(--serif); font-style: italic; font-size: 12.5px; color: var(--pencil); }
+
+  footer {
+    border-top: 1px solid rgba(20, 36, 45, .25);
+    padding: 22px 0 46px;
+    margin-top: 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    font-size: 13px;
+    color: var(--pencil);
+  }
+  footer .push { margin-left: auto; }
+
+  a { color: var(--ink); }
+  :focus-visible {
+    outline: 2px solid var(--red);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+    .cover h1 .second::after { transform: scaleX(1); }
+  }
+
+  @media (max-width: 700px) {
+    :root { --margin-col: 34px; }
+    .sheet::before { left: var(--margin-col); }
+    .sheet { padding-left: var(--margin-col); }
+    .cover { padding-top: 44px; }
+    .orb-chip { width: 168px; height: 168px; }
+    .galet { width: 92px; height: 92px; gap: 15px; }
+    .cover-figure { justify-self: start; align-items: flex-start; }
+    .cover-figure .annotation { text-align: left; }
+    .cover-figure svg.arrow { display: none; }
+    .board { padding: 8px; }
+    dl.choice div { grid-template-columns: 84px 1fr; }
+
+    /* les maquettes se resserrent au lieu de faire déborder la page */
+    .plate-body { grid-template-columns: minmax(0, 1fr); }
+    .plate-body > * { min-width: 0; }
+    .window-body { min-height: 300px; min-width: 0; }
+    .rail { width: 118px; padding: 10px 6px; }
+    .rail .r-item { font-size: 11px; padding: 6px 8px; gap: 6px; }
+    .rail .r-head { margin-left: 8px; }
+    .page-pane { padding: 14px 14px 12px; }
+    .page-pane .p-title { font-size: 20px; }
+    .bubble { font-size: 11px; max-width: 96%; }
+    .focus-col, .dock { width: 90%; }
+    .focus-col .q { font-size: 19px; }
+    .dash-rail { width: 40px; }
+    .dash-pane { padding: 14px 12px; }
+    .dash-grid { grid-template-columns: 1fr; }
+    .card.wide { grid-column: span 1; }
+    .canvas { padding: 14px; }
+    .palette { width: 94%; }
+    .stage { height: 176px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="sheet">
+
+  <!-- ================= couverture ================= -->
+  <header class="cover" id="haut">
+    <div>
+      <p class="edition">Jarvis 2.1, notes de travail</p>
+      <h1>
+        Quatre façons
+        <span class="second">de tenir le cahier</span>
+      </h1>
+      <p class="intro">
+        Jarvis est un cahier de classe qui répond : des pages à gauche, une discussion, et une
+        boule posée sur le bureau. Ce dossier compare quatre manières d'organiser ces pages et
+        quatre visages pour la boule. Les maquettes sont à l'échelle de la fenêtre, avec le vrai
+        contenu d'un élève de première, et la palette de l'application ne bouge pas.
+      </p>
+      <dl class="facts">
+        <div><dt>Directions d'interface</dt><dd>quatre</dd></div>
+        <div><dt>Visages de la boule</dt><dd>quatre</dd></div>
+        <div><dt>Paquets ajoutés</dt><dd>aucun</dd></div>
+        <div><dt>Mot d'activation</dt><dd>inchangé</dd></div>
+      </dl>
+    </div>
+
+    <div class="cover-figure">
+      <svg class="arrow" viewBox="0 0 86 60" fill="none" aria-hidden="true">
+        <path d="M4 54C14 30 34 14 66 12" stroke="#A83E3B" stroke-width="1.6" stroke-linecap="round" />
+        <path d="M58 6.5L67 12l-9.5 5" stroke="#A83E3B" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <div class="orb-chip">
+        <div class="galet" id="galet"><span class="eye"></span><span class="eye"></span></div>
+      </div>
+      <p class="annotation">
+        la boule fait 40 à 120 px, elle se déplace, elle se souvient de sa place
+      </p>
+    </div>
+  </header>
+
+  <!-- ================= contraintes ================= -->
+  <section class="constraints">
+    <div>
+      <h2>Ce que les quatre directions doivent respecter</h2>
+      <p style="margin:0; color: var(--ink-soft); font-size:15px; max-width:56ch;">
+        Ces règles viennent de l'usage réel, pas d'une charte : chacune corrige un défaut déjà rencontré.
+      </p>
+    </div>
+    <ul class="checks">
+      <li>Dire « Hey Jarvis » met la boule en écoute sans ouvrir la fenêtre.</li>
+      <li>Écrire au clavier ne déclenche jamais la dictée ; parler interrompt Jarvis.</li>
+      <li>Une seule action forte par écran, et c'est la craie sur l'encre.</li>
+      <li>La boule se laisse attraper, reste au-dessus des fenêtres et revient au même endroit.</li>
+    </ul>
+  </section>
+
+  <!-- ================= planche A ================= -->
+  <section class="plate" id="a">
+    <div class="plate-head">
+      <div>
+        <h2><span class="plate-letter">A.</span>Le cahier, resserré</h2>
+      </div>
+      <p class="margin-note">un clic, jamais deux</p>
+      <p>
+        L'application telle qu'elle est, avec le rail, la marge rouge et les titres en romain.
+        Le travail porte sur les espacements et sur la discussion, pas sur la structure.
+      </p>
+    </div>
+
+    <div class="plate-body">
+      <figure class="board" data-tab="A">
+        <div class="window">
+          <div class="titlebar">
+            <span class="glyph"></span>
+            <span>Jarvis</span>
+            <span class="traffic">– ▢ ✕</span>
+          </div>
+          <div class="window-body">
+            <aside class="rail">
+              <p class="r-head">Cahier</p>
+              <div class="r-item on"><span class="ico"></span>Discussion</div>
+              <div class="r-item"><span class="ico"></span>Emploi du temps</div>
+              <div class="r-item"><span class="ico"></span>Cahier de textes</div>
+              <div class="r-item"><span class="ico"></span>Réglages</div>
+              <div class="r-foot">
+                <div class="r-state"><i></i>hors ligne</div>
+              </div>
+            </aside>
+            <div class="page-pane">
+              <h3 class="p-title">Discussion</h3>
+              <p class="p-sub">lundi 24 novembre, 18:42</p>
+              <div class="bubble user">Explique-moi Thalès sans me sortir la formule tout de suite.</div>
+              <div class="bubble bot">
+                <span class="who">Jarvis</span>
+                Deux triangles posés l'un dans l'autre, comme deux photos du même paysage prises de
+                loin et de près : les côtés grandissent ensemble. La formule ne fait que mesurer ce
+                rapport.
+              </div>
+              <div class="bubble user">Et pourquoi ça marche sur le triangle de mon exercice ?</div>
+              <div class="composer">
+                <span class="grow">Écris à Jarvis…</span>
+                <span class="send">↑</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </figure>
+
+      <div class="plate-notes">
+        <p>
+          Rail ramené à 198 px, titres de page sur la même ligne de base, composer collé au bas de
+          la colonne. La discussion redevient une page et non un panneau de chat.
+        </p>
+        <dl class="spec">
+          <div><dt>Emploi du temps</dt><dd>visible en un clic</dd></div>
+          <div><dt>Effort</dt><dd>faible</dd></div>
+          <div><dt>Risque</dt><dd>aucun</dd></div>
+        </dl>
+        <p class="cost">Une heure de finitions XAML, aucune page déplacée.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= planche B ================= -->
+  <section class="plate" id="b">
+    <div class="plate-head">
+      <div>
+        <h2><span class="plate-letter">B.</span>La conversation au centre</h2>
+      </div>
+      <p>
+        Plus de rail : une colonne de lecture, une question en romain, une réponse qui respire.
+        Les autres pages passent dans trois onglets discrets.
+      </p>
+    </div>
+
+    <div class="plate-body">
+      <figure class="board" data-tab="B">
+        <div class="window">
+          <div class="titlebar">
+            <span class="glyph"></span>
+            <span>Jarvis</span>
+            <span class="traffic">– ▢ ✕</span>
+          </div>
+          <div class="window-body focus-shell">
+            <div class="focus-bar">
+              <span class="mark">Jarvis</span>
+              <span class="tabs"><span>discussion</span><span class="on">aujourd'hui</span><span>réglages</span></span>
+            </div>
+            <div class="focus-col">
+              <p class="q">« Raconte-moi la Révolution française comme une soirée qui dérape. »</p>
+              <div class="r-mini"></div>
+              <p class="ans">
+                1789, c'est une salle où personne ne s'entend. On convoque les états généraux pour
+                régler une facture, et la discussion dérive sur une question de voix. Le tiers état
+                s'auto-proclame Assemblée, la Bastille tombe, et la soirée ne s'arrête plus.
+              </p>
+              <p class="ans">
+                Deux mois plus tard on vote les droits de l'homme. Quatre ans plus tard on coupe des
+                têtes. La fête a un lendemain, et c'est peut-être ça qu'on te demandera en contrôle.
+              </p>
+              <div class="cite">Chapitre 7, les révolutions atlantiques</div>
+            </div>
+            <div class="dock">
+              <span>Écris, ou maintiens la boule pour parler</span>
+              <span class="grow"></span>
+              <span class="mic">◉</span>
+              <span class="send2">↑</span>
+            </div>
+          </div>
+        </div>
+      </figure>
+
+      <div class="plate-notes">
+        <p>
+          La fenêtre n'a plus de navigation latérale. Le regard tombe directement sur la question,
+          puis sur la réponse, dans une mesure d'environ 70 caractères.
+        </p>
+        <dl class="spec">
+          <div><dt>Emploi du temps</dt><dd>un onglet</dd></div>
+          <div><dt>Effort</dt><dd>moyen</dd></div>
+          <div><dt>Risque</dt><dd>un clic de plus</dd></div>
+        </dl>
+        <p class="cost">Nouveau shell, les pages secondaires restent intactes.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= planche C ================= -->
+  <section class="plate" id="c">
+    <div class="plate-head">
+      <div>
+        <h2><span class="plate-letter">C.</span>Le tableau du matin</h2>
+      </div>
+      <p class="margin-note">trois sources à faire tenir ensemble</p>
+      <p>
+        L'application s'ouvre sur ce qui compte à 7 h 50 : le cours qui commence, ce qui est à
+        rendre, et trois façons de demander de l'aide. Les pages deviennent des cartes.
+      </p>
+    </div>
+
+    <div class="plate-body">
+      <figure class="board" data-tab="C">
+        <div class="window">
+          <div class="titlebar">
+            <span class="glyph"></span>
+            <span>Jarvis</span>
+            <span class="traffic">– ▢ ✕</span>
+          </div>
+          <div class="window-body">
+            <aside class="dash-rail">
+              <div class="r-ico on"></div>
+              <div class="r-ico"></div>
+              <div class="r-ico"></div>
+              <div class="r-ico"></div>
+              <div class="orbino"></div>
+            </aside>
+            <div class="dash-pane">
+              <p class="hi">Bonjour, Youssef<small>mardi 25 novembre, cours jusqu'à 16:00</small></p>
+              <div class="dash-grid">
+                <div class="card">
+                  <div class="ct">Tout de suite</div>
+                  <div class="cv">Mathématiques</div>
+                  <div class="cm">8:00 à 10:00, salle A 101, M. Benali</div>
+                  <div class="chips"><span>Théorème de Thalès</span><span>exercices</span></div>
+                </div>
+                <div class="card">
+                  <div class="ct">À rendre</div>
+                  <div class="hwrow"><i>jeudi</i> Exercices 12 et 13, page 148</div>
+                  <div class="hwrow"><i>vendredi</i> Rédaction sur Le Cid</div>
+                  <div class="hwrow"><i>lundi</i> QCM d'histoire, chapitre 7</div>
+                </div>
+                <div class="card wide">
+                  <div class="ct">La semaine</div>
+                  <div class="miniweek">
+                    <div class="h"></div><div class="h">lun</div><div class="h">mar</div><div class="h">mer</div><div class="h">jeu</div><div class="h">ven</div>
+                    <div class="h rowh">8:00</div>
+                    <div class="cell l"></div><div class="cell l today"></div><div class="cell l"></div><div class="cell l"></div><div class="cell l"></div>
+                    <div class="h rowh">10:00</div>
+                    <div class="cell l"></div><div class="cell l"></div><div class="cell l"></div><div class="cell l"></div><div class="cell l"></div>
+                    <div class="h rowh">14:00</div>
+                    <div class="cell"></div><div class="cell"></div><div class="cell l"></div><div class="cell"></div><div class="cell"></div>
+                  </div>
+                </div>
+                <div class="card wide">
+                  <div class="ct">Demander à Jarvis</div>
+                  <div class="chips">
+                    <span>Résume le cours de maths</span>
+                    <span>Interroge-moi sur Le Cid</span>
+                    <span>Qu'est-ce que je rends demain ?</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </figure>
+
+      <div class="plate-notes">
+        <p>
+          L'emploi du temps n'est plus une page à ouvrir mais un objet posé là, avec la journée en
+          cours marquée à la craie. Le cours suivant et les devoirs tiennent dans le même regard.
+        </p>
+        <dl class="spec">
+          <div><dt>Emploi du temps</dt><dd>dès l'ouverture</dd></div>
+          <div><dt>Effort</dt><dd>élevé</dd></div>
+          <div><dt>Risque</dt><dd>surcharge</dd></div>
+        </dl>
+        <p class="cost">Une page neuve, et trois sources à agréger sans les faire mentir.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= planche D ================= -->
+  <section class="plate" id="d">
+    <div class="plate-head">
+      <div>
+        <h2><span class="plate-letter">D.</span>La fenêtre s'efface</h2>
+      </div>
+      <p>
+        Il ne reste qu'une ligne de commande et la boule. On écrit ce qu'on veut, la liste filtre,
+        et les pages s'ouvrent par leur nom. Rien à apprendre pour qui connaît le clavier.
+      </p>
+    </div>
+
+    <div class="plate-body">
+      <figure class="board" data-tab="D">
+        <div class="window">
+          <div class="titlebar">
+            <span class="glyph"></span>
+            <span>Jarvis</span>
+            <span class="traffic">– ▢ ✕</span>
+          </div>
+          <div class="window-body">
+            <div class="canvas">
+              <div class="palette">
+                <div class="pq">
+                  <span>Que veux-tu faire ?</span>
+                  <span class="caret"></span>
+                  <kbd>Ctrl K</kbd>
+                </div>
+                <div class="prow sel"><span class="k"></span>Résume le cours de maths de mardi<span class="hint">discussion</span></div>
+                <div class="prow"><span class="k"></span>Ouvrir l'emploi du temps<span class="hint">semaine 48</span></div>
+                <div class="prow"><span class="k"></span>Dicter un devoir<span class="hint">micro</span></div>
+                <div class="prow"><span class="k"></span>Parler à Jarvis<span class="hint">Hey Jarvis</span></div>
+              </div>
+              <div class="orb-small"><i></i><i></i></div>
+              <div class="statusbar">
+                <span class="live"></span>
+                <span>en écoute</span>
+                <span class="right">24 novembre, 18:42</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </figure>
+
+      <div class="plate-notes">
+        <p>
+          Aucune navigation visible. La boule et la ligne de commande suffisent, et l'écran reste
+          presque vide, ce qui est reposant à 23 h et déroutant à 8 h.
+        </p>
+        <dl class="spec">
+          <div><dt>Emploi du temps</dt><dd>invisible</dd></div>
+          <div><dt>Effort</dt><dd>élevé</dd></div>
+          <div><dt>Risque</dt><dd>dépaysement</dd></div>
+        </dl>
+        <p class="cost">Une recherche et un routage à refaire, pour un gain réel au clavier.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= visages ================= -->
+  <section id="visages" data-state="repos">
+    <div class="plate-head">
+      <div>
+        <h2>Quatre visages, un seul comportement</h2>
+        <p class="margin-note">la même boule, quatre façons de la dessiner</p>
+      </div>
+      <p>
+        La boule garde son diamètre réglable, son ancrage au bureau et son menu. Ce qui change,
+        c'est ce qu'elle donne à voir quand elle écoute, parle ou réfléchit.
+      </p>
+    </div>
+
+    <div class="states" role="group" aria-label="État de la boule">
+      <span class="lbl">Montrer l'état</span>
+      <button type="button" data-state="repos" aria-pressed="true">repos</button>
+      <button type="button" data-state="ecoute" aria-pressed="false">écoute</button>
+      <button type="button" data-state="parole" aria-pressed="false">parole</button>
+      <button type="button" data-state="reflexion" aria-pressed="false">réflexion</button>
+      <span class="hint">passe la souris sur le premier : les yeux suivent</span>
+    </div>
+
+    <div class="samples">
+      <article class="sample-card">
+        <div class="stage">
+          <div class="galet big" id="galet2"><span class="eye"></span><span class="eye"></span></div>
+        </div>
+        <h3>Le galet</h3>
+        <p>
+          La boule actuelle, en caillou de craie. Deux yeux qui suivent le curseur, un léger
+          écrasement quand Jarvis parle. Presque rien, et c'est ce qui le rend vivant.
+        </p>
+        <p class="tech">Déjà codé dans OrbView, aucun risque, le plus économique.</p>
+      </article>
+
+      <article class="sample-card">
+        <div class="stage dark">
+          <div class="anneau">
+            <div class="ring"></div>
+            <div class="arc"></div>
+            <div class="core"></div>
+          </div>
+        </div>
+        <h3>L'anneau</h3>
+        <p>
+          Un noyau de craie dans un cercle fin. L'arc qui tourne dit l'état : vert et lent en
+          écoute, rapide en parole, ambre en réflexion. Aucun visage, mais une présence nette.
+        </p>
+        <p class="tech">Le plus lisible à 40 px, et le moins ambigu sur l'état du micro.</p>
+      </article>
+
+      <article class="sample-card">
+        <div class="stage">
+          <div class="braise">
+            <div class="blob"></div>
+            <span class="spark"></span><span class="spark"></span><span class="spark"></span><span class="spark"></span>
+          </div>
+        </div>
+        <h3>La braise</h3>
+        <p>
+          Une lueur de marge qui respire, avec quelques étincelles. Elle chauffe quand Jarvis
+          réfléchit et s'embrase quand il parle. C'est le plus expressif des quatre.
+        </p>
+        <p class="tech">Demande un flou doux, que WPF sait faire sans paquet supplémentaire.</p>
+      </article>
+
+      <article class="sample-card">
+        <div class="stage dark">
+          <div class="scribe">
+            <div class="ink"></div>
+            <div class="nib"></div>
+          </div>
+        </div>
+        <h3>Le scribe</h3>
+        <p>
+          Une goutte d'encre avec un trait de craie à hauteur d'œil. Le trait s'allume en vert
+          quand il écoute et balaie la goutte quand il réfléchit. Le plus raccord avec le carnet.
+        </p>
+        <p class="tech">Le plus cohérent avec la palette, un peu moins personnage que le galet.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ================= caractère ================= -->
+  <section id="caractere">
+    <div class="plate-head">
+      <div>
+        <h2>Trois façons de parler, la même voix</h2>
+      </div>
+      <p>
+        Le perso n'est pas qu'une forme : c'est un registre. Trois caractères possibles, avec la
+        même voix et les mêmes réglages de débit.
+      </p>
+    </div>
+
+    <div class="fiches">
+      <article class="fiche">
+        <div class="fhead">
+          <h3>Le répétiteur</h3>
+          <p>Vouvoiement, phrases nettes, il vérifie avant d'avancer.</p>
+        </div>
+        <div class="fbody">
+          <p>
+            Il ne laisse pas passer une réponse floue. Utile en révision, un peu sec quand on
+            rentre du lycée et qu'on veut juste comprendre.
+          </p>
+          <div class="dialogue">
+            <span class="u">J'ai rien compris aux probabilités.</span>
+            <span class="j">Reprenons. Un dé à six faces : quelle est la chance de sortir un 4 ? Répondez, même mal.</span>
+          </div>
+        </div>
+        <p class="fnote">Voix posée, articulation nette, débit lent.</p>
+      </article>
+
+      <article class="fiche">
+        <div class="fhead">
+          <h3>Le binôme</h3>
+          <p>Tutoiement, franc, une pointe d'humour, jamais condescendant.</p>
+        </div>
+        <div class="fbody">
+          <p>
+            Il admet qu'il ne sait pas et reprend l'explication autrement. C'est le registre qui
+            tient le plus longtemps dans une soirée de devoirs.
+          </p>
+          <div class="dialogue">
+            <span class="u">J'ai rien compris aux probabilités.</span>
+            <span class="j">Normal, c'est raconté comme un règlement. Prends un dé : tu paries sur un 4, tu gagnes une fois sur six. Et sur « pair » ?</span>
+          </div>
+        </div>
+        <p class="fnote">Voix chaleureuse, débit vivant, phrases courtes.</p>
+      </article>
+
+      <article class="fiche">
+        <div class="fhead">
+          <h3>Le veilleur</h3>
+          <p>Très peu de mots. Il répond, il ne commente pas.</p>
+        </div>
+        <div class="fbody">
+          <p>
+            Presque un instrument. Excellent quand la boule écoute en permanence, frustrant dès
+            qu'on cherche de l'aide pour comprendre.
+          </p>
+          <div class="dialogue">
+            <span class="u">J'ai rien compris aux probabilités.</span>
+            <span class="j">Une chance sur six pour un 4. Deux sur six pour un pair. La suite, ou un exercice ?</span>
+          </div>
+        </div>
+        <p class="fnote">Voix basse, débit lent, aucune relance.</p>
+      </article>
+    </div>
+  </section>
+
+  <!-- ================= comparaison ================= -->
+  <section id="comparer">
+    <div class="plate-head">
+      <div>
+        <h2>Ce que chaque direction coûte</h2>
+      </div>
+      <p>
+        Quatre colonnes, mesurées sur l'usage quotidien d'un élève plutôt que sur l'élégance de la
+        maquette.
+      </p>
+    </div>
+
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Direction</th>
+            <th scope="col">Emploi du temps</th>
+            <th scope="col">Temps avant une réponse</th>
+            <th scope="col">Travail à fournir</th>
+            <th scope="col">Tenue dans le temps</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">A, le cahier</th>
+            <td class="good">une page, un clic</td>
+            <td>deux clics</td>
+            <td class="good">faible</td>
+            <td>éprouvée</td>
+          </tr>
+          <tr>
+            <th scope="row">B, la conversation</th>
+            <td>un onglet</td>
+            <td class="good">un clic, au centre</td>
+            <td>moyen</td>
+            <td>bonne si les pages restent</td>
+          </tr>
+          <tr>
+            <th scope="row">C, le tableau</th>
+            <td class="good">dès l'ouverture</td>
+            <td class="good">un clic sur une carte</td>
+            <td class="warn">élevé</td>
+            <td class="warn">surcharge possible</td>
+          </tr>
+          <tr>
+            <th scope="row">D, la fenêtre effacée</th>
+            <td class="warn">invisible</td>
+            <td class="good">frappe directe</td>
+            <td class="warn">élevé</td>
+            <td>excellent pour un habitué, opaque pour les autres</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ================= choix ================= -->
+  <section id="choix">
+    <div class="reco-grid">
+      <div class="reco-copy">
+        <h2 class="big">Ce que je choisirais, et dans quel ordre</h2>
+        <p>
+          Le cahier reste la bonne base : c'est la seule direction qui montre l'emploi du temps et
+          les devoirs sans détour, et c'est déjà celle qui fonctionne. Mais sa discussion mérite la
+          respiration de la planche B.
+        </p>
+        <p>
+          Concrètement, <span class="marker">je garde le rail et je recentre la discussion</span>,
+          avec la question en romain, une colonne de 70 caractères et le composer détaché du bas de
+          la fenêtre. Pour la boule, je garde le galet et j'emprunte son halo d'état à l'anneau :
+          vert quand elle écoute, ambre quand elle réfléchit. C'est le plus petit changement qui se
+          voie vraiment, et tout le câblage existe déjà.
+        </p>
+        <ol class="steps">
+          <li>Recentrer la discussion et détacher le composer. Aucune page ne bouge.</li>
+          <li>Ajouter le halo d'état et l'écrasement de parole sur le galet existant.</li>
+          <li>Plus tard, si l'envie reste : le tableau du matin comme accueil, la discussion en second.</li>
+        </ol>
+      </div>
+
+      <dl class="choice">
+        <div><dt>Interface</dt><dd>A, avec la discussion de B</dd></div>
+        <div><dt>Boule</dt><dd>le galet, halo d'état emprunté à l'anneau</dd></div>
+        <div><dt>Registre</dt><dd>le binôme, tutoiement</dd></div>
+        <div><dt>Nom</dt><dd>Jarvis, activation inchangée</dd></div>
+        <div><dt>À écarter</dt><dd>la palette seule et le tableau comme unique accueil</dd></div>
+      </dl>
+    </div>
+
+    <div class="palette-strip">
+      <h3>La palette, verrouillée</h3>
+      <p>
+        Les quatre directions redistribuent les mêmes neuf couleurs. Aucune teinte nouvelle n'est
+        proposée : le papier de cette page est celui de la présentation, pas de l'application.
+      </p>
+      <div class="swatches">
+        <span class="sw"><i style="background:#0E1723"></i>encre <code>#0E1723</code></span>
+        <span class="sw"><i style="background:#16212F"></i>surface <code>#16212F</code></span>
+        <span class="sw"><i style="background:#1B2839"></i>surface haute <code>#1B2839</code></span>
+        <span class="sw"><i style="background:#26364A"></i>filet <code>#26364A</code></span>
+        <span class="sw"><i style="background:#EDF1F5"></i>texte <code>#EDF1F5</code></span>
+        <span class="sw"><i style="background:#EFE9DB"></i>craie <code>#EFE9DB</code></span>
+        <span class="sw"><i style="background:#C9565E"></i>marge <code>#C9565E</code></span>
+        <span class="sw"><i style="background:#84C9A4"></i>écoute <code>#84C9A4</code></span>
+        <span class="sw"><i style="background:#E4BC7E"></i>réflexion <code>#E4BC7E</code></span>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>Jarvis 2.1, dossier d'interface</span>
+    <span>Maquettes en HTML, rien n'est encore codé dans l'application</span>
+    <span class="push">24 novembre</span>
+  </footer>
+
+</div>
+
+<script>
+  // Les yeux du galet suivent le curseur : seule réaction au mouvement de la page.
+  const eyes = Array.from(document.querySelectorAll('.galet .eye'));
+
+  window.addEventListener('pointermove', (event) => {
+    const galet = event.target.closest && event.target.closest('.galet');
+    eyes.forEach((eye) => {
+      const host = eye.closest('.galet');
+      const box = (galet || host).getBoundingClientRect();
+      const cx = box.left + box.width / 2;
+      const cy = box.top + box.height / 2;
+      const dx = Math.max(-1, Math.min(1, (event.clientX - cx) / 240));
+      const dy = Math.max(-1, Math.min(1, (event.clientY - cy) / 240));
+      eye.style.transform = `translate(${(dx * 4).toFixed(2)}px, ${(dy * 3.4).toFixed(2)}px)`;
+    });
+  }, { passive: true });
+
+  // États de la boule
+  const visages = document.getElementById('visages');
+  const stateButtons = Array.from(document.querySelectorAll('.states button'));
+
+  stateButtons.forEach((button) => {
+    button.addEventListener('click', () => {
+      stateButtons.forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
+      visages.dataset.state = button.dataset.state;
+    });
+  });
+</script>
+
+</body>
+</html>

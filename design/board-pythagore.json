@@ -1,0 +1,24 @@
+{
+  "titre": "Pythagore, démonstration",
+  "elements": [
+    { "id": "ab", "type": "segment", "x1": 430, "y1": 470, "x2": 610, "y2": 470, "couleur": "bleu", "epaisseur": 3 },
+    { "id": "ac", "type": "segment", "x1": 430, "y1": 470, "x2": 430, "y2": 330, "couleur": "vert", "epaisseur": 3 },
+    { "id": "bc", "type": "segment", "x1": 610, "y1": 470, "x2": 430, "y2": 330, "couleur": "rouge", "epaisseur": 3.4 },
+    { "id": "angle_a", "type": "angle", "x1": 430, "y1": 470, "x2": 610, "y2": 470, "x3": 430, "y3": 330, "couleur": "encre", "epaisseur": 1.6 },
+    { "id": "carre_ab", "type": "carre", "x1": 430, "y1": 470, "x2": 610, "y2": 470, "x3": 430, "y3": 330, "couleur": "bleu", "rempli": true },
+    { "id": "carre_ac", "type": "carre", "x1": 430, "y1": 470, "x2": 430, "y2": 330, "x3": 610, "y3": 470, "couleur": "vert", "rempli": true },
+    { "id": "carre_bc", "type": "carre", "x1": 610, "y1": 470, "x2": 430, "y2": 330, "x3": 430, "y3": 470, "couleur": "rouge", "rempli": true },
+    { "id": "a2", "type": "texte", "x1": 500, "y1": 545, "texte": "a^2", "taille": 26, "couleur": "bleu" },
+    { "id": "b2", "type": "texte", "x1": 320, "y1": 400, "texte": "b^2", "taille": 26, "couleur": "vert" },
+    { "id": "c2", "type": "texte", "x1": 575, "y1": 300, "texte": "c^2", "taille": 26, "couleur": "rouge" },
+    { "id": "legende", "type": "texte", "x1": 90, "y1": 60, "texte": "c^2 = a^2 + b^2", "taille": 27, "couleur": "encre" }
+  ],
+  "etapes": [
+    { "dit": "Je trace le triangle rectangle en A.", "montre": ["ab", "ac", "bc", "angle_a"], "focus": ["angle_a"] },
+    { "dit": "Sur le côté AB, je construis un carré : a au carré.", "montre": ["carre_ab"], "focus": ["carre_ab"] },
+    { "dit": "Sur le côté AC, un autre carré : b au carré.", "montre": ["carre_ac"], "focus": ["carre_ac"] },
+    { "dit": "Et sur l'hypoténuse BC, le carré de l'hypoténuse.", "montre": ["carre_bc"], "focus": ["carre_bc"] },
+    { "dit": "Je nomme les aires a carré, b carré et c carré.", "montre": ["a2", "b2", "c2"], "focus": ["c2"] },
+    { "dit": "Le grand carré vaut exactement la somme des deux petits.", "montre": ["legende"], "focus": ["legende"] }
+  ]
+}

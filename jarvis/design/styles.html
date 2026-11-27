@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Jarvis — trois directions visuelles</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; padding:32px; background:#e9e6e0; font-family:system-ui,-apple-system,"Segoe UI",sans-serif; color:#111; }
+  h1 { font-size:18px; font-weight:600; margin:0 0 4px; letter-spacing:-0.01em; }
+  p.sub { margin:0 0 28px; font-size:13px; color:#666; }
+  .row { display:flex; gap:22px; align-items:flex-start; }
+  .col { flex:1; min-width:0; }
+  .label { font-size:11px; text-transform:uppercase; letter-spacing:.12em; font-weight:700; margin:0 0 8px; color:#555; }
+  .frame { border-radius:14px; overflow:hidden; box-shadow:0 12px 32px rgba(0,0,0,.14); height:760px; }
+
+  /* ---------- A : Carnet ---------- */
+  .a { background:#FAF7F0; color:#1F2933; padding:22px; height:100%; font-family:Georgia,"Times New Roman",serif; position:relative; }
+  .a:before { content:""; position:absolute; inset:0; background:repeating-linear-gradient(to bottom, transparent 0 31px, rgba(31,41,51,.045) 31px 32px); pointer-events:none; }
+  .a .top { display:flex; justify-content:space-between; align-items:baseline; position:relative; }
+  .a .brand { font-size:23px; font-weight:700; letter-spacing:-.02em; }
+  .a .date { font-family:ui-monospace,Consolas,monospace; font-size:10px; color:#8a8175; text-transform:uppercase; letter-spacing:.1em; }
+  .a .next { position:relative; margin-top:20px; border-left:3px solid #C2410C; padding:2px 0 2px 14px; }
+  .a .next .k { font-family:ui-monospace,Consolas,monospace; font-size:9px; letter-spacing:.14em; color:#C2410C; text-transform:uppercase; }
+  .a .next .v { font-size:19px; line-height:1.25; margin-top:3px; }
+  .a .next .m { font-size:12px; color:#7a7165; margin-top:2px; }
+  .a h3 { font-size:10px; font-family:ui-monospace,Consolas,monospace; letter-spacing:.14em; text-transform:uppercase; color:#8a8175; margin:26px 0 8px; position:relative; }
+  .a ul { list-style:none; margin:0; padding:0; position:relative; }
+  .a li { padding:7px 0; border-bottom:1px dotted #d8d2c4; font-size:13px; display:flex; gap:9px; }
+  .a li .t { font-family:ui-monospace,Consolas,monospace; font-size:10px; color:#C2410C; min-width:34px; padding-top:2px; }
+  .a li .s { color:#7a7165; font-size:11px; }
+  .a li.late .t { color:#9F1239; }
+  .a .msg { position:relative; margin-top:26px; background:#fff; border:1px solid #e4ddcd; border-radius:3px; padding:13px 14px; font-size:13px; line-height:1.55; }
+  .a .msg b { font-family:ui-monospace,Consolas,monospace; font-size:9px; letter-spacing:.14em; text-transform:uppercase; color:#C2410C; display:block; margin-bottom:5px; }
+  .a .ask { position:absolute; left:22px; right:22px; bottom:22px; border-top:1px solid #d8d2c4; padding-top:12px; font-size:12px; color:#8a8175; display:flex; justify-content:space-between; }
+
+  /* ---------- B : Console ---------- */
+  .b { background:#0B0F12; color:#D7E2EA; height:100%; padding:18px; font-family:ui-monospace,Consolas,monospace; font-size:12px; }
+  .b .bar { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #1E2A33; padding-bottom:10px; }
+  .b .dot { width:6px; height:6px; border-radius:50%; background:#22D3EE; display:inline-block; margin-right:6px; box-shadow:0 0 8px #22D3EE; }
+  .b .brand { color:#22D3EE; letter-spacing:.16em; font-size:10px; text-transform:uppercase; }
+  .b .clock { color:#5C7181; font-size:10px; }
+  .b .grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
+  .b .card { background:#111A20; border:1px solid #1E2A33; border-radius:4px; padding:10px; }
+  .b .card .k { color:#5C7181; font-size:9px; letter-spacing:.12em; text-transform:uppercase; }
+  .b .card .v { font-size:20px; color:#fff; margin-top:5px; }
+  .b .card .v small { font-size:10px; color:#5C7181; }
+  .b .sec { color:#5C7181; font-size:9px; letter-spacing:.14em; text-transform:uppercase; margin:16px 0 7px; }
+  .b .line { display:flex; gap:10px; padding:5px 0; border-bottom:1px solid #141F26; }
+  .b .line .t { color:#22D3EE; min-width:38px; }
+  .b .line .m { color:#8FA3B0; }
+  .b .line .tag { margin-left:auto; color:#F59E0B; font-size:9px; }
+  .b .line .tag.red { color:#FB7185; }
+  .b .term { margin-top:14px; background:#060A0C; border:1px solid #1E2A33; border-radius:4px; padding:11px; line-height:1.6; }
+  .b .term .p { color:#22D3EE; }
+  .b .term .u { color:#8FA3B0; }
+  .b .input { margin-top:10px; display:flex; align-items:center; gap:8px; color:#22D3EE; }
+  .b .cursor { width:7px; height:13px; background:#22D3EE; animation:none; }
+
+  /* ---------- C : Compagnon ---------- */
+  .c { height:100%; background:linear-gradient(160deg,#EEF2FF 0%,#FDF2F8 60%,#FEF6EF 100%); padding:20px; font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif; color:#1E1B4B; position:relative; }
+  .c .glow { position:absolute; width:230px; height:230px; border-radius:50%; background:radial-gradient(circle,rgba(99,102,241,.35),rgba(244,114,182,0) 70%); top:-70px; right:-50px; }
+  .c .top { display:flex; align-items:center; gap:10px; position:relative; }
+  .c .orb { width:38px; height:38px; border-radius:50%; background:conic-gradient(from 210deg,#6366F1,#8B5CF6,#F472B6,#6366F1); box-shadow:0 6px 16px rgba(99,102,241,.35); }
+  .c .brand { font-size:20px; font-weight:800; letter-spacing:-.03em; }
+  .c .brand span { color:#8B5CF6; }
+  .c .pill { margin-left:auto; background:rgba(255,255,255,.75); border:1px solid rgba(99,102,241,.18); border-radius:999px; padding:5px 11px; font-size:10px; font-weight:600; color:#6366F1; }
+  .c .hello { margin:18px 0 12px; font-size:15px; font-weight:700; letter-spacing:-.01em; }
+  .c .hello small { display:block; font-weight:500; color:#6B7280; font-size:11px; margin-top:2px; }
+  .c .card { background:rgba(255,255,255,.86); border:1px solid rgba(255,255,255,.9); border-radius:22px; padding:14px 15px; box-shadow:0 8px 22px rgba(99,102,241,.10); margin-bottom:9px; }
+  .c .card .k { font-size:9px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:#A5B4FC; }
+  .c .card .v { font-size:13.5px; font-weight:650; margin-top:3px; }
+  .c .card .m { font-size:11px; color:#6B7280; margin-top:1px; }
+  .c .chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  .c .chip { background:#EEF2FF; color:#4F46E5; border-radius:999px; padding:3px 9px; font-size:10px; font-weight:600; }
+  .c .chip.pink { background:#FCE7F3; color:#DB2777; }
+  .c .mic { position:absolute; left:50%; transform:translateX(-50%); bottom:72px; width:58px; height:58px; border-radius:50%; background:linear-gradient(145deg,#6366F1,#8B5CF6); box-shadow:0 10px 26px rgba(99,102,241,.45); display:grid; place-items:center; }
+  .c .mic:after { content:""; width:16px; height:22px; border-radius:8px; background:#fff; }
+  .c .hint { position:absolute; left:0; right:0; bottom:44px; text-align:center; font-size:9.5px; color:#818CF8; font-weight:600; letter-spacing:.03em; }
+  .c .bubble { position:absolute; left:20px; right:20px; bottom:142px; background:#fff; border-radius:18px 18px 18px 6px; padding:11px 13px; font-size:12px; line-height:1.5; box-shadow:0 8px 20px rgba(99,102,241,.12); color:#374151; }
+  .c .bubble b { color:#6366F1; }
+</style>
+</head>
+<body>
+<h1>Jarvis — trois directions visuelles</h1>
+<p class="sub">Même contenu, trois caractères. Dis-moi la lettre (ou un mélange : « A mais avec le bouton micro de C »).</p>
+
+<div class="row">
+
+  <!-- A -->
+  <div class="col">
+    <div class="label">A — Carnet</div>
+    <div class="frame">
+      <div class="a">
+        <div class="top"><div class="brand">Jarvis</div><div class="date">dim. 22 nov.</div></div>
+        <div class="next">
+          <div class="k">Prochain cours · 8 h 00</div>
+          <div class="v">Mathématiques — Suites</div>
+          <div class="m">Salle 204 · Mme Bertrand</div>
+        </div>
+        <h3>Travail à faire</h3>
+        <ul>
+          <li><span class="t">lun.</span><span>Exercices 12 à 15 p. 87 <span class="s">· Maths</span></span></li>
+          <li class="late"><span class="t">ven.</span><span>Commentaire composé <span class="s">· Français · en retard</span></span></li>
+          <li><span class="t">mer.</span><span>Schéma de la cellule <span class="s">· SVT</span></span></li>
+        </ul>
+        <h3>Messages</h3>
+        <ul>
+          <li><span class="t">2</span><span>Sortie du 4 décembre : autorisation <span class="s">· Vie scolaire</span></span></li>
+        </ul>
+        <div class="msg"><b>Jarvis</b>Tu as deux devoirs pour demain, dont un en retard en français. Je te propose de commencer par le commentaire : 40 minutes suffisent.</div>
+        <div class="ask"><span>Demande-moi quelque chose…</span><span>⏎</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- B -->
+  <div class="col">
+    <div class="label">B — Console</div>
+    <div class="frame">
+      <div class="b">
+        <div class="bar"><div class="brand"><span class="dot"></span>jarvis</div><div class="clock">DIM 22 NOV · 19:42</div></div>
+        <div class="grid">
+          <div class="card"><div class="k">Devoirs</div><div class="v">5 <small>dont 1 retard</small></div></div>
+          <div class="card"><div class="k">Non lus</div><div class="v">2 <small>messages</small></div></div>
+        </div>
+        <div class="sec">Aujourd’hui</div>
+        <div class="line"><span class="t">08:00</span><span>Mathématiques</span><span class="m">S204</span></div>
+        <div class="line"><span class="t">10:00</span><span>Français</span><span class="m">S112</span></div>
+        <div class="line"><span class="t">14:00</span><span>Histoire</span><span class="tag">annulé</span></div>
+        <div class="sec">À faire</div>
+        <div class="line"><span class="t">LUN</span><span>Ex. 12–15 p.87</span><span class="tag">maths</span></div>
+        <div class="line"><span class="t">VEN</span><span>Commentaire composé</span><span class="tag red">retard</span></div>
+        <div class="line"><span class="t">MER</span><span>Schéma cellule</span><span class="tag">svt</span></div>
+        <div class="term">
+          <div><span class="p">jarvis&gt;</span> <span class="u">résume ma journée</span></div>
+          <div class="u">3 cours, 2 devoirs pour demain, 1 mail de la vie scolaire.</div>
+          <div class="input"><span class="p">jarvis&gt;</span><span class="cursor"></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- C -->
+  <div class="col">
+    <div class="label">C — Compagnon</div>
+    <div class="frame">
+      <div class="c">
+        <div class="glow"></div>
+        <div class="top"><div class="orb"></div><div class="brand">Jar<span>vis</span></div><div class="pill">connecté</div></div>
+        <div class="hello">Bonjour.<small>Dimanche 22 novembre · 19 h 42</small></div>
+        <div class="card">
+          <div class="k">Prochain cours</div>
+          <div class="v">Mathématiques — Suites</div>
+          <div class="m">Demain 8 h 00 · salle 204</div>
+          <div class="chips"><span class="chip">Ex. 12 à 15</span><span class="chip pink">1 retard</span></div>
+        </div>
+        <div class="card">
+          <div class="k">À ne pas oublier</div>
+          <div class="v">Commentaire composé</div>
+          <div class="m">Français · échéance vendredi</div>
+        </div>
+        <div class="card">
+          <div class="k">Messagerie</div>
+          <div class="v">Autorisation de sortie</div>
+          <div class="m">Vie scolaire · non lu</div>
+        </div>
+        <div class="bubble"><b>Jarvis</b> — Tu as deux devoirs pour demain. On commence par le commentaire ?</div>
+        <div class="mic"></div>
+        <div class="hint">Maintiens Ctrl + Alt + Espace pour parler</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,29 @@
+# --- .NET ---
+bin/
+obj/
+publish/
+artifact/
+*.user
+*.suo
+*.userosscache
+.vs/
+installer/Output/
+
+# --- SDK et outils locaux ---
+.dotnet/
+.venv-check/
+.freebuff/
+.cloud-attachments/
+
+# --- Python (ancienne version) ---
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+build/
+dist/
+
+# --- Sorties générées ---
+*.log
+jarvis.log

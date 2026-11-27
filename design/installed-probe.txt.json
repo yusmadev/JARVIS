@@ -1,0 +1,98 @@
+{
+    "titre": "Théorème de Pythagore",
+    "elements": [
+      {
+        "id": "triangle",
+        "type": "polygone",
+        "points": [[0, 0], [3, 0], [0, 4]],
+        "rempli": false,
+        "pointille": true,
+        "epaisseur": 2
+      },
+      {
+        "id": "cote_a",
+        "type": "segment",
+        "x1": 0,
+        "y1": 0,
+        "x2": 3,
+        "y2": 0,
+        "couleur": "bleu"
+      },
+      {
+        "id": "cote_b",
+        "type": "segment",
+        "x1": 0,
+        "y1": 0,
+        "x2": 0,
+        "y2": 4,
+        "couleur": "bleu"
+      },
+      {
+        "id": "cote_h",
+        "type": "segment",
+        "x1": 3,
+        "y1": 0,
+        "x2": 0,
+        "y2": 4,
+        "couleur": "rouge"
+      },
+      {
+        "id": "carré_a",
+        "type": "rectangle",
+        "x1": 3,
+        "y1": 0,
+        "x2": 7,
+        "y2": -3,
+        "rempli": false,
+        "pointille": true,
+        "epaisseur": 1,
+        "expression": ""
+      },
+      {
+        "id": "carré_b",
+        "type": "rectangle",
+        "x1": 0,
+        "y1": 4,
+        "x2": -3,
+        "y2": 7,
+        "rempli": false,
+        "pointille": true,
+        "epaisseur": 1,
+        "expression": ""
+      },
+      {
+        "id": "carré_h",
+        "type": "rectangle",
+        "x1": 0,
+        "y1": 0,
+        "x2": -3,
+        "y2": -3,
+        "rempli": false,
+        "pointille": true,
+        "epaisseur": 1,
+        "expression": ""
+      }
+    ],
+    "etapes": [
+      {
+        "dit": "On considère un triangle rectangle en noir.",
+        "montre": ["triangle"],
+        "focus": ["triangle"]
+      },
+      {
+        "dit": "On note les côtés de longueur a et b, et l'hypoténuse c.",
+        "montre": ["cote_a", "cote_b"],
+        "focus": ["cote_a"]
+      },
+      {
+        "dit": "On construit des carrés sur chaque côté.",
+        "montre": ["carré_a", "carré_b", "carré_h"],
+        "focus": ["carré_a"]
+      },
+      {
+        "dit": "L'aire du carré sur l'hypoténuse égale la somme des aires des deux autres carrés.",
+        "montre": ["carré_h", "carré_a", "carré_b"],
+        "focus": ["carré_h"]
+      }
+    ]
+  }

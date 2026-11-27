@@ -1,0 +1,87 @@
+<Window x:Class="Jarvis.Ui.EntLoginWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="Connexion Mon Bureau Numérique"
+        Width="1020" Height="760"
+        MinWidth="760" MinHeight="560"
+        WindowStartupLocation="CenterOwner"
+        WindowStyle="None"
+        ResizeMode="CanResize"
+        Background="{StaticResource Bg}"
+        FontFamily="{StaticResource Ui}">
+  <shell:WindowChrome.WindowChrome>
+    <shell:WindowChrome CaptionHeight="0" ResizeBorderThickness="6"
+                        GlassFrameThickness="0" CornerRadius="0"
+                        UseAeroCaptionButtons="False" />
+  </shell:WindowChrome.WindowChrome>
+
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="50" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+    <Grid Background="{StaticResource Bg}" MouseLeftButtonDown="OnTitleDown">
+      <StackPanel Orientation="Horizontal" Margin="18,0,0,0" VerticalAlignment="Center">
+        <TextBlock Text="Connexion à Mon Bureau Numérique" FontFamily="{StaticResource UiDisplay}"
+                   FontSize="14" Foreground="{StaticResource Ink}" VerticalAlignment="Center" />
+        <TextBlock x:Name="AccountText" Style="{StaticResource Caption}" FontSize="11"
+                   Foreground="{StaticResource Faint}" Margin="12,2,0,0" VerticalAlignment="Center" />
+      </StackPanel>
+      <Button HorizontalAlignment="Right" Style="{StaticResource GhostButton}" Content="&#xE8BB;"
+              Width="36" Height="26" Padding="0" FontSize="9" Margin="0,0,10,0"
+              VerticalAlignment="Center" ToolTip="Fermer"
+              AutomationProperties.Name="Fermer" Click="OnClose" />
+    </Grid>
+
+    <Border Grid.Row="0" VerticalAlignment="Bottom" Style="{StaticResource Hairline}" />
+
+    <Grid Grid.Row="1">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="*" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+
+      <Border Background="{StaticResource Surface}" Padding="18,11" BorderBrush="{StaticResource Line}"
+              BorderThickness="0,0,0,1">
+        <Grid>
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+          </Grid.ColumnDefinitions>
+          <!-- La cause d'un échec est longue : elle doit passer à la ligne. -->
+          <TextBlock x:Name="Status" Style="{StaticResource Caption}" FontSize="12"
+                     TextWrapping="Wrap" Text="Chargement de la page de connexion…"
+                     VerticalAlignment="Center" Margin="0,0,12,0" />
+          <Button x:Name="FallbackButton" Grid.Column="1" Style="{StaticResource GhostButton}"
+                  FontFamily="{StaticResource Ui}" FontSize="11.5" Padding="10,4"
+                  Content="Coller l'URL de retour" VerticalAlignment="Top"
+                  Click="OnToggleFallback" />
+        </Grid>
+      </Border>
+
+      <wv2:WebView2 x:Name="Browser" Grid.Row="1" />
+
+      <Border x:Name="FallbackPanel" Grid.Row="2" Background="{StaticResource Surface}"
+              BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="18,14"
+              Visibility="Collapsed">
+        <StackPanel>
+          <TextBlock Style="{StaticResource Caption}"
+                     Text="Si la page reste bloquée après la connexion, copie l'adresse qui commence par skoapp-prod:// et colle-la ici." />
+          <Grid Margin="0,9,0,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="CallbackBox" Style="{StaticResource Field}" FontSize="12" />
+            <Button Grid.Column="1" Style="{StaticResource PrimaryButton}" Content="Valider"
+                    Margin="8,0,0,0" Click="OnValidateCallback" />
+          </Grid>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

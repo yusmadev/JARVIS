@@ -1,0 +1,17 @@
+{
+  "titre": "La boule se déplace",
+  "elements": [
+    { "id": "titre", "type": "texte", "x1": 80, "y1": 70, "texte": "Théorème de Pythagore", "taille": 32, "couleur": "encre" },
+    { "id": "a", "type": "point", "x1": 300, "y1": 480, "texte": "A" },
+    { "id": "b", "type": "point", "x1": 640, "y1": 480, "texte": "B" },
+    { "id": "c", "type": "point", "x1": 300, "y1": 240, "texte": "C" },
+    { "id": "ab", "type": "segment", "x1": 300, "y1": 480, "x2": 640, "y2": 480, "couleur": "bleu" },
+    { "id": "ac", "type": "segment", "x1": 300, "y1": 480, "x2": 300, "y2": 240, "couleur": "vert" },
+    { "id": "bc", "type": "segment", "x1": 640, "y1": 480, "x2": 300, "y2": 240, "couleur": "rouge" }
+  ],
+  "etapes": [
+    { "dit": "Je place les trois sommets.", "montre": ["a", "b", "c"], "focus": ["a"] },
+    { "dit": "Je trace les deux côtés de l'angle droit.", "montre": ["ab", "ac"], "focus": ["ab"] },
+    { "dit": "L'hypoténuse relie les deux extrémités.", "montre": ["bc"], "focus": ["bc"] }
+  ]
+}

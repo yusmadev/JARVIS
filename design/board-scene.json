@@ -1,0 +1,29 @@
+{
+  "titre": "Pythagore, en clair",
+  "elements": [
+    { "id": "titre", "type": "texte", "x1": 60, "y1": 26, "texte": "Pythagore, en clair", "taille": 30 },
+    { "id": "a", "type": "point", "x1": 260, "y1": 480, "couleur": "bleu" },
+    { "id": "b", "type": "point", "x1": 260, "y1": 220, "couleur": "bleu" },
+    { "id": "c", "type": "point", "x1": 640, "y1": 480, "couleur": "bleu" },
+    { "id": "ab", "type": "segment", "x1": 260, "y1": 480, "x2": 260, "y2": 220, "couleur": "encre" },
+    { "id": "ac", "type": "segment", "x1": 260, "y1": 480, "x2": 640, "y2": 480, "couleur": "encre" },
+    { "id": "bc", "type": "segment", "x1": 260, "y1": 220, "x2": 640, "y2": 480, "couleur": "orange" },
+    { "id": "angle", "type": "angle", "x1": 260, "y1": 480, "x2": 360, "y2": 480, "x3": 260, "y3": 380, "couleur": "gris" },
+    { "id": "la", "type": "texte", "x1": 232, "y1": 492, "texte": "A", "taille": 22, "couleur": "gris" },
+    { "id": "lb", "type": "texte", "x1": 232, "y1": 192, "texte": "B", "taille": 22, "couleur": "gris" },
+    { "id": "lc", "type": "texte", "x1": 652, "y1": 492, "texte": "C", "taille": 22, "couleur": "gris" },
+    { "id": "cote3", "type": "texte", "x1": 200, "y1": 340, "texte": "3", "taille": 22, "couleur": "bleu" },
+    { "id": "cote4", "type": "texte", "x1": 440, "y1": 492, "texte": "4", "taille": 22, "couleur": "bleu" },
+    { "id": "formule", "type": "texte", "x1": 700, "y1": 250, "texte": "AB^2 + AC^2 = BC^2", "taille": 24, "couleur": "violet" },
+    { "id": "resultat", "type": "texte", "x1": 700, "y1": 300, "texte": "9 + 16 = 25", "taille": 24, "couleur": "vert" }
+  ],
+  "etapes": [
+    { "dit": "Je pose le triangle rectangle en A.", "montre": ["titre", "a", "b", "c"], "focus": ["a"] },
+    { "dit": "Les deux côtés de l'angle droit mesurent trois et quatre.", "montre": ["ab", "ac", "cote3", "cote4"], "focus": ["ac"] },
+    { "dit": "Je marque l'angle droit.", "montre": ["angle"], "focus": ["angle"] },
+    { "dit": "L'hypoténuse relie B et C.", "montre": ["bc"], "focus": ["bc"] },
+    { "dit": "Je nomme les sommets.", "montre": ["la", "lb", "lc"], "focus": ["lb"] },
+    { "dit": "La propriété s'écrit ainsi.", "montre": ["formule"], "focus": ["formule"] },
+    { "dit": "Neuf plus seize font vingt-cinq.", "montre": ["resultat"], "focus": ["resultat"] }
+  ]
+}

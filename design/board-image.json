@@ -1,0 +1,11 @@
+{
+  "titre": "Image locale",
+  "elements": [
+    { "id": "img", "type": "image", "x1": 200, "y1": 100, "x2": 800, "y2": 500, "src": "../design/shots/pythagore-installed.png", "credit": "Capture Jarvis" },
+    { "id": "legende", "type": "texte", "x1": 230, "y1": 520, "texte": "Une image insérée dans le cadre", "taille": 22 }
+  ],
+  "etapes": [
+    { "dit": "L'image.", "montre": ["img"], "focus": ["img"] },
+    { "dit": "La légende.", "montre": ["legende"], "focus": ["legende"] }
+  ]
+}

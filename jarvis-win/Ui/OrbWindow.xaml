@@ -1,0 +1,23 @@
+<Window x:Class="Jarvis.Ui.OrbWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:Jarvis.Ui"
+        Title="Jarvis"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Topmost="True"
+        Width="76"
+        Height="76"
+        UseLayoutRounding="True">
+  <Grid x:Name="Root" Background="Transparent">
+    <ui:OrbView x:Name="Orb" Margin="16" TrackCursor="True">
+      <ui:OrbView.Effect>
+        <DropShadowEffect BlurRadius="12" ShadowDepth="8" Direction="270" Opacity="0.25"
+                          Color="#1A2233" />
+      </ui:OrbView.Effect>
+    </ui:OrbView>
+  </Grid>
+</Window>

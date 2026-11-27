@@ -1,0 +1,59 @@
+name: Build Windows
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Installer les dependances
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Fabriquer l'icone
+        run: python tools/make_icon.py
+
+      - name: Construire Jarvis.exe
+        run: pyinstaller --noconfirm --clean jarvis.spec
+
+      - name: Construire l'installateur
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "installer\Jarvis.iss"
+
+      - name: Compresser la version portable
+        shell: pwsh
+        run: Compress-Archive -Path dist\Jarvis\* -DestinationPath Jarvis-portable.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jarvis-portable
+          path: Jarvis-portable.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jarvis-Setup
+          path: installer/Output/Jarvis-Setup-*.exe
+
+      - name: Publier la release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            installer/Output/Jarvis-Setup-*.exe
+            Jarvis-portable.zip

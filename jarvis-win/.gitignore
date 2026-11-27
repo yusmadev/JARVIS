@@ -1,0 +1,10 @@
+bin/
+obj/
+publish/
+build/
+installer/Output/
+desktop.png
+window.png
+run.log
+install-test.log
+*.user

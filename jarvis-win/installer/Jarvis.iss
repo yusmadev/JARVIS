@@ -1,0 +1,117 @@
+; Installateur de Jarvis 2 — application native Windows.
+; Compiler avec Inno Setup 6 : ISCC.exe installer\Jarvis.iss
+
+#define AppName "Jarvis"
+#define AppVersion "2.23.1"
+#define AppExe "Jarvis.exe"
+
+[Setup]
+AppId={{8F3C1B42-6F0B-4C57-9A1E-6B7D2C4E9A11}
+AppName={#AppName}
+AppVersion={#AppVersion}
+AppPublisher=Jarvis
+DefaultDirName={localappdata}\Jarvis
+DefaultGroupName={#AppName}
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog
+OutputDir=Output
+OutputBaseFilename=Jarvis-Setup
+SetupIconFile=..\Assets\jarvis.ico
+UninstallDisplayIcon={app}\{#AppExe}
+Compression=lzma2/max
+SolidCompression=yes
+WizardStyle=modern
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+CloseApplications=no
+AppMutex=Jarvis.Desktop.SingleInstance
+MinVersion=10.0.19041
+DisableWelcomePage=no
+
+[Languages]
+Name: "french"; MessagesFile: "compiler:Languages\French.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "Créer un raccourci sur le Bureau"; GroupDescription: "Raccourcis :"; Flags: unchecked
+Name: "autostart"; Description: "Lancer Jarvis à l'ouverture de session"; GroupDescription: "Démarrage :"; Flags: unchecked
+
+[Files]
+Source: "..\publish\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
+
+[InstallDelete]
+; L'ancienne version Python (PyInstaller) installée dans le même dossier laisse
+; son moteur ici : sans ce nettoyage, elle reste mêlée à la nouvelle version.
+Type: filesandordirs; Name: "{app}\_internal"
+
+[Icons]
+Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
+Name: "{group}\Désinstaller {#AppName}"; Filename: "{uninstallexe}"
+Name: "{userdesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
+Name: "{userstartup}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: autostart
+
+[Run]
+Filename: "{app}\{#AppExe}"; Description: "Lancer {#AppName}"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+Filename: "{cmd}"; Parameters: "/C taskkill /IM {#AppExe} /F"; Flags: runhidden; RunOnceId: "FermerJarvis"
+
+[Code]
+const
+  WebView2Key = 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
+  OldAppKey = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{6F1C8D72-5B4E-4A31-9C7E-2D8B0F4A6C11}_is1';
+
+function WebView2Installed(): Boolean;
+var
+  Version: String;
+begin
+  Result := RegQueryStringValue(HKCU, WebView2Key, 'pv', Version) and (Version <> '');
+  if not Result then
+    Result := RegQueryStringValue(HKLM, WebView2Key, 'pv', Version) and (Version <> '');
+end;
+
+function SameFolder(A, B: String): Boolean;
+begin
+  A := Lowercase(A);
+  B := Lowercase(B);
+  if (Length(A) > 0) and (A[Length(A)] = '\') then Delete(A, Length(A), 1);
+  if (Length(B) > 0) and (B[Length(B)] = '\') then Delete(B, Length(B), 1);
+  Result := (A <> '') and (A = B);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  // Une instance ouverte garde Jarvis.exe verrouillé : l'installateur doit la
+  // fermer, sinon Windows conserve l'ancien programme.
+  Exec(ExpandConstant('{cmd}'), '/C taskkill /IM {#AppExe} /F', '',
+    SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(400);
+  Result := '';
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  OldFolder: String;
+begin
+  if CurStep = ssPostInstall then
+  begin
+    // L'ancienne version Python s'enregistrait sous un autre identifiant, dans le
+    // même dossier : son entrée de désinstallation ne correspond plus à rien et
+    // trompe sur la version installée. On la retire si elle vise bien ce dossier.
+    if RegQueryStringValue(HKCU, OldAppKey, 'InstallLocation', OldFolder) and
+       SameFolder(OldFolder, ExpandConstant('{app}')) then
+    begin
+      RegDeleteKeyIncludingSubkeys(HKCU, OldAppKey);
+    end;
+
+    if not WebView2Installed() then
+      MsgBox('Jarvis est installé. La connexion à Mon Bureau Numérique utilise Microsoft Edge WebView2, '
+        + 'qui ne semble pas présent sur cet ordinateur.' + #13#10#13#10
+        + 'Installe « Microsoft Edge WebView2 Runtime » (gratuit, chez Microsoft) pour voir '
+        + 'l''emploi du temps et le cahier de textes. Le reste de Jarvis fonctionne sans lui.',
+        mbInformation, MB_OK);
+  end;
+end;

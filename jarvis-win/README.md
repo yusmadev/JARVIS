@@ -1,0 +1,401 @@
+# Jarvis — application native Windows
+
+Réécriture native de Jarvis : **C# / .NET 10 / WPF**. Aucun Python, aucun
+empaquetage PyInstaller. Un `Jarvis.exe` autonome de 82 Mo, et un installateur
+`Jarvis-Setup.exe` de 76 Mo qui tient dans un dossier propre.
+
+L'ancienne version Python reste dans `../jarvis/` : elle sert de référence pour
+les fonctions pas encore portées.
+
+## Le personnage
+
+Une **tête presque ronde sans bouche**, dessinée en vectoriel (`Ui/OrbView.cs`) :
+
+- dégradé qui tourne, reflet diffus en haut à gauche, grain ;
+- deux yeux en gélule, clignement au repos ;
+- anneau qui pulse à l'écoute, anneau large en parole, anneau en tirets en réflexion ;
+- quatre palettes d'état et une taille de 40 à 120 px ;
+- posée sur le bureau, déplaçable, clic pour ouvrir, clic droit pour le menu ;
+- **reste visible au-dessus des fenêtres plein écran** : elle se remet au premier
+  plan toutes les 1,2 s sans voler le focus (vérifié sous une fenêtre plein écran
+  « toujours au-dessus »).
+
+## Ce qui fonctionne
+
+- **Discussion** avec Groq, OpenRouter ou UnoRouter (repli automatique,
+  historique de 24 messages).
+- **Pannes des offres gratuites** : chaque fournisseur a un disjoncteur. Un
+  429, un 5xx ou une coupure réseau le met en quarantaine (20 s, 40 s, 80 s…
+  jusqu'à 15 min, ou le délai demandé), Jarvis passe au suivant sans attendre,
+  puis y revient seul. L'état est affiché dans les clés (« Groq · OpenRouter
+  (pause 4 min) · Modèle local »).
+- **Connexion en un clic** : « Se connecter avec OpenRouter » utilise l'OAuth
+  PKCE officiel — l'élève se connecte dans son navigateur, autorise Jarvis, et
+  la clé émise pour son compte est reçue et chiffrée sans copier-coller. Aucun
+  mot de passe n'est confié à l'application.
+- **Secours local** : si Ollama tourne, `qwen2.5:0.5b` (398 Mo, processeur,
+  sans compte ni quota) prend le relais quand tous les services en ligne
+  échouent. `ollama pull qwen2.5:0.5b` suffit ; sinon le fournisseur échoue en
+  2 s et le disjoncteur le met de côté.
+- **Tableau blanc** : il s'ouvre quand l'élève le demande (tableau, dessin,
+  schéma, figure, courbe) et aussi quand une notion se comprend mieux montrée
+  (Pythagore, Thalès, fonctions, forces). Le modèle décrit la figure élément par
+  élément et la commente ; le budget des tours d'outils a été relevé parce que
+  les modèles à raisonnement le consommaient avant d'appeler l'outil. La boule de
+  Jarvis se déplace sur le tableau : elle glisse vers l'élément dont il parle,
+  l'éclaire et le désigne d'un fil, comme un professeur devant son schéma. Une
+  figure hors zone ou en unités (0 à 4) est automatiquement remise à l'échelle.
+
+- **2.20.0 — interface V2 et voix plus patiente.** Le châssis a été redessiné
+  (marque, rail de navigation aéré, colonne de lecture centrée, champ de saisie
+  en carte, suggestions de départ) en gardant le papier blanc, le bleu, le rouge
+  de marge et Cambria. Le défilement est fluide, avec une barre fine, et le fil
+  ne se recolle plus en bas quand on lit un message plus haut. Le tableau
+  s'ouvre aussi pour les notions visuelles (« théorème », « Pythagore »,
+  « triangle »…) et plus seulement sur « dessine ». Enfin, l'interruption
+  pendant la réponse exige 600 ms de voix continue : une toux ou un bruit de
+  fond ne coupe plus Jarvis en pleine phrase.
+- **UnoRouter** : 200+ modèles derrière une clé, dont une centaine gratuits
+  (`…:free`, environ une requête par minute et par modèle côté fournisseur).
+  Base `api.unorouter.com/v1`, compatible OpenAI, donc le même chemin que les
+  autres ; il est en dernier dans la cascade pour que son quota ne ralentisse
+  pas les réponses quand Groq ou OpenRouter suffisent.
+- **Outils réels** : le modèle reçoit la description de ses outils (emploi du
+  temps, devoirs de l'ENT, échéances Moodle, cours Moodle, notes personnelles,
+  compétences) et les appelle lui-même quand la question le demande. Il ne
+  devine plus à partir de mots-clés : il lit, puis répond. Les fournisseurs
+  compatibles OpenAI (Groq, OpenRouter, UnoRouter) reçoivent les déclarations.
+- **Compétences** : un dossier de fichiers Markdown (`%APPDATA%\Jarvis\skills`),
+  une méthode de travail par fichier (exposé, révision, explication…). Celles
+  dont les mots-clés apparaissent dans la question sont ajoutées au prompt ; le
+  modèle peut lire les autres avec l'outil `lire_competence`. Sept compétences
+  d'exemple couvrent exposé, révision, explication, lecture de texte, croquis,
+  schéma scientifique et langues ; elles sont écrites au premier lancement
+  (et les nouvelles ajoutées au fil des mises à jour), puis modifiables
+  librement.
+- **Connecteurs MCP** : Jarvis lance les serveurs déclarés dans
+  `%APPDATA%\Jarvis\mcp.json`, lit leurs outils (`tools/list`) et les ajoute au
+  modèle sous le nom `mcp_<serveur>_<outil>`. Un appel d'outil est relayé au
+  serveur (`tools/call`) et son texte revient dans la conversation. Transport
+  stdio (JSON-RPC), le standard des serveurs MCP locaux.
+- **Mains sur Windows** : Jarvis peut lancer ou fermer une application, ouvrir,
+  chercher, lire et écrire un fichier, lire/écrire le presse-papiers, lister les
+  fenêtres, prendre une capture d'écran et lire le texte affiché (OCR Windows),
+  cliquer sur un libellé ou des coordonnées, taper au clavier, envoyer des
+  touches, exécuter une commande, redémarrer ou éteindre.   Fermer, écrire,
+  exécuter et l'alimentation passent par une confirmation Oui/Non à l'écran.
+  Un interrupteur **Réglages → Ordinateur** coupe tout : les outils Windows sont
+  alors retirés du modèle et refusés s'ils sont appelés quand même, et les
+  connecteurs MCP avec eux (même schéma, même refus). Les fichiers
+  sont limités au dossier utilisateur, AppData exclu. La frappe passe par le
+  presse-papiers (sauvegardé puis restauré) ; un test réel dans le Bloc-notes
+  vérifie le clic, la frappe et l'enregistrement.
+  Attention : ces outils peuvent envoyer au fournisseur du modèle le contenu
+  qu'ils lisent (fichier, presse-papiers, écran) — à utiliser en connaissance
+  de cause.
+- **Cerveau** (compatible Obsidian) : un coffre de notes Markdown local
+  (`%APPDATA%\Jarvis\vault`) rempli au démarrage et toutes les 30 minutes avec
+  l'emploi du temps, les devoirs de l'ENT, les cours et échéances Moodle, plus
+  un journal daté des échanges. Jarvis relit les passages utiles avant de
+  répondre, donc il ne repart pas de zéro à chaque session. Le dossier s'ouvre
+  comme coffre dans Obsidian (Réglages → Cerveau → Ouvrir le dossier).
+- **Voix** : voix naturelles gratuites (Denise, Henri, Éloïse, Rémy,
+  Vivienne), Windows hors ligne, ou ElevenLabs (clé d'API).
+  La réponse est lue phrase par phrase au fil de sa génération (flux du modèle),
+  au lieu d'attendre la fin : la première phrase s'entend bien plus tôt.
+  Les voix naturelles passent par le service de lecture d'Edge : gratuites, sans
+  clé ni compte, mais le texte lu part chez Microsoft le temps de la synthèse.
+  Si le réseau manque, Jarvis reprend avec les voix Windows (Julie, Paul…),
+  puis les voix SAPI historiques.
+  ElevenLabs lit avec une voix du compte
+  (la première, ou celle dont l'identifiant est saisi) et réessaie avec un
+  modèle plus récent si l'offre refuse le premier ; si la demande échoue
+  quand même, la raison s'affiche (réglages et bulle) et la voix Windows
+  reprend la main. Seules les questions posées à la voix sont lues (mot
+  d'activation ou raccourci) : un message tapé reste écrit.
+- **Interruption** : pendant la réponse parlée, le micro surveille le niveau ;
+  une prise de parole de 200 ms, plus forte que la voix de Jarvis reprise par
+  les haut-parleurs, coupe la voix et enchaîne sur l'écoute de la nouvelle
+  question (rien n'est enregistré avant). Un indicateur dans Réglages → Voix
+  montre le niveau du micro et le seuil pendant que Jarvis parle, et un curseur
+  de sensibilité (0,4× à 2,5×) règle ce seuil ; il est enregistré aussitôt.
+- **Micro** : le raccourci global configurable (par défaut `Ctrl + Alt + Espace`)
+  démarre l'écoute ; un second appui l'envoie, transcription Whisper chez Groq.
+- **Mot d'activation** : « Hey Jarvis » est détecté hors ligne par les modèles
+  openWakeWord (ONNX, ~4 Mo téléchargés à la demande) ; l'écoute de fond rend le
+  micro avant l'enregistrement de la question, qui est ensuite transcrite puis
+  envoyée. La fenêtre ne s'ouvre pas : la boule passe en écoute, la réponse est
+  parlée et ajoutée à la discussion. Le score est pris sur le meilleur des
+  quatre derniers blocs de 80 ms et le seuil par défaut est 0,4 : la fin du mot
+  ne tombe plus entre deux blocs, et un second essai est accepté après 1,2 s.
+  Un bouton **Tester avec ma voix** (Réglages) enregistre trois secondes et
+  affiche la note obtenue comparée au seuil. Le bouton **Écouter en direct**
+  affiche le score en continu sous forme de barre et le compare au seuil, que
+  l'on règle par un curseur (0,15 à 0,90, enregistré à chaque mouvement). Une
+  configuration enregistrée avec l'ancien défaut de 0,5 passe une fois à 0,4.
+- **Emploi du temps** : un tableau, jours en colonnes et heures en lignes (chaque
+  jour repart du haut, un cours de deux heures occupe deux lignes), la journée en
+  cours surlignée, cours annulés grisés, salle et professeur.
+- **Cahier de textes 2.21** : devoirs en cartes, compteurs (à faire, en retard,
+  faits) et coche qui met à jour Mon Bureau Numérique (PATCH Skolengo
+  `homework-assignments/{id}`, attribut `done`). Si l'ENT refuse, la coche reste
+  locale et le message dit pourquoi. Dire « j'ai fait le DM de maths » suffit :
+  l'outil `devoir_fait` retrouve le devoir et le coche. Le rapprochement compare
+  des racines de mots et les sigles (« maths » → Mathématiques, « svt » →
+  Sciences Vie & Terre, « pc » → Physique-Chimie). Les devoirs cochés sont
+  archivés localement : MBN les retire de sa liste, la section « Fait » les garde.
+- **Révision** : les fiches créées depuis une réponse (« Fiche » sous un message)
+  reviennent à J+1, J+3, J+7, J+14 puis J+30.
+- **Bulle de bureau** : une réponse arrivée alors que la fenêtre est fermée
+  s'affiche à côté de la boule, puis s'efface.
+- **Minuteur de travail** : 25 minutes, l'anneau de la boule se vide (menu de la boule).
+- **Réponses mises en forme** : titres, gras, italique, listes, tableaux, citations et
+  blocs de code sont rendus dans le fil (un vrai rendu Markdown, pas des astérisques).
+  La voix lit une version nettoyée : aucun symbole, les puces marquent une pause.
+  Les numéros de liste (« 1. », « 2) ») restent affichés mais ne sont plus lus,
+  et les unités se disent (« m³ » → « m au cube », « 30 °C » → « 30 degrés
+  Celsius », « n° 12 » → « numéro 12 »). Les espaces insécables et les
+  caractères invisibles sont normalisés.
+- **Discussion** : recherche dans le fil (elle ignore la syntaxe Markdown) et épinglage
+  d'une réponse au-dessus du fil.
+- **Aura et souris bleue** : pendant que Jarvis lit l'écran ou agit, une bande
+  de 26 pixels au dégradé brusque borde l'écran (cyan pour la lecture, bleu
+  franc pour la souris, violet pour la frappe) : présente, mais qui ne mange pas
+  l'écran. Sa souris est une pastille bleue cerclée de blanc sur un halo diffus,
+  avec une onde à chaque clic — pas la flèche de Windows. La fenêtre est
+  transparente et laisse passer les clics ; elle s'éteint seule après deux
+  secondes.
+- **Tableau blanc plein écran, toutes matières** : l'outil `tableau` fait
+  **dessiner** Jarvis, pas écrire des cartes. Le modèle décrit une scène —
+  points, segments, droites, flèches, cercles, rectangles, polygones et aires,
+  angles, textes, courbes, **post-its** — puis des étapes ; chaque étape porte
+  une phrase et les éléments qui apparaissent à ce moment. Le tableau trace
+  chaque élément quand sa phrase est prononcée, le crayon (halo bleu) désigne
+  celui dont Jarvis parle, et « Rejouer » recommence l'explication. Le type
+  **`carre`** construit un carré sur un segment, du côté opposé à un point de
+  référence : le carré de l'hypoténuse est donc toujours collé à l'hypoténuse,
+  plus jamais posé à côté. Les post-its (`note`) servent aux idées, acteurs,
+  dates et définitions, pour l'histoire, la géo, les SVT, le français et les
+  langues autant que pour les maths. Zone de dessin 1000 × 600, texte
+  mathématique (`x^2`, `H_2O`), courbes avec axes. Échap referme ; le menu de la
+  boule l'ouvre aussi. L'ancien format « lignes + fonctions » reste lu.
+
+  Depuis 2.23.0, le tableau se manipule comme un vrai tableau blanc :
+  **stylo, surligneur, gomme et annuler** (couche d'encre au-dessus de la
+  figure), **zoom à la molette et déplacement** (bouton Main ou bouton du
+  milieu), **déplacement des post-its et des formes** (mode Déplacer),
+  **insertion d'images** (fichier local ou `src` http(s) fourni par le modèle,
+  avec crédit), **modèles** (frise, carte mentale, organigramme) et **export
+  PNG**. Le bouton Partager ouvre une session sur le réseau local : le premier
+  héberge sur le port 47811, les autres rejoignent son adresse ; scènes, traits
+  et déplacements sont synchronisés. La session n'est ni chiffrée ni
+  authentifiée : à n'utiliser que sur un réseau de confiance. Les libellés
+  d'aires (`a^2`, `b^2`, `c^2`) sont automatiquement centrés dans les carrés,
+  et ajoutés si le modèle les oublie.
+- **Réglages** : prénom et classe, clés d'API, connexion ENT, voix, apparence,
+  raccourci global du micro, interrupteur du contrôle de l'ordinateur,
+  compétences et connecteurs MCP.
+
+## Connexion à l'ENT
+
+L'ENT (Skolengo : Mon Bureau Numérique, Éclat-BFC…) n'accepte que le client
+mobile officiel. Jarvis rejoue donc son flux OIDC dans une fenêtre **WebView2** :
+tu te connectes normalement avec ÉduConnect, Jarvis récupère le code de retour et
+échange les jetons.
+
+- Chaque région a son propre SSO. Si la page de connexion n'est pas celle de ton
+  ENT, les réglages proposent de **chercher ton établissement** : Jarvis applique
+  l'adresse OIDC et le code EMS du bon ENT avant d'ouvrir la connexion.
+- Une recherche de nom approximative ne change plus l'ENT tout seul.
+- La discussion lit les vraies données : dès qu'une question parle de devoirs,
+  d'emploi du temps, de contrôles ou d'échéances, Jarvis récupère l'agenda et le
+  cahier de textes de la semaine et les transmet au modèle. Sans connexion ENT,
+  il le dit clairement au lieu d'inventer.
+
+## Moodle
+
+Le Moodle de l'établissement se règle dans **Réglages → Moodle** : l'adresse du
+site et une clé de service (dans Moodle : Préférences → Sécurité → Clés de
+sécurité, service « Application mobile » ; certains établissements désactivent
+ce service). Jarvis lit alors le calendrier Moodle (`core_calendar_get_action_events_by_timesort`)
+— devoirs, quiz, ateliers — et l'ajoute aux faits transmis au modèle pour les
+questions de devoirs. Le jeton est chiffré (DPAPI) et jamais affiché.
+- La recherche tolère le libellé complet (« Lycée-Collège Jean-Monnet ») : si
+  l'annuaire ne renvoie rien, elle réessaie sans traits d'union ni mots de type
+  (lycée, collège, professionnel…) et propose les établissements homonymes.
+
+- Le mot de passe n'est **jamais** lu par Jarvis : il reste dans la page WebView2.
+- Les jetons sont chiffrés en DPAPI (`%APPDATA%\Jarvis\secrets.dat`) et
+  rafraîchis automatiquement.
+- Repli prévu : « Coller l'URL de retour » si le SSO bloque le schéma
+  `skoapp-prod://` (vérification en deux étapes, navigateur atypique…).
+- WebView2 Runtime est présent sur Windows 11 et sur la plupart des Windows 10 à
+  jour ; l'installateur prévient s'il manque.
+- Données lues : agenda (`/agendas`), cahier de textes
+  (`/homework-assignments`). Aucune écriture dans l'ENT.
+
+## Pas encore porté
+
+Moodle, dépôt de cours et de PDF, rappels, recherche web sourcée, quiz oral,
+contrôle du PC.
+
+## Installer
+
+`installer/Output/Jarvis-Setup.exe` :
+
+- installation **par utilisateur** dans `%LOCALAPPDATA%\Jarvis`, sans droits
+  administrateur ;
+- raccourcis menu Démarrer et désinstalleur, raccourci Bureau et démarrage
+  automatique en options décochées ;
+- ferme une instance en cours avant de copier les fichiers (sinon Windows
+  garde l'ancien programme) ;
+- remplace l'ancienne version Python installée dans le même dossier : il
+  supprime son moteur `_internal` et son entrée « Jarvis 1.0.0 » restée dans la
+  liste des applications ;
+- la version installée se lit dans les propriétés de
+  `%LOCALAPPDATA%\Jarvis\Jarvis.exe` (2.23.1 pour cette build).
+
+Les paliers gratuits relevés (LLM, dictée, voix, images) sont détaillés dans
+[`../docs/fournisseurs-gratuits.md`](../docs/fournisseurs-gratuits.md).
+
+## Compétences et connecteurs
+
+Une compétence est un fichier Markdown dans `%APPDATA%\Jarvis\skills`. Son
+en-tête donne le nom, la description et les mots-clés qui la déclenchent :
+
+```markdown
+---
+nom: presentation
+description: Préparer un exposé avec un plan solide
+mots-cles: exposé, diaporama, powerpoint
+---
+
+Les consignes de méthode, en clair, pour le modèle.
+```
+
+Un connecteur est un serveur MCP local, déclaré dans
+`%APPDATA%\Jarvis\mcp.json` (Réglages → Compétences et connecteurs →
+Configurer les connecteurs) :
+
+```json
+{
+  "serveurs": [
+    {
+      "nom": "fichiers",
+      "commande": "npx",
+      "arguments": ["-y", "@modelcontextprotocol/server-filesystem", "C:\\Users\\toi\\Documents"],
+      "repertoire": "",
+      "active": true
+    }
+  ]
+}
+```
+
+- `commande` doit être un exécutable présent sur l'ordinateur (`npx`, `node`,
+  `uvx`, un `.exe` ou `bun`) ; `arguments` lui sont passés tels quels.
+- `active: false` garde la déclaration sans la démarrer.
+- Le bouton **Tester** affiche, pour chaque serveur, le nombre d'outils trouvés
+  ou l'erreur exacte. Les outils apparaissent dans le schéma du modèle au tour
+  suivant.
+- Un serveur MCP tourne avec les droits de l'élève : n'y branche que des
+  serveurs de confiance.
+
+## Construire
+
+Prérequis : SDK .NET 10 (le dépôt utilise un SDK local dans `../.dotnet/`).
+
+```powershell
+./build.ps1                                   # publish\Jarvis.exe autonome
+& "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" installer\Jarvis.iss
+```
+
+À la main :
+
+```powershell
+dotnet publish Jarvis.csproj -c Release -r win-x64 --self-contained true `
+  -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o publish
+```
+
+Exécutable de 1,5 Mo (nécessite le runtime .NET 10 Desktop) :
+
+```powershell
+dotnet publish Jarvis.csproj -c Release -r win-x64 --self-contained false -o publish
+```
+
+## Vérifier les vraies données
+
+Une fois connecté, cette commande lit l'agenda et le cahier de textes avec les
+jetons enregistrés et écrit un résumé lisible :
+
+```powershell
+& "$env:LOCALAPPDATA\Jarvis\Jarvis.exe" --ent-check "$env:USERPROFILE\Desktop\ent-check.txt"
+```
+
+Le fichier contient le profil, l'identifiant élève, les jours de la semaine avec
+les cours (heure, matière, annulation) et les devoirs à venir. Il contient des
+données personnelles : à relire avant de le partager.
+
+## Structure
+
+```
+App.xaml / App.xaml.cs     démarrage, instance unique, raccourci global, micro
+Core/AppConfig.cs          réglages JSON (%APPDATA%\Jarvis)
+Core/SecretStore.cs        clés d'API et jetons ENT chiffrés (DPAPI)
+Core/LlmClient.cs          Groq / OpenRouter / UnoRouter / modèle local
+Core/ChatService.cs        historique, prompt système, réponse vocale
+Core/Skills.cs             compétences Markdown (%APPDATA%\Jarvis\skills)
+Core/Mcp.cs                connecteurs MCP (serveurs stdio, JSON-RPC)
+Core/Voice.cs              Windows (WinRT, repli SAPI) / ElevenLabs
+Core/SystemVoices.cs       voix modernes de Windows et synthèse en WAV
+Core/Downloads.cs          téléchargement (module du mot d'activation)
+Core/WakeWord.cs           « Hey Jarvis » (openWakeWord ONNX) + capture 16 kHz
+Core/Microphone.cs         capture 16 kHz + Whisper
+Core/Ent/EntAuth.cs        OIDC, jetons, établissement
+Core/Ent/EntClient.cs      agenda et cahier de textes (JSON:API)
+Core/Ent/EntService.cs     cache et état de connexion
+Ui/OrbView.cs              le personnage, dessiné à la main
+Ui/OrbWindow.xaml          la boule flottante
+Ui/MainWindow.xaml         barre de titre, rail, hôte de pages
+Ui/ChatPage.xaml           discussion
+Ui/SchedulePage.xaml       emploi du temps
+Ui/HomeworkPage.xaml       cahier de textes
+Ui/SettingsPage.xaml       réglages
+Ui/RevisionPage.xaml       fiches de révision
+Ui/BubbleWindow.xaml       bulle à côté de la boule
+Ui/ReminderWindow.xaml     rappel des devoirs
+Core/RevisionStore.cs      fiches et échéances (J+1…J+30)
+Ui/EntLoginWindow.xaml     connexion WebView2
+Ui/Theme.xaml              palette et styles
+installer/Jarvis.iss       installateur Inno Setup
+Assets/jarvis.ico          icône (générée par tools/make-icon.ps1)
+```
+
+## Outils de développement
+
+```powershell
+./Jarvis.exe --snapshot design\ui-chat.png      # rendu PNG de la discussion
+./Jarvis.exe --snapshot design/ui-settings.png  # rendus des réglages
+./Jarvis.exe --snapshot design/ui-schedule.png  # emploi du temps (données de démo)
+./Jarvis.exe --snapshot design/ui-homework.png  # cahier de textes (données de démo)
+./Jarvis.exe --snapshot design/ui-empty.png     # état vide
+./Jarvis.exe --snapshot design/ui-revision.png  # révision (fiche de démo)
+./Jarvis.exe --motion-check design/motion.txt   # rejoue toutes les animations et note « ok »
+./Jarvis.exe --ent-login                        # ouvre la connexion ENT directement
+./Jarvis.exe --ent-check rapport.txt            # résumé des vraies données ENT
+./Jarvis.exe --ent-search "Lycée ..." ent.txt   # ENT (SSO, code EMS) d'un établissement
+./Jarvis.exe --school-brief "mes devoirs" brief.txt  # faits ENT + Moodle envoyés au modèle
+./Jarvis.exe --moodle-check moodle.txt          # jeton, site et échéances Moodle réelles
+./Jarvis.exe --voice-render "bonjour" voix.wav  # synthèse Windows dans un fichier, sans lecture
+./Jarvis.exe --edge-render "bonjour" voix.mp3   # voix naturelle gratuite (Denise)
+./Jarvis.exe --brain-sync brain.txt             # remplit le coffre et liste ses notes
+./Jarvis.exe --brain-recall "mes maths" memory.txt  # ce que le cerveau retrouve
+./Jarvis.exe --tools-check "mes devoirs" tools.txt  # outil choisi, résultat et réponse
+./Jarvis.exe --wake-probe hey.wav note.txt      # note « Hey Jarvis » d'un WAV 16 kHz
+tools/smoke.ps1                                 # boule -> clic -> fenêtre -> boule cachée
+tools/fullscreen-test.ps1                       # boule au-dessus d'un plein écran
+tools/capture.ps1 / capture-window.ps1          # captures d'écran
+tools/inspect-windows.ps1 Jarvis                # fenêtres du process
+tools/make-icon.ps1                             # régénère Assets\jarvis.ico
+```
+
+Les rendus de contrôle sont dans `design/`.

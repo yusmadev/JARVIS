@@ -1,0 +1,33 @@
+{
+  "titre": "La Révolution française",
+  "elements": [
+    { "id": "frise", "type": "fleche", "x1": 110, "y1": 330, "x2": 890, "y2": 330, "couleur": "encre", "epaisseur": 2.4 },
+    { "id": "t1789", "type": "point", "x1": 220, "y1": 330, "couleur": "bleu" },
+    { "id": "t1792", "type": "point", "x1": 520, "y1": 330, "couleur": "violet" },
+    { "id": "t1799", "type": "point", "x1": 820, "y1": 330, "couleur": "orange" },
+    { "id": "d1789", "type": "texte", "x1": 160, "y1": 355, "texte": "1789", "taille": 22, "couleur": "bleu" },
+    { "id": "d1792", "type": "texte", "x1": 460, "y1": 355, "texte": "1792", "taille": 22, "couleur": "violet" },
+    { "id": "d1799", "type": "texte", "x1": 760, "y1": 355, "texte": "1799", "taille": 22, "couleur": "orange" },
+    {
+      "id": "n1789", "type": "note", "x1": 130, "y1": 120, "x2": 330, "y2": 285, "couleur": "bleu",
+      "texte": "1789\nPrise de la Bastille et Déclaration des droits de l'homme."
+    },
+    {
+      "id": "n1792", "type": "note", "x1": 420, "y1": 100, "x2": 640, "y2": 285, "couleur": "violet",
+      "texte": "1792\nLa République est proclamée. Fin de la monarchie."
+    },
+    {
+      "id": "n1799", "type": "note", "x1": 720, "y1": 130, "x2": 900, "y2": 285, "couleur": "orange",
+      "texte": "1799\nBonaparte prend le pouvoir : fin de la Révolution."
+    },
+    { "id": "idee", "type": "note", "x1": 330, "y1": 430, "x2": 670, "y2": 540, "couleur": "vert",
+      "texte": "Idée à retenir : trois dates, trois ruptures politiques." }
+  ],
+  "etapes": [
+    { "dit": "Je trace une frise, du début à la fin de la Révolution.", "montre": ["frise"], "focus": ["frise"] },
+    { "dit": "Première date : 1789, la Bastille.", "montre": ["t1789", "d1789", "n1789"], "focus": ["n1789"] },
+    { "dit": "1792 : la République remplace la monarchie.", "montre": ["t1792", "d1792", "n1792"], "focus": ["n1792"] },
+    { "dit": "1799 : Bonaparte met fin à la période.", "montre": ["t1799", "d1799", "n1799"], "focus": ["n1799"] },
+    { "dit": "En une phrase : trois dates, trois ruptures.", "montre": ["idee"], "focus": ["idee"] }
+  ]
+}
