@@ -106,311 +106,22 @@ public partial class App : Application
 	protected override void OnStartup(StartupEventArgs e)
 	{
 		base.OnStartup(e);
-		if (e.Args.Length >= 2 && e.Args[0] == "--aura-live")
+		if (TryRunDevCommand(e.Args))
 		{
-			_auraLive = e.Args[1];
-		}
-		if (e.Args.Length >= 2 && e.Args[0] == "--snapshot")
-		{
-			_snapshotMode = true;
-			Snapshot(e.Args[1]);
 			return;
 		}
-		if (e.Args.Length >= 2 && e.Args[0] == "--motion-check")
+		bool testProfile = e.Args.Contains("--test-profile");
+		if (testProfile)
 		{
-			_snapshotMode = true;
-			RunMotionCheck(e.Args[1]);
-			return;
-		}
-		if (e.Args.Length >= 3 && e.Args[0] == "--ent-search")
-		{
-			_snapshotMode = true;
-			RunEntSearchAsync(e.Args[1], e.Args[2]);
-			return;
-		}
-		if (e.Args.Length >= 2 && e.Args[0] == "--ent-check")
-		{
-			_snapshotMode = true;
-			RunEntCheckAsync(e.Args[1]);
-			return;
-		}
-		if (e.Args.Length >= 3 && e.Args[0] == "--voice-render")
-		{
-			_snapshotMode = true;
-			RunVoiceRenderAsync(e.Args[1], e.Args[2]);
-			return;
-		}
-		if (e.Args.Length >= 4 && e.Args[0] == "--computer-check")
-		{
-			_snapshotMode = true;
-			RunComputerCheckAsync(e.Args[1], e.Args[2], e.Args[3]);
-			return;
-		}
-		if (e.Args.Length >= 2 && e.Args[0] == "--ui-test")
-		{
-			_snapshotMode = true;
-			RunUiTestAsync(e.Args[1]);
-			return;
-		}
-		if (e.Args.Length >= 2 && e.Args[0] == "--llm-check")
-		{
-			_snapshotMode = true;
-			RunLlmCheckAsync(e.Args[1]);
-			return;
-		}
-		if (e.Args.Length >= 3 && e.Args[0] == "--skills-check")
-		{
-			_snapshotMode = true;
-			RunSkillsCheck(e.Args[1], e.Args[2]);
-			return;
-		}
-		if (e.Args.Length >= 2 && e.Args[0] == "--mcp-check")
-		{
-			_snapshotMode = true;
-			RunMcpCheckAsync(e.Args[1]);
-			return;
-		}
-		if (e.Args.Length >= 3 && e.Args[0] == "--tools-check")
-		{
-			_snapshotMode = true;
-			RunToolsCheckAsync(e.Args[1], e.Args[2]);
-			return;
-		}
-		if (e.Args.Length >= 2 && e.Args[0] == "--brain-sync")
-		{
-			_snapshotMode = true;
-			RunBrainSyncAsync(e.Args[1]);
-			return;
-		}
-		if (e.Args.Length >= 3 && e.Args[0] == "--brain-recall")
-		{
-			_snapshotMode = true;
-			RunBrainRecall(e.Args[1], e.Args[2]);
-			return;
-		}
-		if (e.Args.Length >= 2 && e.Args[0] == "--edge-token")
-		{
-			_snapshotMode = true;
-			string text = EdgeToken.Generate(double.Parse(e.Args[1], CultureInfo.InvariantCulture));
-			File.WriteAllText((e.Args.Length >= 3) ? e.Args[2] : "edge-token.txt", text + "\n");
-			Application.Current.Shutdown();
-			return;
-		}
-		if (e.Args.Length >= 2 && e.Args[0] == "--speech-check")
-		{
-			_snapshotMode = true;
-			string text2 = TextClean.ToSpeech(e.Args[1]);
-			File.WriteAllText((e.Args.Length >= 3) ? e.Args[2] : "speech-check.txt", text2 + "\n");
-			Application.Current.Shutdown();
-			return;
-		}
-		if (e.Args.Length >= 2 && e.Args[0] == "--md-bench")
-		{
-			_snapshotMode = true;
-			File.WriteAllText(e.Args[1], MarkdownBench.Run() + "\n");
-			Application.Current.Shutdown();
-			return;
-		}
-		if (e.Args.Length >= 2 && e.Args[0] == "--wake-threshold-check")
-		{
-			_snapshotMode = true;
-			Directory.CreateDirectory(AppConfig.Folder);
-			File.WriteAllText(AppConfig.FilePath, "{ \"wake\": { \"enabled\": false, \"threshold\": 0.5 } }");
-			AppConfig appConfig = AppConfig.Load();
-			File.WriteAllText(e.Args[1], $"seuil lu : {appConfig.Wake.Threshold:0.00}, version {appConfig.Wake.ThresholdVersion}\n");
-			Application.Current.Shutdown();
-			return;
-		}
-		if (e.Args.Length >= 2 && e.Args[0] == "--tool-probe")
-		{
-			_snapshotMode = true;
-			RunToolProbeAsync(e.Args[1], string.Join(' ', e.Args.Skip(2)));
-			return;
-		}
-		if (e.Args.Length >= 2 && e.Args[0] == "--chat-check")
-		{
-			_snapshotMode = true;
-			RunChatCheckAsync(e.Args[1]);
-			return;
-		}
-		if (e.Args.Length >= 2 && e.Args[0] == "--resilience-check")
-		{
-			_snapshotMode = true;
-			RunResilienceCheckAsync(e.Args[1]);
-			return;
-		}
-		if (e.Args.Length >= 2 && e.Args[0] == "--oauth-check")
-		{
-			_snapshotMode = true;
-			string text3 = OpenRouterAuth.Challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk");
-			File.WriteAllText(e.Args[1], $"PKCE : {((text3 == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM") ? "conforme RFC 7636" : "ÉCART")} ({text3})\n" + "URL : " + OpenRouterAuth.AuthorizationUrl("http://127.0.0.1:9999/callback", text3) + "\n");
-			Application.Current.Shutdown();
-			return;
-		}
-		if (e.Args.Length >= 2 && e.Args[0] == "--wake-selfcheck")
-		{
-			_snapshotMode = true;
-			File.WriteAllText(e.Args[1], WakeWord.SelfCheck() + "\n");
-			Application.Current.Shutdown();
-			return;
-		}
-		if (e.Args.Length >= 2 && e.Args[0] == "--math-check")
-		{
-			_snapshotMode = true;
-			File.WriteAllText(e.Args[1], MathCheck.Run());
-			Application.Current.Shutdown();
-			return;
-		}
-		if (e.Args.Length >= 2 && e.Args[0] == "--aura-check")
-		{
-			_snapshotMode = true;
-			RunAuraCheckAsync(e.Args[1]);
-			return;
-		}
-		if (e.Args.Length >= 2 && e.Args[0] == "--board-check")
-		{
-			_snapshotMode = true;
-			RunBoardCheckAsync(e.Args[1]);
-			return;
-		}
-		if (e.Args.Length >= 3 && e.Args[0] == "--board-json")
-		{
-			_snapshotMode = true;
-			RunBoardJsonAsync(e.Args[1], e.Args[2]);
-			return;
-		}
-		if (e.Args.Length >= 3 && e.Args[0] == "--board-chat-check")
-		{
-			// Vraie conversation, vrai prompt, vrais outils : la scène est
-			// capturée pour vérifier ce que le modèle dessine réellement.
-			_snapshotMode = true;
-			RunBoardChatCheckAsync(e.Args[1], string.Join(' ', e.Args.Skip(2)));
-			return;
-		}
-		if (e.Args.Length >= 3 && e.Args[0] == "--template-check")
-		{
-			_snapshotMode = true;
-			RunTemplateCheckAsync(e.Args[1], e.Args[2]);
-			return;
-		}
-		if (e.Args.Length >= 2 && e.Args[0] == "--share-check")
-		{
-			_snapshotMode = true;
-			RunShareCheckAsync(e.Args[1]);
-			return;
-		}
-		if (e.Args.Length >= 2 && e.Args[0] == "--ui-check")
-		{
-			_snapshotMode = true;
-			RunUiCheckAsync(e.Args[1]);
-			return;
-		}
-		if (e.Args.Length >= 3 && e.Args[0] == "--share-instance")
-		{
-			_snapshotMode = true;
-			RunShareInstanceAsync(e.Args[1], e.Args[2]);
-			return;
-		}
-		if (e.Args.Length >= 2 && e.Args[0] == "--export-check")
-		{
-			_snapshotMode = true;
-			RunExportCheckAsync(e.Args[1]);
-			return;
-		}
-		if (e.Args.Length >= 2 && e.Args[0] == "--scroll-check")
-		{
-			_snapshotMode = true;
-			// Ce que la souris peut renvoyer en survolant du texte : des nœuds de
-			// contenu, qui ne sont pas des objets visuels.
-			Run run = new Run("texte");
-			TextBlock block = new TextBlock();
-			block.Inlines.Add(run);
-			Hyperlink link = new Hyperlink(new Run("lien"));
-			Paragraph paragraph = new Paragraph(new Run("paragraphe"));
-			var report = new StringBuilder();
-			report.AppendLine("Run : " + Jarvis.Ui.SmoothScroll.Probe(run));
-			report.AppendLine("Hyperlink : " + Jarvis.Ui.SmoothScroll.Probe(link));
-			report.AppendLine("Paragraph : " + Jarvis.Ui.SmoothScroll.Probe(paragraph));
-			report.AppendLine("TextBlock : " + Jarvis.Ui.SmoothScroll.Probe(block));
-			report.AppendLine("source nulle : " + Jarvis.Ui.SmoothScroll.Probe(null));
-			File.WriteAllText(e.Args[1], report.ToString());
-			Application.Current.Shutdown();
-			return;
-		}
-		if (e.Args.Length >= 2 && e.Args[0] == "--config-check")
-		{
-			_snapshotMode = true;
-			AppConfig probe = AppConfig.Load();
-			File.WriteAllText(e.Args[1],
-				$"fichier : {AppConfig.FilePath}\narchive : {probe.HomeworkArchive.Count}\n" +
-				$"nom : {probe.StudentName}\ndevoirs cochés : {probe.HomeworkDone.Count}\n");
-			Application.Current.Shutdown();
-			return;
-		}
-		if (e.Args.Length >= 3 && e.Args[0] == "--homework-match-check")
-		{
-			_snapshotMode = true;
-			RunHomeworkMatchCheckAsync(e.Args[1], string.Join(' ', e.Args.Skip(2)));
-			return;
-		}
-		if (e.Args.Length >= 2 && e.Args[0] == "--homework-write-check")
-		{
-			_snapshotMode = true;
-			RunHomeworkWriteCheckAsync(e.Args[1]);
-			return;
-		}
-		if (e.Args.Length >= 3 && e.Args[0] == "--board-gate")
-		{
-			// Vérifie la porte du tableau sans appeler aucun modèle.
-			_snapshotMode = true;
-			string phrase = string.Join(' ', e.Args.Skip(2));
-			File.WriteAllText(e.Args[1], $"« {phrase} » → tableau {Jarvis.Core.ChatService.WantsBoard(phrase)}, explication {Jarvis.Core.ChatService.WantsExplanation(phrase)}\n");
-			Application.Current.Shutdown();
-			return;
-		}
-		if (e.Args.Length >= 3 && e.Args[0] == "--edge-render")
-		{
-			_snapshotMode = true;
-			RunEdgeRenderAsync(e.Args[1], e.Args[2]);
-			return;
-		}
-		if (e.Args.Length >= 2 && e.Args[0] == "--moodle-check")
-		{
-			_snapshotMode = true;
-			RunMoodleCheckAsync(e.Args[1]);
-			return;
-		}
-		if (e.Args.Length >= 3 && e.Args[0] == "--school-brief")
-		{
-			_snapshotMode = true;
-			RunSchoolBriefAsync(e.Args[1], e.Args[2]);
-			return;
-		}
-		if (e.Args.Length >= 3 && e.Args[0] == "--wake-probe")
-		{
-			_snapshotMode = true;
-			RunWakeProbe(e.Args[1], e.Args[2]);
-			return;
-		}
-		if (e.Args.Length >= 1 && e.Args[0] == "--ent-login")
-		{
-			_snapshotMode = true;
-			EntAuth auth = new EntAuth(AppConfig.Load(), new SecretStore());
-			new EntLoginWindow(auth).Show();
-			return;
-		}
-		bool flag = e.Args.Contains("--test-profile");
-		if (flag)
-		{
-			string? environmentVariable = Environment.GetEnvironmentVariable("JARVIS_DATA_DIR");
-			if (string.IsNullOrWhiteSpace(environmentVariable))
+			string? dataDir = Environment.GetEnvironmentVariable("JARVIS_DATA_DIR");
+			if (string.IsNullOrWhiteSpace(dataDir))
 			{
 				MessageBox.Show("Le mode de test exige un dossier temporaire via JARVIS_DATA_DIR.", "Jarvis — test isolé", MessageBoxButton.OK, MessageBoxImage.Hand);
 				Shutdown();
 				return;
 			}
 		}
-		_mutex = new Mutex(initiallyOwned: true, flag ? ("Jarvis.Desktop.SingleInstance.Test." + Environment.ProcessId) : "Jarvis.Desktop.SingleInstance", out var createdNew);
+		_mutex = new Mutex(initiallyOwned: true, testProfile ? ("Jarvis.Desktop.SingleInstance.Test." + Environment.ProcessId) : "Jarvis.Desktop.SingleInstance", out var createdNew);
 		if (!createdNew)
 		{
 			Shutdown();
@@ -435,47 +146,36 @@ public partial class App : Application
 		McpSettings.EnsureFile();
 		_mcp = new McpHost(McpSettings.Load());
 		_ = _mcp.StartAsync();
-		ComputerTools.Confirm = (string title, string detail) => ((DispatcherObject)this).Dispatcher.Invoke<bool>((Func<bool>)(() => MessageBox.Show(detail, "Jarvis — " + title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes));
+		ComputerTools.Confirm = (title, detail) => Dispatcher.Invoke(() =>
+			MessageBox.Show(detail, "Jarvis — " + title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes);
 		_chat = new ChatService(_config, _secrets, _voice, _school, _brain, new ToolBox(_ent, _moodle, _brain, _config, _skills, _mcp), _skills);
 		_ = SyncBrainAsync();
-		DispatcherTimer val3 = new DispatcherTimer
+		DispatcherTimer brainTimer = new DispatcherTimer
 		{
-			Interval = TimeSpan.FromMinutes(30L)
+			Interval = TimeSpan.FromMinutes(30)
 		};
-		val3.Tick += async (object? _, EventArgs _) =>
-		{
-			await SyncBrainAsync();
-		};
-		val3.Start();
+		brainTimer.Tick += async (_, _) => await SyncBrainAsync();
+		brainTimer.Start();
 		_wake = new WakeWord(_config);
 		_wake.Detected += () =>
 		{
-			((DispatcherObject)this).Dispatcher.BeginInvoke((Delegate)new Action(OnWakeDetected), Array.Empty<object>());
+			Dispatcher.InvokeAsync(OnWakeDetected);
 		};
 		BargeIn.Sensitivity = _config.Voice.BargeSensitivity;
 		_bargeIn = new BargeIn();
 		_bargeIn.Spoken += () =>
 		{
-			((DispatcherObject)this).Dispatcher.BeginInvoke((Delegate)new Action(OnBargeIn), Array.Empty<object>());
+			Dispatcher.InvokeAsync(OnBargeIn);
 		};
-		_voice.SpeakingChanged += (bool speaking) =>
+		_voice.SpeakingChanged += speaking => Dispatcher.InvokeAsync(() => OnVoiceSpeaking(speaking));
+		_voice.ErrorChanged += () => Dispatcher.InvokeAsync(() =>
 		{
-			((DispatcherObject)this).Dispatcher.BeginInvoke((Delegate)(Action)(() =>
+			if (_voice.LastError.Length != 0 && _voice.LastError != _lastVoiceError)
 			{
-				OnVoiceSpeaking(speaking);
-			}), Array.Empty<object>());
-		};
-		_voice.ErrorChanged += () =>
-		{
-			((DispatcherObject)this).Dispatcher.BeginInvoke((Delegate)(Action)(() =>
-			{
-				if (_voice.LastError.Length != 0 && !(_voice.LastError == _lastVoiceError))
-				{
-					_lastVoiceError = _voice.LastError;
-					ShowBubble(_voice.LastError);
-				}
-			}), Array.Empty<object>());
-		};
+				_lastVoiceError = _voice.LastError;
+				ShowBubble(_voice.LastError);
+			}
+		});
 		if (_auraLive != null)
 		{
 			_config.SetupCompleted = true;
@@ -487,84 +187,66 @@ public partial class App : Application
 			});
 			setupWindow.ShowDialog();
 		}
-		_chat.BusyChanged += (bool busy) =>
+		_chat.BusyChanged += busy => Dispatcher.Invoke(() =>
 		{
-			((DispatcherObject)this).Dispatcher.Invoke((Action)(() =>
+			// Pendant l'enregistrement, c'est le micro qui pilote la boule.
+			if (_mic?.IsRecording == true)
 			{
-				Microphone? mic = _mic;
-				if (mic == null || !mic.IsRecording)
-				{
-					if (busy)
-					{
-						_orb.SetState(OrbState.Thinking);
-					}
-					else if (!_voice.IsSpeaking)
-					{
-						_orb.SetState(OrbState.Idle);
-					}
-				}
-			}));
-		};
-		_chat.SpeakingChanged += (bool speaking) =>
-		{
-			((DispatcherObject)this).Dispatcher.Invoke((Action)(() =>
+				return;
+			}
+			if (busy)
 			{
-				_orb.SetState(speaking ? OrbState.Talking : (_chat.IsBusy ? OrbState.Thinking : OrbState.Idle));
-			}));
-		};
+				_orb.SetState(OrbState.Thinking);
+			}
+			else if (!_voice.IsSpeaking)
+			{
+				_orb.SetState(OrbState.Idle);
+			}
+		});
+		_chat.SpeakingChanged += speaking => Dispatcher.Invoke(() =>
+			_orb.SetState(speaking ? OrbState.Talking : _chat.IsBusy ? OrbState.Thinking : OrbState.Idle));
 		_main = new MainWindow(_config, _secrets, _voice, _chat, new RevisionStore(), _ent, ToggleMic, ApplyAppearance, OpenEntLogin, UpdateHotkey, _wake, SetWakeEnabled, _mcp);
 		HotkeyChanged += _main.RefreshHotkeyDisplay;
 		_orb = new OrbWindow(_config, OpenMain, OpenSettings, ToggleMic, Quit, SetFocus, OpenBoardHint);
-		_orb.ShowInTaskbar = flag;
+		_orb.ShowInTaskbar = testProfile;
 		_orb.SourceInitialized += (object? _, EventArgs _) =>
 		{
 			RegisterHotkey();
 		};
 		_orb.Show();
-		DesktopSignals.Began += (DesktopActivity activity) =>
+		DesktopSignals.Began += activity => Dispatcher.InvokeAsync(() =>
 		{
-			((DispatcherObject)this).Dispatcher.BeginInvoke((Delegate)(Action)(() =>
+			if (!_snapshotMode && _config.Ui.Aura)
 			{
-				if (!_snapshotMode && _config.Ui.Aura)
-				{
-					(_aura ?? (_aura = new DesktopOverlay())).Flash(activity);
-				}
-			}), Array.Empty<object>());
-		};
-		DesktopSignals.Clicked += (int x, int y) =>
+				(_aura ??= new DesktopOverlay()).Flash(activity);
+			}
+		});
+		DesktopSignals.Clicked += (x, y) => Dispatcher.InvokeAsync(() =>
 		{
-			((DispatcherObject)this).Dispatcher.BeginInvoke((Delegate)(Action)(() =>
+			if (!_snapshotMode && _config.Ui.Aura)
 			{
-				if (!_snapshotMode && _config.Ui.Aura)
-				{
-					(_aura ?? (_aura = new DesktopOverlay())).Pulse(x, y);
-				}
-			}), Array.Empty<object>());
-		};
-		Board.Show = (BoardScene script) => ((DispatcherObject)this).Dispatcher.Invoke<string>((Func<string>)(() => ShowBoard(script)));
+				(_aura ??= new DesktopOverlay()).Pulse(x, y);
+			}
+		});
+		Board.Show = script => Dispatcher.Invoke(() => ShowBoard(script));
 		if (_auraLive != null)
 		{
-			((DispatcherObject)this).Dispatcher.BeginInvoke((Delegate)(Action)(() =>
-			{
-				_ = RunAuraLiveAsync(_auraLive);
-			}), Array.Empty<object>());
+			Dispatcher.InvokeAsync(() => _ = RunAuraLiveAsync(_auraLive));
 		}
 		_chat.Messages.CollectionChanged += OnMessageAdded;
-		DispatcherTimer val4 = new DispatcherTimer
+		DispatcherTimer reminderTimer = new DispatcherTimer
 		{
-			Interval = TimeSpan.FromMinutes(30L)
+			Interval = TimeSpan.FromMinutes(30)
 		};
-		val4.Tick += (object? _, EventArgs _) =>
-		{
-			CheckReminders();
-		};
-		val4.Start();
-		((DispatcherObject)this).Dispatcher.BeginInvoke((Delegate)new Action(CheckReminders), (DispatcherPriority)4, Array.Empty<object>());
+		reminderTimer.Tick += (_, _) => CheckReminders();
+		reminderTimer.Start();
+		// Une première fois, dès que l'interface est au repos.
+		Dispatcher.InvokeAsync(CheckReminders, DispatcherPriority.Background);
 		if (_config.Wake.Enabled)
 		{
 			StartWake();
 		}
-		_main.IsVisibleChanged += (object _, DependencyPropertyChangedEventArgs _) =>
+		_main.IsVisibleChanged += (_, _) =>
 		{
 			if (_main.IsVisible)
 			{
@@ -579,7 +261,8 @@ public partial class App : Application
 
 	private Task<bool> StopWakeAsync()
 	{
-		return (_wake == null) ? Task.FromResult(result: true) : Task.Run(() => _wake.Stop());
+		WakeWord? wake = _wake;
+		return wake is null ? Task.FromResult(true) : Task.Run(() => wake.Stop());
 	}
 
 	private void StartWake()
@@ -669,7 +352,7 @@ public partial class App : Application
 	{
 		if (_config.Wake.Enabled && _wake != null && !_voice.IsSpeaking)
 		{
-			Task.Delay(1200).ContinueWith((Task _) => ((DispatcherObject)this).Dispatcher.BeginInvoke((Delegate)new Action(ResumeWake), Array.Empty<object>()));
+			Task.Delay(1200).ContinueWith(_ => Dispatcher.InvokeAsync(ResumeWake));
 		}
 	}
 
@@ -741,45 +424,40 @@ public partial class App : Application
 
 	private void OnMessageAdded(object? sender, NotifyCollectionChangedEventArgs e)
 	{
-		if (e.Action != NotifyCollectionChangedAction.Add || e.NewItems == null || _main.IsVisible)
+		if (e.Action != NotifyCollectionChangedAction.Add || e.NewItems is not { } added || _main.IsVisible)
 		{
 			return;
 		}
-		foreach (ChatMessage newItem in e.NewItems)
+		foreach (ChatMessage message in added)
 		{
-			if (newItem.Role == "assistant" && newItem.Text.Length > 0)
+			if (message.Role == "assistant" && message.Text.Length > 0)
 			{
-				ShowBubble(newItem.Text);
+				ShowBubble(message.Text);
 			}
 		}
 	}
 
 	private void ShowBubble(string text)
 	{
-		if (_orb != null && _orb.IsVisible)
+		// La boule peut encore manquer si une erreur survient au tout début du démarrage.
+		if (_orb is not { IsVisible: true })
 		{
-			if (_bubble == null)
-			{
-				_bubble = CreateBubble();
-			}
-			_bubble.ShowText(text, _orb.ScreenBounds, _orb.MonitorArea);
+			return;
 		}
+		_bubble ??= CreateBubble();
+		_bubble.ShowText(text, _orb.ScreenBounds, _orb.MonitorArea);
 	}
 
 	private BubbleWindow CreateBubble()
 	{
-		BubbleWindow bubbleWindow = new BubbleWindow();
-		bubbleWindow.OpenRequested += OpenMain;
-		return bubbleWindow;
+		BubbleWindow bubble = new BubbleWindow();
+		bubble.OpenRequested += OpenMain;
+		return bubble;
 	}
 
 	private void SetFocus(bool on)
 	{
-		DispatcherTimer? focusTimer = _focusTimer;
-		if (focusTimer != null)
-		{
-			focusTimer.Stop();
-		}
+		_focusTimer?.Stop();
 		_focusTimer = null;
 		if (!on)
 		{
@@ -792,7 +470,7 @@ public partial class App : Application
 		{
 			Interval = TimeSpan.FromSeconds(1L)
 		};
-		_focusTimer.Tick += (object? _, EventArgs _) =>
+		_focusTimer.Tick += (_, _) =>
 		{
 			double totalSeconds = (_focusEnd - DateTime.Now).TotalSeconds;
 			if (totalSeconds <= 0.0)
@@ -811,40 +489,39 @@ public partial class App : Application
 
 	private async void CheckReminders()
 	{
-		if (_ent == null || !_ent.Connected || _lastReminder == DateTime.Today)
+		if (!_ent.Connected || _lastReminder == DateTime.Today)
 		{
 			return;
 		}
 		try
 		{
 			IReadOnlyList<EntHomework> items = await _ent.HomeworkAsync(7);
-			List<(EntHomework Item, DateTimeOffset Due)> urgent = new List<(EntHomework, DateTimeOffset)>();
+			List<(EntHomework Item, DateTimeOffset Due)> urgent = [];
 			foreach (EntHomework item in items)
 			{
 				// Un devoir non fait, dont l'échéance tombe demain au plus tard.
-				if (!item.Done && item.Due is { } due &&
-					due.ToLocalTime().Date <= DateTime.Today.AddDays(1))
+				if (!item.Done && item.Due is { } due && due.ToLocalTime().Date <= DateTime.Today.AddDays(1))
 				{
 					urgent.Add((item, due));
 				}
-
 			}
-			if (urgent.Count != 0)
+			if (urgent.Count == 0)
 			{
-				_lastReminder = DateTime.Today;
-				string body = string.Join(Environment.NewLine, urgent.Take(3).Select(((EntHomework Item, DateTimeOffset Due) tuple) =>
-				{
-					string value = ((tuple.Due.ToLocalTime().Date == DateTime.Today) ? "aujourd'hui" : "demain");
-					return $"• {tuple.Item.Subject} — {tuple.Item.Title} ({value})";
-				}));
-				ReminderWindow toast = new ReminderWindow();
-				toast.OpenRequested += OpenMain;
-				toast.ShowReminder((urgent.Count == 1) ? "Un devoir à rendre" : "Des devoirs à rendre", body);
+				return;
 			}
+			_lastReminder = DateTime.Today;
+			string body = string.Join(Environment.NewLine, urgent.Take(3).Select(entry =>
+			{
+				string when = entry.Due.ToLocalTime().Date == DateTime.Today ? "aujourd'hui" : "demain";
+				return $"• {entry.Item.Subject} — {entry.Item.Title} ({when})";
+			}));
+			ReminderWindow toast = new ReminderWindow();
+			toast.OpenRequested += OpenMain;
+			toast.ShowReminder(urgent.Count == 1 ? "Un devoir à rendre" : "Des devoirs à rendre", body);
 		}
 		catch (Exception ex)
 		{
-		    Log.Error("erreur ignorée", ex);
+			Log.Error("rappel des devoirs", ex);
 		}
 	}
 
@@ -853,15 +530,18 @@ public partial class App : Application
 		_main.ShowSettings();
 	}
 
-	private void OpenEntLogin()
+		private void OpenEntLogin()
 	{
-		EntLoginWindow entLoginWindow = new EntLoginWindow(_ent.Auth);
-		MainWindow main = _main;
-		entLoginWindow.Owner = ((main != null && main.IsVisible) ? _main : null);
-		EntLoginWindow entLoginWindow2 = entLoginWindow;
-		if (entLoginWindow2.ShowDialog() == true && entLoginWindow2.Profile != null)
+		MainWindow? main = _main;
+		EntLoginWindow login = new EntLoginWindow(_ent.Auth)
 		{
-			_ent.AcceptLogin(entLoginWindow2.Profile);
+			// La fenêtre de connexion se ferme avec la fenêtre principale quand
+			// elle est déjà ouverte (au tout premier démarrage, il n'y en a pas).
+			Owner = main is { IsVisible: true } ? main : null,
+		};
+		if (login.ShowDialog() == true && login.Profile is { } profile)
+		{
+			_ent.AcceptLogin(profile);
 			_main?.OnEntConnected();
 		}
 	}
@@ -891,9 +571,9 @@ public partial class App : Application
 
 	public bool UpdateHotkey(uint modifiers, uint key)
 	{
-		uint modifiers2 = _config.Hotkey.Modifiers;
-		uint key2 = _config.Hotkey.Key;
-		if (modifiers == modifiers2 && key == key2)
+		uint previousModifiers = _config.Hotkey.Modifiers;
+		uint previousKey = _config.Hotkey.Key;
+		if (modifiers == previousModifiers && key == previousKey)
 		{
 			return true;
 		}
@@ -902,22 +582,22 @@ public partial class App : Application
 			return false;
 		}
 		nint handle = _hotkeySource.Handle;
-		if (!RegisterHotKey(handle, 2, modifiers, key))
+		if (!RegisterHotKey(handle, TemporaryHotkeyId, modifiers, key))
 		{
 			_chat.PostSystem("Ce raccourci est déjà utilisé par Windows ou une autre application. Choisis-en un autre dans les réglages.");
 			return false;
 		}
-		bool flag = UnregisterHotKey(handle, 1);
-		bool flag2 = flag && RegisterHotKey(handle, 1, modifiers, key);
-		UnregisterHotKey(handle, 2);
-		if (!flag2)
+		// La nouvelle combinaison est testée sur l'identifiant permanent avant
+		// de lâcher l'ancienne : si elle ne prend pas, l'ancienne reste active.
+		bool freed = UnregisterHotKey(handle, HotkeyId);
+		bool taken = freed && RegisterHotKey(handle, HotkeyId, modifiers, key);
+		UnregisterHotKey(handle, TemporaryHotkeyId);
+		if (!taken)
 		{
-			if (flag)
+			if (freed)
 			{
 				TryRegisterConfiguredHotkey();
 			}
-			_config.Hotkey.Modifiers = modifiers2;
-			_config.Hotkey.Key = key2;
 			return false;
 		}
 		_config.Hotkey.Modifiers = modifiers;
@@ -929,7 +609,7 @@ public partial class App : Application
 
 	private nint HotkeyHook(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
 	{
-		if (msg == 786 && ((IntPtr)wParam).ToInt32() == 1)
+		if (msg == WmHotkey && (int)wParam == HotkeyId)
 		{
 			handled = true;
 			ToggleMic();
@@ -1017,11 +697,7 @@ public partial class App : Application
 			_mic?.Dispose();
 			_mcp?.Dispose();
 			_voice.Dispose();
-			DispatcherTimer? focusTimer = _focusTimer;
-			if (focusTimer != null)
-			{
-				focusTimer.Stop();
-			}
+			_focusTimer?.Stop();
 			_bubble?.Close();
 			_main.AllowClose();
 			_main.Close();
@@ -1048,16 +724,6 @@ public partial class App : Application
 	}
 
 
-	/// <summary>
-	/// Vérification de développement : valide le droit d'écriture sur le cahier
-	/// de textes sans changer l'état visible. On renvoie done=false sur un devoir
-	/// déjà non fait : l'ENT reçoit un vrai PATCH, mais rien ne bouge pour l'élève.
-	/// </summary>
-	/// <summary>
-	/// Vérification de développement : montre quel devoir serait choisi pour
-	/// une phrase, sans rien cocher ni écrire dans l'ENT.
-	/// </summary>
-
 	private async Task SyncBrainAsync()
 	{
 		try
@@ -1066,7 +732,7 @@ public partial class App : Application
 		}
 		catch (Exception ex)
 		{
-		    Log.Error("erreur ignorée", ex);
+		    Log.Error("synchronisation du cerveau", ex);
 		}
 	}
 
@@ -1145,12 +811,6 @@ public partial class App : Application
 		return "Tableau affiché à l'écran : « " + scene.Title + " », " + scene.Elements.Count + " élément(s) en " + scene.Steps.Count + " étape(s).";
 	}
 
-
-	/// <summary>
-	/// Vérification de développement : joue une vraie demande dans le vrai
-	/// ChatService (prompt système, relance, outils), capture la scène du tableau
-	/// et l'enregistre pour inspection.
-	/// </summary>
 
 	[DllImport("user32.dll", SetLastError = true)]
 	private static extern bool RegisterHotKey(nint hWnd, int id, uint modifiers, uint vk);

@@ -374,6 +374,9 @@ Core/Log.cs                journal local (%APPDATA%\Jarvis\jarvis.log)
 Core/SecretStore.cs        clés d'API et jetons ENT chiffrés (DPAPI)
 Core/LlmClient.cs          Groq / OpenRouter / UnoRouter / modèle local
 Core/ChatService.cs        historique, prompt système, réponse vocale
+Core/ToolBox.cs            outils que le modèle appelle (schéma : tools.schema.json)
+Core/Board.cs              scène du tableau blanc (éléments, étapes)
+Core/BoardReader.cs        lecture de la scène décrite par le modèle, recadrage
 Core/Skills.cs             compétences Markdown (%APPDATA%\Jarvis\skills)
 Core/Mcp.cs                connecteurs MCP (serveurs stdio, JSON-RPC)
 Core/Voice.cs              Windows (WinRT, repli SAPI) / ElevenLabs
@@ -390,13 +393,13 @@ Ui/MainWindow.xaml         barre de titre, rail, hôte de pages
 Ui/ChatPage.xaml           discussion
 Ui/SchedulePage.xaml       emploi du temps
 Ui/HomeworkPage.xaml       cahier de textes
-Ui/SettingsPage.xaml       réglages
+Ui/SettingsPage.xaml       réglages (câblage)
+Ui/Settings/               une section de réglages par fichier (clés, ENT, voix…)
 Ui/RevisionPage.xaml       fiches de révision
 Ui/BubbleWindow.xaml       bulle à côté de la boule
 Ui/ReminderWindow.xaml     rappel des devoirs
 Core/RevisionStore.cs      fiches et échéances (J+1…J+30)
 Ui/EntLoginWindow.xaml     connexion WebView2
-Ui/Theme.xaml              palette et styles
 installer/Jarvis.iss       installateur Inno Setup
 Assets/jarvis.ico          icône (générée par tools/make-icon.ps1)
 Jarvis.Tests/              tests xunit (dotnet test)

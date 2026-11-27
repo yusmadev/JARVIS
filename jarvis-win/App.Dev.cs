@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -31,6 +32,176 @@ namespace Jarvis;
 /// </summary>
 public partial class App
 {
+	private Dictionary<string, (int Arity, Action<string[]> Run)>? _devCommands;
+
+	/// <summary>
+	/// La table des options de vérification, construite au premier appel : chaque
+	/// entrée associe une option, le nombre d'arguments qu'elle exige après elle,
+	/// et le travail à faire.
+	/// </summary>
+	private Dictionary<string, (int Arity, Action<string[]> Run)> DevCommands =>
+		_devCommands ??= BuildDevCommands();
+
+	/// <summary>
+	/// Reconnaît une option de vérification et l'exécute. Renvoie <c>true</c> quand
+	/// l'option a été prise en charge : l'application ne démarre alors pas.
+	/// </summary>
+	internal bool TryRunDevCommand(string[] args)
+	{
+		if (args.Length == 0)
+		{
+			return false;
+		}
+		// --aura-live ne remplace pas le démarrage : il décrit seulement la scène.
+		if (args[0] == "--aura-live" && args.Length >= 2)
+		{
+			_auraLive = args[1];
+			return false;
+		}
+		if (!DevCommands.TryGetValue(args[0], out var command) || args.Length <= command.Arity)
+		{
+			return false;
+		}
+		_snapshotMode = true;
+		command.Run(args);
+		return true;
+	}
+
+	/// <summary>
+	/// Une entrée par option. Les vérifications qui écrivent un fichier puis
+	/// ferment l'application restent telles quelles ; les autres continuent dans
+	/// le code de démarrage normal.
+	/// </summary>
+	private Dictionary<string, (int Arity, Action<string[]> Run)> BuildDevCommands()
+	{
+		Dictionary<string, (int Arity, Action<string[]> Run)> commands = new(StringComparer.Ordinal);
+
+		void Command(string name, int arity, Action<string[]> run) => commands[name] = (arity, run);
+
+		Command("--snapshot", 1, args => Snapshot(args[1]));
+		Command("--motion-check", 1, args => RunMotionCheck(args[1]));
+		Command("--ent-search", 2, args => RunEntSearchAsync(args[1], args[2]));
+		Command("--ent-check", 1, args => RunEntCheckAsync(args[1]));
+		Command("--voice-render", 2, args => RunVoiceRenderAsync(args[1], args[2]));
+		Command("--computer-check", 3, args => RunComputerCheckAsync(args[1], args[2], args[3]));
+		Command("--ui-test", 1, args => RunUiTestAsync(args[1]));
+		Command("--llm-check", 1, args => RunLlmCheckAsync(args[1]));
+		Command("--skills-check", 2, args => RunSkillsCheck(args[1], args[2]));
+		Command("--mcp-check", 1, args => RunMcpCheckAsync(args[1]));
+		Command("--tools-check", 2, args => RunToolsCheckAsync(args[1], args[2]));
+		Command("--brain-sync", 1, args => RunBrainSyncAsync(args[1]));
+		Command("--brain-recall", 2, args => RunBrainRecall(args[1], args[2]));
+		Command("--tool-probe", 1, args => RunToolProbeAsync(args[1], string.Join(' ', args.Skip(2))));
+		Command("--chat-check", 1, args => RunChatCheckAsync(args[1]));
+		Command("--resilience-check", 1, args => RunResilienceCheckAsync(args[1]));
+		Command("--aura-check", 1, args => RunAuraCheckAsync(args[1]));
+		Command("--board-check", 1, args => RunBoardCheckAsync(args[1]));
+		Command("--board-json", 2, args => RunBoardJsonAsync(args[1], args[2]));
+		// Vraie conversation, vrai prompt, vrais outils : la scène est capturée
+		// pour vérifier ce que le modèle dessine réellement.
+		Command("--board-chat-check", 2, args => RunBoardChatCheckAsync(args[1], string.Join(' ', args.Skip(2))));
+		Command("--template-check", 2, args => RunTemplateCheckAsync(args[1], args[2]));
+		Command("--share-check", 1, args => RunShareCheckAsync(args[1]));
+		Command("--ui-check", 1, args => RunUiCheckAsync(args[1]));
+		Command("--share-instance", 2, args => RunShareInstanceAsync(args[1], args[2]));
+		Command("--export-check", 1, args => RunExportCheckAsync(args[1]));
+		Command("--homework-match-check", 2, args => RunHomeworkMatchCheckAsync(args[1], string.Join(' ', args.Skip(2))));
+		Command("--homework-write-check", 1, args => RunHomeworkWriteCheckAsync(args[1]));
+		Command("--edge-render", 2, args => RunEdgeRenderAsync(args[1], args[2]));
+		Command("--moodle-check", 1, args => RunMoodleCheckAsync(args[1]));
+		Command("--school-brief", 2, args => RunSchoolBriefAsync(args[1], args[2]));
+		Command("--wake-probe", 2, args => RunWakeProbe(args[1], args[2]));
+
+		// Celles-ci tiennent en quelques lignes : inutile de les déplacer.
+		Command("--edge-token", 1, args =>
+		{
+			string token = EdgeToken.Generate(double.Parse(args[1], CultureInfo.InvariantCulture));
+			File.WriteAllText(Target(args, "edge-token.txt"), token + "\n");
+			Application.Current.Shutdown();
+		});
+		Command("--speech-check", 1, args =>
+		{
+			File.WriteAllText(Target(args, "speech-check.txt"), TextClean.ToSpeech(args[1]) + "\n");
+			Application.Current.Shutdown();
+		});
+		Command("--md-bench", 1, args =>
+		{
+			File.WriteAllText(args[1], MarkdownBench.Run() + "\n");
+			Application.Current.Shutdown();
+		});
+		Command("--wake-threshold-check", 1, args =>
+		{
+			Directory.CreateDirectory(AppConfig.Folder);
+			File.WriteAllText(AppConfig.FilePath, "{ \"wake\": { \"enabled\": false, \"threshold\": 0.5 } }");
+			AppConfig config = AppConfig.Load();
+			File.WriteAllText(args[1], $"seuil lu : {config.Wake.Threshold:0.00}, version {config.Wake.ThresholdVersion}\n");
+			Application.Current.Shutdown();
+		});
+		Command("--oauth-check", 1, args =>
+		{
+			string challenge = OpenRouterAuth.Challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk");
+			string verdict = challenge == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM" ? "conforme RFC 7636" : "ÉCART";
+			File.WriteAllText(args[1],
+				$"PKCE : {verdict} ({challenge})\nURL : " +
+				OpenRouterAuth.AuthorizationUrl("http://127.0.0.1:9999/callback", challenge) + "\n");
+			Application.Current.Shutdown();
+		});
+		Command("--wake-selfcheck", 1, args =>
+		{
+			File.WriteAllText(args[1], WakeWord.SelfCheck() + "\n");
+			Application.Current.Shutdown();
+		});
+		Command("--math-check", 1, args =>
+		{
+			File.WriteAllText(args[1], MathCheck.Run());
+			Application.Current.Shutdown();
+		});
+		Command("--scroll-check", 1, args =>
+		{
+			// Ce que la souris peut renvoyer en survolant du texte : des nœuds de
+			// contenu, qui ne sont pas des objets visuels.
+			Run run = new Run("texte");
+			TextBlock block = new TextBlock();
+			block.Inlines.Add(run);
+			Hyperlink link = new Hyperlink(new Run("lien"));
+			Paragraph paragraph = new Paragraph(new Run("paragraphe"));
+			var report = new StringBuilder();
+			report.AppendLine("Run : " + Jarvis.Ui.SmoothScroll.Probe(run));
+			report.AppendLine("Hyperlink : " + Jarvis.Ui.SmoothScroll.Probe(link));
+			report.AppendLine("Paragraph : " + Jarvis.Ui.SmoothScroll.Probe(paragraph));
+			report.AppendLine("TextBlock : " + Jarvis.Ui.SmoothScroll.Probe(block));
+			report.AppendLine("source nulle : " + Jarvis.Ui.SmoothScroll.Probe(null));
+			File.WriteAllText(args[1], report.ToString());
+			Application.Current.Shutdown();
+		});
+		Command("--config-check", 1, args =>
+		{
+			AppConfig probe = AppConfig.Load();
+			File.WriteAllText(args[1],
+				$"fichier : {AppConfig.FilePath}\narchive : {probe.HomeworkArchive.Count}\n" +
+				$"nom : {probe.StudentName}\ndevoirs cochés : {probe.HomeworkDone.Count}\n");
+			Application.Current.Shutdown();
+		});
+		Command("--board-gate", 2, args =>
+		{
+			// Vérifie la porte du tableau sans appeler aucun modèle.
+			string phrase = string.Join(' ', args.Skip(2));
+			File.WriteAllText(args[1],
+				$"« {phrase} » → tableau {ChatService.WantsBoard(phrase)}, explication {ChatService.WantsExplanation(phrase)}\n");
+			Application.Current.Shutdown();
+		});
+		Command("--ent-login", 0, _ =>
+		{
+			EntAuth auth = new EntAuth(AppConfig.Load(), new SecretStore());
+			new EntLoginWindow(auth).Show();
+		});
+
+		return commands;
+	}
+
+	/// <summary>Le fichier demandé, ou le nom par défaut quand il est omis.</summary>
+	private static string Target(string[] args, string fallback) => args.Length >= 3 ? args[2] : fallback;
+
 	private async void RunEntCheckAsync(string path)
 	{
 		StringBuilder report = new StringBuilder();
@@ -1392,7 +1563,7 @@ public partial class App
 		try
 		{
 			Board.Show = (BoardScene script) => ShowBoard(script);
-			report = ToolBox.BoardForCheck(File.ReadAllText(jsonPath));
+			report = BoardReader.BoardForCheck(File.ReadAllText(jsonPath));
 			await Task.Delay(700);
 			if (_board != null)
 			{
