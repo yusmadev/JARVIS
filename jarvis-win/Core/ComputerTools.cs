@@ -691,9 +691,18 @@ public static class ComputerTools
     private const string OutsideProfile =
         "Je reste dans ton dossier utilisateur (et hors d'AppData) : ce chemin est en dehors.";
 
-    /// <summary>Lit et écrit seulement dans le profil de l'élève, jamais dans AppData.</summary>
+    /// <summary>
+    /// Lit et écrit seulement dans le profil de l'élève, jamais dans AppData.
+    /// Un segment qui est un point d'analyse (jonction, lien symbolique) est
+    /// refusé : sinon un lien posé dans Documents ramenait sur C:\Windows sans
+    /// que la comparaison de préfixes de chemins le voie.
+    /// </summary>
     private static bool InsideProfile(string full)
     {
+        if (HasReparsePoint(full))
+        {
+            return false;
+        }
         string profile = Profile.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         if (!full.StartsWith(profile, StringComparison.OrdinalIgnoreCase))
         {
@@ -701,6 +710,41 @@ public static class ComputerTools
         }
         string appData = Path.Combine(Profile, "AppData") + Path.DirectorySeparatorChar;
         return !full.StartsWith(appData, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Vrai si un des dossiers du chemin est une jonction ou un lien.</summary>
+    private static bool HasReparsePoint(string full)
+    {
+        try
+        {
+            string root = Path.GetPathRoot(full) ?? string.Empty;
+            string current = root;
+            foreach (string part in full[root.Length..].Split(Path.DirectorySeparatorChar,
+                         StringSplitOptions.RemoveEmptyEntries))
+            {
+                current = Path.Combine(current, part);
+                FileAttributes attributes;
+                try
+                {
+                    attributes = File.GetAttributes(current);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+                {
+                    // Le segment n'existe pas encore : aucun lien ne peut mener ailleurs.
+                    return false;
+                }
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                {
+                    return true;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or NotSupportedException)
+        {
+            // Un chemin qu'on ne sait pas lire n'est pas un chemin de confiance.
+            return true;
+        }
+        return false;
     }
 
     private static string Expand(string path)
@@ -711,20 +755,8 @@ public static class ComputerTools
             : Path.GetFullPath(Path.Combine(Profile, expanded));
     }
 
-    private static string Normalize(string text)
-    {
-        string lower = text.ToLowerInvariant();
-        var plain = new StringBuilder(lower.Length);
-        foreach (char letter in lower)
-        {
-            plain.Append(letter switch
-            {
-                'à' or 'â' or 'ä' => 'a', 'ç' => 'c', 'é' or 'è' or 'ê' or 'ë' => 'e',
-                'î' or 'ï' => 'i', 'ô' or 'ö' => 'o', 'ù' or 'û' or 'ü' => 'u', _ => letter,
-            });
-        }
-        return plain.ToString();
-    }
+    // Le repli d'accents est partagé avec Brain : deux copies divergeaient.
+    private static string Normalize(string text) => TextFold.Fold(text);
 
     // ---------- Win32 ----------
 

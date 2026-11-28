@@ -181,7 +181,10 @@ public sealed class SettingsPageTests
 
             Assert.Equal(72, probe.Config.Ui.OrbSize);
             Assert.Equal(1, probe.Appearances);
-            Assert.Equal($"Taille  72 px", SettingsProbe.Find<TextBlock>(page, "SizeLabel").Text);
+            // Le curseur donne la place disponible, la boule en occupe 84 % : le
+            // libellé annonce le diamètre réellement dessiné (72 → 60 px).
+            Assert.Equal($"Taille  {OrbView.VisibleDiameter(72):0} px",
+                SettingsProbe.Find<TextBlock>(page, "SizeLabel").Text);
             Assert.True(probe.ConfigWritten);
         });
     }

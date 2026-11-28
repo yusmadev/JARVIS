@@ -17,19 +17,19 @@
         <Setter.Value>
           <ControlTemplate TargetType="CheckBox">
             <Grid Background="Transparent" Width="26" Height="26">
-              <Ellipse x:Name="Ring" Stroke="{StaticResource Line}" StrokeThickness="1.6"
-                       Fill="{StaticResource Bg}" />
+              <Ellipse x:Name="Ring" Stroke="{DynamicResource Line}" StrokeThickness="1.6"
+                       Fill="{DynamicResource Bg}" />
               <Path x:Name="Tick" Data="M 7,13 L 11.5,17.5 L 19,8.5" Stroke="#FFFFFF"
                     StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                     StrokeLineJoin="Round" Visibility="Collapsed" />
             </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Ring" Property="Stroke" Value="{StaticResource Chalk}" />
+                <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource Chalk}" />
               </Trigger>
               <Trigger Property="IsChecked" Value="True">
-                <Setter TargetName="Ring" Property="Fill" Value="{StaticResource Chalk}" />
-                <Setter TargetName="Ring" Property="Stroke" Value="{StaticResource Chalk}" />
+                <Setter TargetName="Ring" Property="Fill" Value="{DynamicResource Chalk}" />
+                <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource Chalk}" />
                 <Setter TargetName="Tick" Property="Visibility" Value="Visible" />
               </Trigger>
             </ControlTemplate.Triggers>
@@ -59,29 +59,29 @@
                    Text="Le travail à faire, d'après Mon Bureau Numérique." />
 
         <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
-          <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}"
+          <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}"
                   BorderThickness="1" CornerRadius="9" Padding="12,7" Margin="0,0,8,0">
             <StackPanel Orientation="Horizontal">
               <TextBlock x:Name="ToDoCount" Text="0" FontFamily="{StaticResource UiDisplay}"
-                         FontSize="18" FontWeight="Bold" Foreground="{StaticResource Chalk}" />
+                         FontSize="18" FontWeight="Bold" Foreground="{DynamicResource Chalk}" />
               <TextBlock Text=" à faire" Style="{StaticResource Caption}" FontSize="12"
                          VerticalAlignment="Bottom" Margin="5,0,0,2" />
             </StackPanel>
           </Border>
-          <Border x:Name="LatePill" Background="{StaticResource Bg}" BorderBrush="{StaticResource Line}"
+          <Border x:Name="LatePill" Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Line}"
                   BorderThickness="1" CornerRadius="9" Padding="12,7" Margin="0,0,8,0">
             <StackPanel Orientation="Horizontal">
               <TextBlock x:Name="LateCount" Text="0" FontFamily="{StaticResource UiDisplay}"
-                         FontSize="18" FontWeight="Bold" Foreground="{StaticResource Marge}" />
+                         FontSize="18" FontWeight="Bold" Foreground="{DynamicResource Marge}" />
               <TextBlock Text=" en retard" Style="{StaticResource Caption}" FontSize="12"
                          VerticalAlignment="Bottom" Margin="5,0,0,2" />
             </StackPanel>
           </Border>
-          <Border Background="{StaticResource Bg}" BorderBrush="{StaticResource Line}"
+          <Border Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Line}"
                   BorderThickness="1" CornerRadius="9" Padding="12,7">
             <StackPanel Orientation="Horizontal">
               <TextBlock x:Name="DoneCount" Text="0" FontFamily="{StaticResource UiDisplay}"
-                         FontSize="18" FontWeight="Bold" Foreground="{StaticResource Ready}" />
+                         FontSize="18" FontWeight="Bold" Foreground="{DynamicResource Ready}" />
               <TextBlock Text=" faits" Style="{StaticResource Caption}" FontSize="12"
                          VerticalAlignment="Bottom" Margin="5,0,0,2" />
             </StackPanel>
@@ -89,7 +89,7 @@
         </StackPanel>
 
         <TextBlock x:Name="SyncStatus" Style="{StaticResource Caption}" FontSize="12"
-                   Margin="2,10,0,0" Foreground="{StaticResource Muted}" Visibility="Collapsed" />
+                   Margin="2,10,0,0" Foreground="{DynamicResource Muted}" Visibility="Collapsed" />
       </StackPanel>
 
       <Button Grid.Column="1" HorizontalAlignment="Right" Style="{StaticResource GhostButton}"
@@ -111,16 +111,16 @@
                 <!-- Titre de section -->
                 <Grid Margin="2,16,2,9">
                   <TextBlock Text="{Binding Title}" FontFamily="{StaticResource Ui}"
-                             FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource Faint}" />
+                             FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource Faint}" />
                   <TextBlock Text="{Binding Count}" FontFamily="{StaticResource Ui}" FontSize="11.5"
-                             Foreground="{StaticResource Faint}" HorizontalAlignment="Right" />
+                             Foreground="{DynamicResource Faint}" HorizontalAlignment="Right" />
                 </Grid>
 
                 <ItemsControl ItemsSource="{Binding Items}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                      <Border x:Name="Card" Background="{StaticResource Bg}"
-                              BorderBrush="{StaticResource Line}" BorderThickness="1"
+                      <Border x:Name="Card" Background="{DynamicResource Bg}"
+                              BorderBrush="{DynamicResource Line}" BorderThickness="1"
                               CornerRadius="12" Padding="14,13" Margin="0,0,0,10"
                               Opacity="{Binding Opacity}">
                         <Grid>
@@ -135,7 +135,8 @@
                                     Tag="{Binding Id}" Click="OnToggle"
                                     VerticalAlignment="Top" Margin="0,2,12,0"
                                     ToolTip="Marquer comme fait dans Mon Bureau Numérique"
-                                    AutomationProperties.Name="Marquer le devoir comme fait" />
+                                    AutomationProperties.Name="Marquer le devoir comme fait"
+                                    AutomationProperties.HelpText="{Binding Title}" />
 
                           <StackPanel Grid.Column="1">
                             <StackPanel Orientation="Horizontal">
@@ -146,22 +147,22 @@
                                            Foreground="{Binding Subject, Converter={StaticResource SubjectInk}}" />
                               </Border>
                               <TextBlock x:Name="TitleText" Text="{Binding Title}"
-                                         Foreground="{StaticResource Ink}" FontSize="15"
+                                         Foreground="{DynamicResource Ink}" FontSize="15"
                                          FontWeight="SemiBold" TextWrapping="Wrap"
                                          VerticalAlignment="Center" />
                             </StackPanel>
-                            <TextBlock Text="{Binding Text}" Foreground="{StaticResource Muted}"
+                            <TextBlock Text="{Binding Text}" Foreground="{DynamicResource Muted}"
                                        FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0"
                                        MaxWidth="640" HorizontalAlignment="Left" LineHeight="19.5"
                                        TextTrimming="CharacterEllipsis"
                                        Visibility="{Binding HasText, Converter={StaticResource BoolToVis}}" />
                           </StackPanel>
 
-                          <Border Grid.Column="2" x:Name="DuePill" Background="{StaticResource Surface}"
+                          <Border Grid.Column="2" x:Name="DuePill" Background="{DynamicResource Surface}"
                                   CornerRadius="999" Padding="9,3" VerticalAlignment="Top"
                                   Margin="12,1,0,0">
                             <TextBlock x:Name="DueText" Text="{Binding Due}"
-                                       Foreground="{StaticResource Muted}" FontSize="11.5" />
+                                       Foreground="{DynamicResource Muted}" FontSize="11.5" />
                           </Border>
                         </Grid>
                       </Border>
@@ -169,15 +170,15 @@
                         <DataTrigger Binding="{Binding Late}" Value="True">
                           <Setter TargetName="DuePill" Property="Background" Value="#FBE9E7" />
                           <Setter TargetName="DueText" Property="Foreground"
-                                  Value="{StaticResource Marge}" />
+                                  Value="{DynamicResource Marge}" />
                           <Setter TargetName="TitleText" Property="Foreground"
-                                  Value="{StaticResource Marge}" />
+                                  Value="{DynamicResource Marge}" />
                         </DataTrigger>
                         <DataTrigger Binding="{Binding Done}" Value="True">
                           <Setter TargetName="TitleText" Property="TextDecorations"
                                   Value="Strikethrough" />
-                          <Setter TargetName="Card" Property="Background" Value="{StaticResource Surface}" />
-                          <Setter TargetName="Card" Property="BorderBrush" Value="{StaticResource Surface}" />
+                          <Setter TargetName="Card" Property="Background" Value="{DynamicResource Surface}" />
+                          <Setter TargetName="Card" Property="BorderBrush" Value="{DynamicResource Surface}" />
                         </DataTrigger>
                       </DataTemplate.Triggers>
                     </DataTemplate>

@@ -101,15 +101,33 @@ public partial class App : Application
 
 	private const string MarkdownSample = "Une fraction, c'est **un partage en parts égales** : le nombre du bas dit en combien de parts on coupe, celui du haut combien on en prend.\r\n\r\n## Un exemple\r\n\r\nDans 3/4, on coupe une pizza en **4 parts** et on en mange **3**.\r\n\r\n- le bas (4) : le nombre total de parts ;\r\n- le haut (3) : les parts prises.\r\n\r\n| Fraction | Décimal |\r\n|---|---|\r\n| 1/2 | 0,5 |\r\n| 3/4 | 0,75 |\r\n\r\n> Astuce : 2/4 et 1/2 donnent la même quantité.";
 
+	/// <summary>
+	/// Thème, échelle du texte et animations : posés avant la première fenêtre,
+	/// parce que les styles ont lié leurs pinceaux au chargement des XAML. Les
+	/// rendus de contrôle passent par ici aussi, sinon ils montreraient la
+	/// palette par défaut au lieu de celle de l'élève.
+	/// </summary>
+	internal static void ApplyLook(AppConfig config)
+	{
+		Jarvis.Ui.ThemePalette.Apply(config);
+		Jarvis.Ui.Markdown.Scale = Math.Clamp(config.Ui.TextScale, 0.85, 1.3);
+		Jarvis.Ui.Motion.ForceReduce = config.Ui.ReduceMotion;
+	}
+
 	public event Action? HotkeyChanged;
 
 	protected override void OnStartup(StartupEventArgs e)
 	{
 		base.OnStartup(e);
+#if !JARVIS_RELEASE
+		// Les commandes de vérification (--snapshot, --ent-check…) ne sont
+		// compilées qu'en Debug : l'exe livré ne les embarque pas
+		// (voir Jarvis.csproj).
 		if (TryRunDevCommand(e.Args))
 		{
 			return;
 		}
+#endif
 		bool testProfile = e.Args.Contains("--test-profile");
 		if (testProfile)
 		{
@@ -136,6 +154,7 @@ public partial class App : Application
 			MessageBox.Show(args.Exception.Message, "Jarvis", MessageBoxButton.OK, MessageBoxImage.Exclamation);
 		};
 		_config = AppConfig.Load();
+		ApplyLook(_config);
 		_secrets = new SecretStore();
 		_voice = new Voice(_config, _secrets);
 		_ent = new EntService(_config, _secrets);
@@ -148,7 +167,7 @@ public partial class App : Application
 		_ = _mcp.StartAsync();
 		ComputerTools.Confirm = (title, detail) => Dispatcher.Invoke(() =>
 			MessageBox.Show(detail, "Jarvis — " + title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes);
-		_chat = new ChatService(_config, _secrets, _voice, _school, _brain, new ToolBox(_ent, _moodle, _brain, _config, _skills, _mcp), _skills);
+		_chat = new ChatService(_config, _secrets, _voice, _school, _brain, new ToolBox(_ent, _moodle, _brain, _config, _skills, _mcp, _secrets), _skills);
 		_ = SyncBrainAsync();
 		DispatcherTimer brainTimer = new DispatcherTimer
 		{
@@ -205,6 +224,9 @@ public partial class App : Application
 		});
 		_chat.SpeakingChanged += speaking => Dispatcher.Invoke(() =>
 			_orb.SetState(speaking ? OrbState.Talking : _chat.IsBusy ? OrbState.Thinking : OrbState.Idle));
+		// Une panne de clé se voit sur le personnage : la bulle de texte passe,
+		// la boule reste, et c'est elle qu'on regarde toute la journée.
+		_chat.KeyMissing += () => Dispatcher.InvokeAsync(FlashAlert);
 		_main = new MainWindow(_config, _secrets, _voice, _chat, new RevisionStore(), _ent, ToggleMic, ApplyAppearance, OpenEntLogin, UpdateHotkey, _wake, SetWakeEnabled, _mcp);
 		HotkeyChanged += _main.RefreshHotkeyDisplay;
 		_orb = new OrbWindow(_config, OpenMain, OpenSettings, ToggleMic, Quit, SetFocus, OpenBoardHint);
@@ -229,10 +251,12 @@ public partial class App : Application
 			}
 		});
 		Board.Show = script => Dispatcher.Invoke(() => ShowBoard(script));
+#if !JARVIS_RELEASE
 		if (_auraLive != null)
 		{
 			Dispatcher.InvokeAsync(() => _ = RunAuraLiveAsync(_auraLive));
 		}
+#endif
 		_chat.Messages.CollectionChanged += OnMessageAdded;
 		DispatcherTimer reminderTimer = new DispatcherTimer
 		{
@@ -290,6 +314,25 @@ public partial class App : Application
 			Task.Run(() => _wake?.Stop());
 		}
 		_main?.RefreshWake();
+	}
+
+	/// <summary>La boule passe au rouge quelques secondes, puis revient au repos.</summary>
+	private async void FlashAlert()
+	{
+		if (_orb is null)
+		{
+			return;
+		}
+		_orb.SetState(OrbState.Alert);
+		try
+		{
+			await Task.Delay(TimeSpan.FromSeconds(8));
+		}
+		catch (TaskCanceledException)
+		{
+			return;
+		}
+		RestOrb();
 	}
 
 	private void RestOrb()

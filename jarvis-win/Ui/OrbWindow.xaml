@@ -11,7 +11,11 @@
         Topmost="True"
         Width="76"
         Height="76"
-        UseLayoutRounding="True">
+        UseLayoutRounding="True"
+        AutomationProperties.Name="Boule Jarvis"
+        AutomationProperties.HelpText="Clic pour ouvrir Jarvis, clic droit pour le menu.">
+  <!-- Le curseur d'aide à la main est posé dans le constructeur : il ne
+       devenait « main » qu'après le premier glisser. -->
   <Grid x:Name="Root" Background="Transparent">
     <ui:OrbView x:Name="Orb" Margin="16" TrackCursor="True">
       <ui:OrbView.Effect>

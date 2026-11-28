@@ -13,6 +13,7 @@ public partial class ChatPage : UserControl
 {
     private readonly ChatService _chat;
     private readonly Action _micToggle;
+    private readonly Action? _openSettings;
     private readonly RevisionStore _revision;
     private readonly ICollectionView _view;
     private ChatMessage? _pinned;
@@ -21,16 +22,19 @@ public partial class ChatPage : UserControl
     private bool _stick = true;
     private DispatcherTimer? _statusTimer;
 
-    public ChatPage(ChatService chat, Action micToggle, RevisionStore revision)
+    public ChatPage(ChatService chat, Action micToggle, RevisionStore revision,
+        Action? openSettings = null)
     {
         InitializeComponent();
         _chat = chat;
         _micToggle = micToggle;
+        _openSettings = openSettings;
         _revision = revision;
         _view = CollectionViewSource.GetDefaultView(chat.Messages);
         DataContext = chat;
         _chat.Messages.CollectionChanged += OnMessagesChanged;
         _chat.BusyChanged += busy => Dispatcher.Invoke(() => SetBusy(busy));
+        _chat.KeyMissing += () => Dispatcher.Invoke(ShowNoKey);
         MicButton.Click += (_, _) => _micToggle();
 
         Input.TextChanged += (_, _) =>
@@ -50,6 +54,17 @@ public partial class ChatPage : UserControl
     {
         Input.Focus();
         Keyboard.Focus(Input);
+    }
+
+    /// <summary>Ctrl+F : le curseur va dans la recherche du fil.</summary>
+    public void FocusSearch()
+    {
+        if (SearchBar.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+        Search.Focus();
+        Keyboard.Focus(Search);
     }
 
     public async Task SendAsync(string text, bool speak = true)
@@ -83,7 +98,8 @@ public partial class ChatPage : UserControl
         UpdateSend();
         Status.Text = busy ? "réfléchit…" : "";
         Typing.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
-        Motion.Typing(Typing, busy);
+        StopButton.IsEnabled = busy;
+        Motion.Typing(TypingDots, busy);
     }
 
     // Le bouton reste gris tant que le champ est vide ou qu'une réponse arrive.
@@ -118,7 +134,54 @@ public partial class ChatPage : UserControl
 
     private void UpdateEmpty()
     {
-        Empty.Visibility = _chat.Messages.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        bool empty = _chat.Messages.Count == 0;
+        Empty.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        // La recherche ne s'affiche que s'il y a quelque chose à chercher.
+        SearchBar.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>« Aucune clé d'API » : la barre reste visible jusqu'aux réglages.</summary>
+    private void ShowNoKey() => NoKeyBar.Visibility = Visibility.Visible;
+
+    private void OnOpenKeys(object sender, RoutedEventArgs e)
+    {
+        NoKeyBar.Visibility = Visibility.Collapsed;
+        _openSettings?.Invoke();
+    }
+
+    private void OnStopClick(object sender, RoutedEventArgs e) => _chat.Stop();
+
+    /// <summary>Nouvelle discussion : le fil de la veille est effacé, disque compris.</summary>
+    private void OnNewChat(object sender, RoutedEventArgs e)
+    {
+        if (_chat.IsBusy)
+        {
+            FlashStatus("Attends la fin de la réponse, ou appuie sur Stop.");
+            return;
+        }
+        Search.Clear();
+        _chat.Reset();
+        Input.Clear();
+        UpdateEmpty();
+        FocusInput();
+    }
+
+    private void OnCopyClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: ChatMessage message })
+        {
+            return;
+        }
+        try
+        {
+            Clipboard.SetText(message.Text);
+            FlashStatus("Réponse copiée.");
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException)
+        {
+            // Un autre programme tient le presse-papiers quelques millisecondes.
+            FlashStatus("Le presse-papiers est occupé, réessaie.");
+        }
     }
 
     // Message tapé : la réponse reste écrite, sans dictée.

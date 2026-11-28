@@ -56,7 +56,9 @@ public static class EdgeTts
         limit.CancelAfter(TimeSpan.FromSeconds(25));
         token = limit.Token;
         EdgeVoice voice = Pick(voiceId);
-        int percent = Math.Clamp(rate, -4, 4) * 8;
+        // 5 % par cran : à 8 %, un cran au-dessus du neutre sonnait précipité
+        // et mécanique.
+        int percent = Math.Clamp(rate, -4, 4) * 5;
         string rateText = percent == 0 ? "+0%" : percent > 0 ? $"+{percent}%" : $"{percent}%";
         string requestId = Guid.NewGuid().ToString("N");
 
@@ -93,7 +95,11 @@ public static class EdgeTts
         LastRequest = configFrame;
         await SendAsync(socket, configFrame, token);
 
-        string ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'>" +
+        // La langue de la voix, pas « en-US » en dur : avec une balise anglaise
+        // sur une voix française, le service applique une prosodie anglaise aux
+        // mots français — c'est l'un des grains « robot » qu'on entendait.
+        string ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' " +
+                      $"xml:lang='{voice.Locale}'>" +
             $"<voice name='{voice.ShortName}'>" +
             $"<prosody pitch='+0Hz' rate='{rateText}' volume='+0%'>" +
             System.Security.SecurityElement.Escape(text) +

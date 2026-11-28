@@ -13,8 +13,15 @@ internal static class Motion
 {
     private static readonly IEasingFunction Ease = new CubicEase { EasingMode = EasingMode.EaseOut };
 
-    /// <summary>Vrai quand Windows autorise les animations dans les fenêtres.</summary>
-    public static bool Enabled => SystemParameters.ClientAreaAnimation;
+    /// <summary>
+    /// Le réglage « animations réduites » de Jarvis. Il coupe tout ce que le
+    /// système autorise, sans redémarrer : la boule relit ce drapeau à chaque
+    /// image.
+    /// </summary>
+    public static bool ForceReduce { get; set; }
+
+    /// <summary>Vrai quand Windows autorise les animations et que Jarvis ne les coupe pas.</summary>
+    public static bool Enabled => !ForceReduce && SystemParameters.ClientAreaAnimation;
 
     public static void PageIn(FrameworkElement host, int direction)
     {

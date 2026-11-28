@@ -1,0 +1,13 @@
+<Project>
+
+  <!-- Analyseurs du SDK activés sur toute la solution jarvis-win. Les
+       avertissements existants sont traités progressivement : pas de
+       TreatWarningsAsErrors tant que la base n'est pas propre, sinon la
+       compilation casse au premier fichier touché. -->
+  <PropertyGroup>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+
+</Project>

@@ -229,6 +229,14 @@ public sealed class WhiteboardWindow : Window
     private Button Tool(string text, string action)
     {
         Button button = ActionButton(text, () => OnTool(action));
+        // « + » et « − » ne disent rien à un lecteur d'écran : on nomme les
+        // deux boutons de zoom, et le libellé suffit pour les autres.
+        System.Windows.Automation.AutomationProperties.SetName(button, action switch
+        {
+            "zoomin" => "Zoom avant",
+            "zoomout" => "Zoom arrière",
+            _ => text,
+        });
         button.Margin = new Thickness(0, 0, 6, 0);
         button.MinWidth = text.Length <= 1 ? 30 : 0;
         if (action is "read" or "pen" or "highlight" or "erase" or "move")
@@ -274,9 +282,9 @@ public sealed class WhiteboardWindow : Window
             Margin = new Thickness(0, 0, 6, 0),
             ToolTip = "Partir d'un modèle",
         };
+        System.Windows.Automation.AutomationProperties.SetName(picker, "Modèle de tableau");
         picker.Items.Add("Modèle…");
-        picker.Items.Add("Frise");
-        picker.Items.Add("Carte mentale");
+        picker.Items.Add("Frise");        picker.Items.Add("Carte mentale");
         picker.Items.Add("Organigramme");
         picker.SelectedIndex = 0;
         picker.SelectionChanged += (_, _) =>
@@ -718,9 +726,20 @@ public sealed class WhiteboardWindow : Window
         var ip = new TextBox
         {
             Text = "127.0.0.1",
+            Margin = new Thickness(0, 0, 0, 6),
+            Padding = new Thickness(6, 4, 6, 4),
+            ToolTip = "Adresse de l'hôte qui héberge la session",
+        };
+        System.Windows.Automation.AutomationProperties.SetName(ip, "Adresse de l'hôte");
+        // Le code empêche un inconnu du même Wi-Fi de dessiner sur le tableau.
+        var code = new TextBox
+        {
+            MaxLength = 6,
             Margin = new Thickness(0, 0, 0, 10),
             Padding = new Thickness(6, 4, 6, 4),
+            ToolTip = "Code à six chiffres affiché chez l'hôte",
         };
+        System.Windows.Automation.AutomationProperties.SetName(code, "Code de la session");
         var status = new TextBlock
         {
             Text = _share is null ? "Aucune session" : "Session active",
@@ -731,7 +750,7 @@ public sealed class WhiteboardWindow : Window
         };
         var actions = new StackPanel { Orientation = Orientation.Horizontal };
         actions.Children.Add(ActionButton("Héberger", () => StartHost(status)));
-        var join = ActionButton("Rejoindre", () => JoinShare(ip.Text, status));
+        var join = ActionButton("Rejoindre", () => JoinShare(ip.Text, code.Text, status));
         join.Margin = new Thickness(8, 0, 0, 0);
         actions.Children.Add(join);
         var leave = ActionButton("Quitter", () =>
@@ -743,6 +762,7 @@ public sealed class WhiteboardWindow : Window
         leave.Margin = new Thickness(8, 0, 0, 0);
         actions.Children.Add(leave);
         panel.Children.Add(ip);
+        panel.Children.Add(code);
         panel.Children.Add(actions);
         panel.Children.Add(status);
         dialog.Content = panel;
@@ -760,13 +780,13 @@ public sealed class WhiteboardWindow : Window
         {
             var share = new BoardShare();
             AttachShare(share);
-            share.Host();
+            string code = share.Host();
             share.SendScene(_scene);
             string address = Dns.GetHostAddresses(Dns.GetHostName())
                 .FirstOrDefault(candidate =>
                     candidate.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
                 ?.ToString() ?? "127.0.0.1";
-            status.Text = "Hébergement actif : " + address + ":47811";
+            status.Text = "Hébergement actif : " + address + ":47811 · code " + code;
         }
         catch (Exception ex)
         {
@@ -776,7 +796,7 @@ public sealed class WhiteboardWindow : Window
         }
     }
 
-    private async void JoinShare(string host, TextBlock status)
+    private async void JoinShare(string host, string code, TextBlock status)
     {
         if (_share is not null)
         {
@@ -784,9 +804,15 @@ public sealed class WhiteboardWindow : Window
             return;
         }
         host = host.Trim();
+        code = code.Trim();
         if (host.Length == 0)
         {
             status.Text = "Indique l'adresse de l'hôte.";
+            return;
+        }
+        if (code.Length == 0)
+        {
+            status.Text = "Indique le code affiché chez l'hôte.";
             return;
         }
         status.Text = "Connexion à " + host + "…";
@@ -795,7 +821,7 @@ public sealed class WhiteboardWindow : Window
         {
             share = new BoardShare();
             AttachShare(share);
-            await share.JoinAsync(host);
+            await share.JoinAsync(host, code);
             status.Text = "Connecté à " + host + ".";
         }
         catch (Exception ex)

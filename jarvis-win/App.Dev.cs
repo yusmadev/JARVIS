@@ -1095,6 +1095,21 @@ public partial class App
 				{
 					report.AppendLine($"  {task.Label} [{task.Kind}] {task.Course}");
 				}
+
+				// Les trois lectures nouvelles, passées par l'outil lui-même : le
+				// rapport relit exactement le texte que le modèle recevra.
+				EntService ent = new EntService(config, secrets);
+				ToolBox tools = new ToolBox(ent, moodle, new Brain(ent, moodle), config);
+				IReadOnlyList<MoodleCourse> courses = await moodle.CoursesAsync();
+				string firstCourse = courses.FirstOrDefault()?.Name ?? "";
+				report.AppendLine();
+				report.AppendLine("— moodle_notes —");
+				report.AppendLine(await tools.RunAsync("moodle_notes", "{}"));
+				report.AppendLine("— moodle_contenu (« " + firstCourse + " ») —");
+				report.AppendLine(await tools.RunAsync("moodle_contenu",
+					System.Text.Json.JsonSerializer.Serialize(new { cours = firstCourse })));
+				report.AppendLine("— moodle_rendus —");
+				report.AppendLine(await tools.RunAsync("moodle_rendus", "{\"jours\":14}"));
 			}
 		}
 		catch (Exception ex)
@@ -1205,6 +1220,7 @@ public partial class App
 		if (fileName.StartsWith("orb", StringComparison.OrdinalIgnoreCase) || fileName.Contains("-orb", StringComparison.OrdinalIgnoreCase))
 		{
 			AppConfig appConfig = AppConfig.Load();
+			App.ApplyLook(appConfig);
 			appConfig.Ui.OrbSize = 120.0;
 			OrbWindow preview = new OrbWindow(appConfig, () =>
 			{
@@ -1233,6 +1249,7 @@ public partial class App
 			return;
 		}
 		AppConfig config = AppConfig.Load();
+		App.ApplyLook(config);
 		SecretStore secrets = new SecretStore();
 		Voice voice = new Voice(config, secrets);
 		ChatService chat = new ChatService(config, secrets, voice);
@@ -1620,7 +1637,7 @@ public partial class App
 			}
 			else
 			{
-				await share.JoinAsync("127.0.0.1", 47996);
+				await share.JoinAsync("127.0.0.1", share.Code, 47996);
 				await Task.Delay(5000);
 			}
 			report.AppendLine("rôle : " + role);
@@ -1707,7 +1724,7 @@ public partial class App
 
 			client = new BoardShare();
 			client.SceneReceived += _ => scene = true;
-			await client.JoinAsync("127.0.0.1", 47991);
+			await client.JoinAsync("127.0.0.1", host.Code, 47991);
 
 			var test = new BoardScene("Partage",
 				[new BoardElement { Id = "a", Kind = "point", X1 = 10, Y1 = 10 }],

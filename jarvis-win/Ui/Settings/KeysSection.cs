@@ -12,13 +12,21 @@ internal sealed class KeysSection(SettingsPage page, SettingsContext context)
     internal static readonly (string Name, string Key)[] Providers =
     [
         ("Groq", "groq"),
+        ("Cerebras", "cerebras"),
+        ("Mistral", "mistral"),
+        ("Gemini", "gemini"),
         ("OpenRouter", "openrouter"),
         ("UnoRouter", "unorouter"),
+        ("Brave", "brave"),
     ];
 
     public void Bind()
     {
         page.GroqField.Password = context.Secrets.Get("groq");
+        page.CerebrasField.Password = context.Secrets.Get("cerebras");
+        page.MistralField.Password = context.Secrets.Get("mistral");
+        page.GeminiField.Password = context.Secrets.Get("gemini");
+        page.BraveField.Password = context.Secrets.Get("brave");
         page.OpenRouterField.Password = context.Secrets.Get("openrouter");
         page.UnoRouterField.Password = context.Secrets.Get("unorouter");
         page.SaveKeys.Click += (_, _) => Save();
@@ -44,6 +52,18 @@ internal sealed class KeysSection(SettingsPage page, SettingsContext context)
         page.OpenRouterHint.Text = string.IsNullOrWhiteSpace(context.Secrets.Get("openrouter"))
             ? "Colle ici ta clé OpenRouter."
             : "Clé OpenRouter déjà chiffrée — colle une nouvelle clé uniquement pour la remplacer.";
+        page.CerebrasHint.Text = string.IsNullOrWhiteSpace(context.Secrets.Get("cerebras"))
+            ? "Colle ici ta clé Cerebras (quota mensuel gratuit)."
+            : "Clé Cerebras déjà chiffrée — colle une nouvelle clé uniquement pour la remplacer.";
+        page.MistralHint.Text = string.IsNullOrWhiteSpace(context.Secrets.Get("mistral"))
+            ? "Colle ici ta clé Mistral (offre gratuite)."
+            : "Clé Mistral déjà chiffrée — colle une nouvelle clé uniquement pour la remplacer.";
+        page.GeminiHint.Text = string.IsNullOrWhiteSpace(context.Secrets.Get("gemini"))
+            ? "Colle ici ta clé Gemini (offre gratuite AI Studio)."
+            : "Clé Gemini déjà chiffrée — colle une nouvelle clé uniquement pour la remplacer.";
+        page.BraveHint.Text = string.IsNullOrWhiteSpace(context.Secrets.Get("brave"))
+            ? "Colle ici ta clé Brave Search : 2 000 recherches par mois, gratuites. Sans clé, la recherche web passe par Wikipédia."
+            : "Clé Brave déjà chiffrée — colle une nouvelle clé uniquement pour la remplacer.";
         page.UnoRouterHint.Text = string.IsNullOrWhiteSpace(context.Secrets.Get("unorouter"))
             ? "Colle ici ta clé UnoRouter. Plus de 100 modèles gratuits finissent par « :free »."
             : "Clé UnoRouter déjà chiffrée — colle une nouvelle clé uniquement pour la remplacer.";
@@ -68,9 +88,17 @@ internal sealed class KeysSection(SettingsPage page, SettingsContext context)
     private void Save()
     {
         Record("groq", page.GroqField);
+        Record("cerebras", page.CerebrasField);
+        Record("mistral", page.MistralField);
+        Record("gemini", page.GeminiField);
+        Record("brave", page.BraveField);
         Record("openrouter", page.OpenRouterField);
         Record("unorouter", page.UnoRouterField);
         page.GroqField.Clear();
+        page.CerebrasField.Clear();
+        page.MistralField.Clear();
+        page.GeminiField.Clear();
+        page.BraveField.Clear();
         page.OpenRouterField.Clear();
         page.UnoRouterField.Clear();
         page.KeysStatus.Text = "Clés chiffrées enregistrées sur cet ordinateur.";

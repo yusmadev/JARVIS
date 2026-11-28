@@ -19,6 +19,7 @@ public sealed class ChatService
     private readonly Skills? _skills;
     private readonly SynchronizationContext _ui;
     private readonly List<ChatMessage> _history = new();
+    private CancellationTokenSource? _active;
 
     public ChatService(AppConfig config, SecretStore secrets, Voice voice, SchoolContext? school = null,
         Brain? brain = null, ToolBox? tools = null, Skills? skills = null)
@@ -33,6 +34,7 @@ public sealed class ChatService
         _llm = new LlmClient(config, secrets, tools);
         _ui = SynchronizationContext.Current ?? new SynchronizationContext();
         _voice.SpeakingChanged += speaking => OnUi(() => SpeakingChanged?.Invoke(speaking));
+        Restore();
     }
 
     public ObservableCollection<ChatMessage> Messages { get; } = new();
@@ -45,11 +47,64 @@ public sealed class ChatService
 
     public event Action<bool>? SpeakingChanged;
 
+    /// <summary>Prévenu quand la réponse dit qu'aucune clé n'est configurée.</summary>
+    public event Action? KeyMissing;
+
     public void Clear()
     {
         Messages.Clear();
         _history.Clear();
+        ChatStore.Delete();
     }
+
+    /// <summary>Une discussion neuve : le fil et son fichier disparaissent.</summary>
+    public void Reset()
+    {
+        Stop();
+        Clear();
+    }
+
+    /// <summary>
+    /// Interrompt la réponse en cours. Le texte déjà reçu reste dans le fil :
+    /// l'élève voit où Jarvis s'est arrêté.
+    /// </summary>
+    public void Stop()
+    {
+        try
+        {
+            _active?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // La réponse vient de se terminer : il n'y a plus rien à couper.
+        }
+        _voice.Stop();
+    }
+
+    /// <summary>Le fil de la veille, remis dans la fenêtre au démarrage.</summary>
+    private void Restore()
+    {
+        foreach (StoredTurn turn in ChatStore.Load())
+        {
+            var message = new ChatMessage(turn.Role, turn.Text)
+            {
+                SentAt = turn.At == default ? DateTime.Now : turn.At,
+            };
+            Messages.Add(message);
+            _history.Add(new ChatMessage(message.Role, message.Text));
+        }
+        while (_history.Count > MaxTurns)
+        {
+            _history.RemoveAt(0);
+        }
+    }
+
+    /// <summary>
+    /// Écrit le fil sur le disque : il survit à la fermeture. Passe par le thread
+    /// UI : une réponse ajoutée depuis un thread de pool n'y est encore qu'en
+    /// file d'attente, et la sauvegarde emporterait un fil incomplet.
+    /// </summary>
+    private void Persist() => OnUi(() => ChatStore.Save(Messages));
 
     /// <summary>
     /// Envoie un tour. <paramref name="speak"/> est faux pour un message tapé :
@@ -76,6 +131,12 @@ public sealed class ChatService
 
         IsBusy = true;
         OnUi(() => BusyChanged?.Invoke(true));
+        _active?.Dispose();
+        _active = new CancellationTokenSource();
+        CancellationToken token = _active.Token;
+        var all = new StringBuilder();
+        var pending = new StringBuilder();
+        ChatMessage? reply = null;
         try
         {
             string facts = "";
@@ -107,7 +168,7 @@ public sealed class ChatService
             bool explain = WantsExplanation(text);
             bool homework = _config.Ent.StudentId.Length > 0 && WantsHomeworkDone(text);
             if (_tools is not null && (action || board || explain || homework || SchoolContext.Wants(text) ||
-                 WantsNotes(text) || text.Contains('?') || text.Length > 30))
+                 WantsNotes(text) || WantsWeb(text) || text.Contains('?') || text.Length > 30))
             {
                 // Une action demandée ou une donnée scolaire impose un outil :
                 // sans ça le modèle peut inventer un résultat sans rien exécuter.
@@ -215,10 +276,6 @@ public sealed class ChatService
                 }
             }
 
-            var all = new StringBuilder();
-            var pending = new StringBuilder();
-            ChatMessage? reply = null;
-
             // La voix reste « en train de parler » du premier mot au dernier,
             // même quand la phrase suivante se fait attendre.
             if (speak)
@@ -264,7 +321,7 @@ public sealed class ChatService
                         _voice.SpeakQueued(sentence);
                     }
                 }
-            });
+            }, token);
 
                 string tail = SpeechText(pending.ToString());
                 if (speak && tail.Length > 0)
@@ -298,6 +355,25 @@ public sealed class ChatService
                 await _brain.RememberAsync(text, answer);
             }
         }
+        catch (OperationCanceledException)
+        {
+            // L'élève a coupé : ce qui était déjà écrit reste, la suite non.
+            string partial = all.ToString().Trim();
+            if (reply is not null)
+            {
+                if (partial.Length > 0)
+                {
+                    ChatMessage stopped = reply;
+                    OnUi(() => stopped.Text = partial + " …");
+                    _history.Add(new ChatMessage("assistant", partial));
+                }
+                else
+                {
+                    ChatMessage empty = reply;
+                    OnUi(() => Messages.Remove(empty));
+                }
+            }
+        }
         catch (LlmException ex)
         {
             Reply(ex.Message, speak);
@@ -310,6 +386,9 @@ public sealed class ChatService
         {
             IsBusy = false;
             OnUi(() => BusyChanged?.Invoke(false));
+            _active?.Dispose();
+            _active = null;
+            Persist();
         }
     }
 
@@ -322,10 +401,31 @@ public sealed class ChatService
     private void Reply(string text, bool speak)
     {
         Append("assistant", text);
+        if (text.StartsWith("Aucune clé d'API", StringComparison.Ordinal))
+        {
+            KeyMissing?.Invoke();
+        }
         if (speak)
         {
             _voice.Speak(text);
         }
+    }
+
+    /// <summary>
+    /// L'élève demande une information du web : « cherche », « sur internet »,
+    /// une actualité. Sans cela, une question courte partait sans l'outil et le
+    /// modèle inventait la réponse au lieu d'aller la chercher.
+    /// </summary>
+    private static bool WantsWeb(string text)
+    {
+        string plain = text.ToLowerInvariant();
+        string[] words =
+        [
+            "internet", "sur le web", "sur internet", "recherche", "cherche sur",
+            "actualité", "actualite", "dernière nouvelle", "derniere nouvelle",
+            "prix", "wikipédia", "wikipedia", "source", "en ligne",
+        ];
+        return words.Any(word => plain.Contains(word, StringComparison.Ordinal));
     }
 
     /// <summary>L'élève demande une action sur l'ordinateur.</summary>
@@ -498,6 +598,42 @@ public sealed class ChatService
         return -1;
     }
 
+    /// <summary>
+    /// Le ton choisi dans les réglages. Il ne remplace pas les consignes de fond
+    /// (ne pas faire les devoirs, ne rien inventer) : il ne change que la voix.
+    /// </summary>
+    private string ToneLine() => _config.Persona.Tone switch
+    {
+        "prof" => "Tu parles comme un professeur : structuré, précis, tu nommes les notions " +
+                   "et tu rappelles la méthode avant le résultat.",
+        "direct" => "Tu parles comme un camarade pressé : phrases courtes, aucun détour, " +
+                    "la réponse d'abord.",
+        "detendu" => "Tu parles comme un ami détendu : simple, encourageant, sans jargon.",
+        _ => "Tu as un ton direct, calme et chaleureux, comme un grand frère cultivé.",
+    };
+
+    /// <summary>La longueur voulue : la consigne d'origine reste le défaut.</summary>
+    private string LengthLine() => _config.Persona.Length switch
+    {
+        "court" => "Reste très court : trois phrases au plus, ou trois points de liste.",
+        "long" => "Prends le temps : développe, donne un exemple et une étape de méthode quand " +
+                  "c'est utile.",
+        _ => "Reste concis : cinq à huit phrases suffisent, sauf si l'élève demande un cours, " +
+             "un plan ou une explication longue.",
+    };
+
+    /// <summary>Emoji et humour, réglés séparément du ton.</summary>
+    private string HabitLine()
+    {
+        string humor = _config.Persona.Humor
+            ? "Une pointe d'humour légère est permise, jamais aux dépens de l'élève."
+            : "Reste sobre : pas de trait d'humour.";
+        string emoji = _config.Persona.Emoji
+            ? "Un emoji de temps en temps est permis, jamais plus d'un par réponse."
+            : "N'utilise aucun emoji.";
+        return " " + humor + " " + emoji;
+    }
+
     private string SystemPrompt(string facts = "", string memory = "", bool control = true,
         string skills = "")
     {
@@ -507,18 +643,23 @@ public sealed class ChatService
         string classroom = _config.DisplayClass;
         string name = student.Length == 0 ? "" : $" L'élève s'appelle {student}.";
         string grade = classroom.Length == 0 ? "" : $" Il est en {classroom}.";
+        string surname = _config.Persona.Nickname.Length == 0
+            ? ""
+            : $" Tu l'appelles « {_config.Persona.Nickname} ».";
+        string tone = ToneLine();
+        string length = LengthLine();
+        string habits = HabitLine();
         string prompt = $"""
-            Tu es Jarvis, l'assistant scolaire personnel d'un lycéen français.{name}{grade}
-            Tu réponds en français, avec un ton direct, calme et chaleureux, comme un grand frère cultivé.
+            Tu es Jarvis, l'assistant scolaire personnel d'un lycéen français.{name}{grade}{surname}
+            Tu réponds en français, en tutoyant l'élève. {tone}{habits}
             Tu expliques avec des mots simples et tu donnes l'essentiel d'abord, puis le détail utile.
             Tu écris en Markdown simple : **gras** pour l'essentiel, listes à puces pour les étapes,
             titres courts si la réponse est longue, tableaux seulement pour comparer des nombres.
             L'application l'affiche proprement et la voix ne lit pas les symboles.
-            Tu peux sauter une ligne pour séparer deux idées. Reste concis : cinq à huit phrases suffisent,
-            sauf si l'élève demande un cours, un plan ou une explication longue.
+            Tu peux sauter une ligne pour séparer deux idées. {length}
             Tu ne fais pas ses devoirs à sa place : tu l'aides à comprendre, tu vérifies son raisonnement.
             Tu disposes d'outils pour lire les vraies données : emploi du temps, devoirs de l'ENT,
-            échéances et cours Moodle, notes personnelles. Dès qu'une question dépend de ces données,
+            échéances, cours, notes et devoirs rendus de Moodle, notes personnelles. Dès qu'une question dépend de ces données,
             appelle l'outil au lieu de dire que tu n'as pas accès, et n'invente jamais une date,
             une matière ou un devoir que l'outil n'a pas renvoyé.
             Quand l'élève dit qu'il a fait un devoir (« j'ai fait le DM de maths », « c'est bon pour

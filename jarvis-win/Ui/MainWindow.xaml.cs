@@ -29,9 +29,10 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _config = config;
-        // La version affichée est celle du binaire, jamais un texte figé.
-        VersionText.Text = typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "";
-        _chatPage = new ChatPage(chat, micToggle, revision);
+        // La version n'est plus dans la barre de titre (information de
+        // développeur) : elle reste dans les propriétés du fichier et dans
+        // Réglages → Diagnostic.
+        _chatPage = new ChatPage(chat, micToggle, revision, ShowSettings);
         _schedulePage = new SchedulePage(ent, entLogin);
         _homeworkPage = new HomeworkPage(config, ent, entLogin);
         _revisionPage = new RevisionPage(revision);
@@ -176,6 +177,52 @@ public partial class MainWindow : Window
     }
 
     public void AllowClose() => _allowClose = true;
+
+    /// <summary>
+    /// Raccourcis de la fenêtre : Ctrl+1…5 pour les pages, Ctrl+, pour les
+    /// réglages, Ctrl+F pour la recherche du fil. Sans eux, tout passait par
+    /// la souris.
+    /// </summary>
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        base.OnPreviewKeyDown(e);
+        if (Keyboard.Modifiers != ModifierKeys.Control)
+        {
+            return;
+        }
+        switch (e.Key)
+        {
+            case Key.D1 or Key.NumPad1:
+                ChatNav.IsChecked = true;
+                e.Handled = true;
+                break;
+            case Key.D2 or Key.NumPad2:
+                ScheduleNav.IsChecked = true;
+                e.Handled = true;
+                break;
+            case Key.D3 or Key.NumPad3:
+                HomeworkNav.IsChecked = true;
+                e.Handled = true;
+                break;
+            case Key.D4 or Key.NumPad4:
+                RevisionNav.IsChecked = true;
+                e.Handled = true;
+                break;
+            case Key.D5 or Key.NumPad5:
+                SettingsNav.IsChecked = true;
+                e.Handled = true;
+                break;
+            case Key.OemComma:
+                ShowSettings();
+                e.Handled = true;
+                break;
+            case Key.F:
+                ChatNav.IsChecked = true;
+                _chatPage.FocusSearch();
+                e.Handled = true;
+                break;
+        }
+    }
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {

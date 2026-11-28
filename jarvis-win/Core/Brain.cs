@@ -276,28 +276,8 @@ public sealed class Brain(EntService ent, MoodleClient moodle)
         await File.WriteAllTextAsync(path, content, token);
     }
 
-    /// <summary>Minuscules sans accents : « mathématiques » et « MATHEMATIQUES » se rejoignent.</summary>
-    private static string Fold(string text)
-    {
-        string lower = text.ToLowerInvariant();
-        var plain = new StringBuilder(lower.Length);
-        foreach (char letter in lower)
-        {
-            plain.Append(letter switch
-            {
-                'à' or 'â' or 'ä' or 'á' or 'ã' => 'a',
-                'ç' => 'c',
-                'é' or 'è' or 'ê' or 'ë' => 'e',
-                'î' or 'ï' or 'í' => 'i',
-                'ô' or 'ö' or 'ó' or 'õ' => 'o',
-                'ù' or 'û' or 'ü' or 'ú' => 'u',
-                'ÿ' => 'y',
-                'œ' => 'o',
-                _ => letter,
-            });
-        }
-        return plain.ToString();
-    }
+    /// <summary>Minuscules sans accents, par l'implémentation commune du programme.</summary>
+    private static string Fold(string text) => TextFold.Fold(text);
 
     private static string Trim(string text, int limit) =>
         text.Length <= limit ? text : text[..(limit - 1)] + "…";

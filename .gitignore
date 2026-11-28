@@ -33,3 +33,7 @@ design/**/*.txt
 design/**/*.txt.json
 design/**/*.png.txt
 design/tmp-*/
+
+# Analyse graphify (regenerable)
+graphify-out/
+.agents/

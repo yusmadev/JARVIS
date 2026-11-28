@@ -1,4 +1,5 @@
 using System.IO;
+using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -12,8 +13,14 @@ namespace Jarvis.Core;
 /// au lieu de recevoir des données devinées à partir de mots-clés.
 /// </summary>
 public sealed class ToolBox(EntService ent, MoodleClient moodle, Brain brain, AppConfig config,
-    Skills? skills = null, McpHost? mcp = null)
+    Skills? skills = null, McpHost? mcp = null, SecretStore? secrets = null)
 {
+    private readonly WebSearch? web = secrets is null ? null : new WebSearch(secrets);
+
+    private readonly Todoist? todoist = secrets is null ? null : new Todoist(secrets);
+
+    private readonly Notion? notion = secrets is null ? null : new Notion(secrets);
+
     private static readonly HashSet<string> ComputerNames = new(StringComparer.Ordinal)
     {
         "lancer_application", "fermer_application", "ouvrir_fichier", "chercher_fichiers",
@@ -92,6 +99,28 @@ public sealed class ToolBox(EntService ent, MoodleClient moodle, Brain brain, Ap
     /// </summary>
     public static string Schema { get; } = LoadSchema();
 
+    /// <summary>
+    /// Les noms des arguments, jamais leurs valeurs : un fichier lu ou un texte
+    /// tapé ne doit pas se retrouver dans le journal.
+    /// </summary>
+    private static string ArgumentNames(string json)
+    {
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind != JsonValueKind.Object)
+            {
+                return "";
+            }
+            return string.Join(",", document.RootElement.EnumerateObject()
+                .Select(property => property.Name));
+        }
+        catch (JsonException)
+        {
+            return "";
+        }
+    }
+
     private static string LoadSchema()
     {
         using Stream? stream = typeof(ToolBox).Assembly
@@ -114,6 +143,10 @@ public sealed class ToolBox(EntService ent, MoodleClient moodle, Brain brain, Ap
             return "Le contrôle de l'ordinateur est désactivé dans les Réglages (section Ordinateur) : " +
                    "les connecteurs MCP sont coupés eux aussi.";
         }
+        // Journal des outils : une action réelle sur la machine doit laisser une
+        // trace lisible. Sans lui, un « il a fermé mes fenêtres tout seul » ne
+        // laissait aucun moyen de savoir quel outil avait été appelé.
+        Log.Write($"outil {name}({ArgumentNames(argumentsJson)})");
         try
         {
             using JsonDocument? args = string.IsNullOrWhiteSpace(argumentsJson)
@@ -128,7 +161,18 @@ public sealed class ToolBox(EntService ent, MoodleClient moodle, Brain brain, Ap
                 "devoir_fait" => await MarkHomeworkAsync(Text(root, "devoir"), Bool(root, "fait", true), token),
                 "moodle_echeances" => await MoodleTasksAsync(Number(root, "jours", 30), token),
                 "moodle_cours" => await MoodleCoursesAsync(token),
+                "moodle_notes" => await MoodleGradesAsync(token),
+                "moodle_contenu" => await MoodleContentsAsync(Text(root, "cours"), token),
+                "moodle_rendus" => await MoodleSubmissionsAsync(Number(root, "jours", 21), token),
+                "notes_ent" => await EntGradesAsync(token),
+                "absences_ent" => await EntAbsencesAsync(token),
+                "bilan_soir" => await EveningAsync(token),
+                "agenda_externe" => await CalendarAsync(Number(root, "jours", 14), token),
+                "todoist_taches" => await TodoistTasksAsync(token),
+                "todoist_ajouter" => await TodoistAddAsync(Text(root, "tache"), Text(root, "echeance"), token),
+                "notion_cherche" => await NotionSearchAsync(Text(root, "recherche"), token),
                 "notes_personnelles" => Notes(root),
+                "recherche_web" => await WebAsync(Text(root, "requete"), Number(root, "nombre", 5), token),
                 "competences" => SkillsText(),
                 "lire_competence" => ReadSkill(Text(root, "nom")),
                 "lancer_application" => ComputerTools.Launch(Text(root, "nom")),
@@ -380,8 +424,7 @@ public sealed class ToolBox(EntService ent, MoodleClient moodle, Brain brain, Ap
         text.AppendLine($"Échéances Moodle ({tasks.Count}) :");
         foreach (MoodleTask task in tasks)
         {
-            string due = task.Due is null ? "sans date" : task.Due.Value.ToString("ddd dd/MM HH:mm");
-            text.AppendLine($"- {due} — {task.Course} : {task.Name}" +
+            text.AppendLine($"- {DueLabel(task.Due)} — {task.Course} : {task.Name}" +
                             (task.Kind.Length > 0 ? " [" + task.Kind + "]" : ""));
         }
         return Limit(text.ToString());
@@ -397,6 +440,295 @@ public sealed class ToolBox(EntService ent, MoodleClient moodle, Brain brain, Ap
         return Limit(courses.Count == 0
             ? "Aucun cours Moodle visible."
             : "Cours Moodle : " + string.Join(" · ", courses.Select(course => course.Name)));
+    }
+
+    private async Task<string> MoodleGradesAsync(CancellationToken token)
+    {
+        if (!moodle.Configured)
+        {
+            return "Aucun accès Moodle enregistré (Réglages → Moodle).";
+        }
+        IReadOnlyList<MoodleGrade> grades = await moodle.GradesAsync(token);
+        if (grades.Count == 0)
+        {
+            return "Le carnet de notes Moodle est vide ou n'est pas visible pour ce jeton.";
+        }
+        var text = new StringBuilder();
+        text.AppendLine($"Notes Moodle ({grades.Count}) :");
+        foreach (IGrouping<string, MoodleGrade> group in grades.GroupBy(grade => grade.Course))
+        {
+            text.AppendLine("- " + group.Key);
+            foreach (MoodleGrade grade in group)
+            {
+                string percent = grade.Percent is null ? "" : $" ({grade.Percent.Value:0.#} %)";
+                text.AppendLine($"  · {grade.Item} — {grade.Grade}{percent}");
+            }
+        }
+        return Limit(text.ToString());
+    }
+
+    private async Task<string> MoodleContentsAsync(string query, CancellationToken token)
+    {
+        if (!moodle.Configured)
+        {
+            return "Aucun accès Moodle enregistré (Réglages → Moodle).";
+        }
+        if (query.Length == 0)
+        {
+            return "Précise le cours : « le contenu de mon cours de SVT ».";
+        }
+        MoodleCourse? course = await moodle.FindCourseAsync(query, token);
+        if (course is null)
+        {
+            return $"Je ne trouve pas de cours Moodle nommé « {query} ». Demande la liste des cours.";
+        }
+        IReadOnlyList<MoodleContent> contents = await moodle.ContentsAsync(course.Id, token);
+        if (contents.Count == 0)
+        {
+            return $"Le cours Moodle « {course.Name} » n'a pas de contenu visible.";
+        }
+        var text = new StringBuilder();
+        text.AppendLine($"Contenu de « {course.Name} » :");
+        foreach (IGrouping<string, MoodleContent> group in contents.GroupBy(item => item.Section))
+        {
+            string heading = group.Key.Length == 0 ? "Généralités" : group.Key;
+            List<MoodleContent> items = group.ToList();
+            // Dix éléments par section : au-delà, le modèle noie la consigne
+            // dans une liste de ressources et ne répond plus à la question.
+            IEnumerable<string> shown = items.Take(10).Select(item =>
+                item.Name + (item.Kind.Length > 0 ? " [" + item.Kind + "]" : ""));
+            string more = items.Count > 10 ? $" … et {items.Count - 10} autres" : "";
+            text.AppendLine("- " + heading + " : " + string.Join(" · ", shown) + more);
+        }
+        return Limit(text.ToString());
+    }
+
+    private async Task<string> MoodleSubmissionsAsync(int days, CancellationToken token)
+    {
+        if (!moodle.Configured)
+        {
+            return "Aucun accès Moodle enregistré (Réglages → Moodle).";
+        }
+        IReadOnlyList<MoodleSubmission> submissions = await moodle.SubmissionsAsync(
+            Math.Clamp(days, 1, 60), token);
+        if (submissions.Count == 0)
+        {
+            return "Aucun devoir Moodle avec une date récente.";
+        }
+        var text = new StringBuilder();
+        text.AppendLine($"Devoirs Moodle ({submissions.Count}) :");
+        foreach (MoodleSubmission item in submissions)
+        {
+            text.AppendLine($"- {DueLabel(item.Due)} — {item.Course} : {item.Name} [{item.State}]");
+        }
+        return Limit(text.ToString());
+    }
+
+    /// <summary>
+    /// Une échéance Moodle sans heure est minuit : afficher « 00:00 » ferait
+    /// croire que le devoir se rend à minuit pile.
+    /// </summary>
+    private static string DueLabel(DateTimeOffset? due) => due is null
+        ? "sans date"
+        : due.Value.TimeOfDay == TimeSpan.Zero
+            ? due.Value.ToString("ddd dd/MM")
+            : due.Value.ToString("ddd dd/MM HH:mm");
+
+    private async Task<string> EntGradesAsync(CancellationToken token)
+    {
+        IReadOnlyList<EntRecord> notes = await ent.EvaluationsAsync(token);
+        if (notes.Count == 0)
+        {
+            return "L'ENT ne publie aucune note visible pour ton compte.";
+        }
+        var text = new StringBuilder();
+        text.AppendLine($"Notes de l'ENT ({notes.Count}) :");
+        foreach (EntRecord note in notes.Take(40))
+        {
+            text.AppendLine($"- {note.Subject} : {note.Title}" +
+                (note.When.Length > 0 ? " (" + note.When[..Math.Min(10, note.When.Length)] + ")" : "") +
+                (note.Detail.Length > 0 ? " — " + note.Detail : ""));
+        }
+        return Limit(text.ToString());
+    }
+
+    private async Task<string> EntAbsencesAsync(CancellationToken token)
+    {
+        IReadOnlyList<EntRecord> items = await ent.AbsencesAsync(token);
+        if (items.Count == 0)
+        {
+            return "Aucune absence ni retard signalé par l'ENT.";
+        }
+        var text = new StringBuilder();
+        text.AppendLine($"Absences et retards ({items.Count}) :");
+        foreach (EntRecord item in items.Take(30))
+        {
+            text.AppendLine($"- {item.When} — {item.Subject} : {item.Title}" +
+                (item.Detail.Length > 0 ? " (" + item.Detail + ")" : ""));
+        }
+        return Limit(text.ToString());
+    }
+
+    /// <summary>
+    /// Le bilan du soir : ce qu'il y a demain, les devoirs des trois prochains
+    /// jours, les échéances Moodle et l'agenda personnel. Une seule lecture
+    /// pour la question que l'élève pose tous les soirs.
+    /// </summary>
+    private async Task<string> EveningAsync(CancellationToken token)
+    {
+        DateTime tomorrow = DateTime.Today.AddDays(1);
+        var text = new StringBuilder();
+        text.AppendLine($"Demain {tomorrow:dddd dd/MM} :");
+        try
+        {
+            IReadOnlyList<EntDay> week = await ent.WeekAsync(tomorrow, token: token);
+            EntDay? day = week.FirstOrDefault(item => item.Date == DateOnly.FromDateTime(tomorrow));
+            text.AppendLine(day is null || day.Lessons.Count == 0
+                ? "- aucun cours"
+                : "- " + string.Join(" | ", day.Lessons.Select(lesson =>
+                    (lesson.Start is null ? "" : lesson.Start.Value.ToString("HH:mm") + " ") +
+                    lesson.Subject + (lesson.Room.Length > 0 ? " (" + lesson.Room + ")" : "") +
+                    (lesson.Canceled ? " [annulé]" : ""))));
+        }
+        catch (Exception ex) when (ex is EntAuthException or HttpRequestException)
+        {
+            text.AppendLine("- emploi du temps indisponible : " + ex.Message);
+        }
+
+        try
+        {
+            IReadOnlyList<EntHomework> work = await ent.HomeworkAsync(3, token: token);
+            text.AppendLine(work.Count == 0
+                ? "Devoirs : rien dans les trois jours."
+                : "Devoirs : " + string.Join(" · ", work.Select(item =>
+                    (item.Due is null ? "" : item.Due.Value.ToString("dd/MM") + " ") +
+                    item.Subject + " — " + item.Title)));
+        }
+        catch (Exception ex) when (ex is EntAuthException or HttpRequestException)
+        {
+            text.AppendLine("Devoirs : indisponibles (" + ex.Message + ")");
+        }
+
+        if (moodle.Configured)
+        {
+            try
+            {
+                IReadOnlyList<MoodleTask> tasks = await moodle.UpcomingAsync(3, token);
+                if (tasks.Count > 0)
+                {
+                    text.AppendLine("Moodle : " + string.Join(" · ", tasks.Take(6)
+                        .Select(task => task.Label)));
+                }
+            }
+            catch (MoodleException)
+            {
+                // Moodle en panne ne doit pas annuler le reste du bilan.
+            }
+        }
+
+        string feed = config.Calendar.FeedUrl.Trim();
+        if (feed.Length > 0)
+        {
+            try
+            {
+                IReadOnlyList<CalendarEvent> events = await CalendarFeed.LoadAsync(feed, 2, token);
+                if (events.Count > 0)
+                {
+                    text.AppendLine("Agenda : " + string.Join(" · ", events.Take(6)
+                        .Select(item => item.Label)));
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException or UriFormatException)
+            {
+                text.AppendLine("Agenda : illisible (" + ex.Message + ")");
+            }
+        }
+        return Limit(text.ToString());
+    }
+
+    private async Task<string> NotionSearchAsync(string query, CancellationToken token)
+    {
+        if (notion is null || !notion.Configured)
+        {
+            return "Aucun jeton Notion (Réglages → École → Notion).";
+        }
+        IReadOnlyList<NotionPage> pages = await notion.SearchAsync(query, token);
+        return pages.Count == 0
+            ? $"Aucune page Notion ne correspond à « {query} »."
+            : Limit($"Pages Notion ({pages.Count}) :\n" +
+                    string.Join("\n", pages.Select(page => "- " + page.Title +
+                        (page.Url.Length > 0 ? " (" + page.Url + ")" : ""))));
+    }
+
+    private async Task<string> CalendarAsync(int days, CancellationToken token)
+    {
+        string url = config.Calendar.FeedUrl.Trim();
+        if (url.Length == 0)
+        {
+            return "Aucun agenda externe enregistré (Réglages → École → Agenda externe).";
+        }
+        IReadOnlyList<CalendarEvent> events = await CalendarFeed.LoadAsync(url,
+            Math.Clamp(days, 1, 120), token);
+        if (events.Count == 0)
+        {
+            return $"Rien dans l'agenda externe sur les {days} prochains jours."
+;
+        }
+        var text = new StringBuilder();
+        text.AppendLine($"Agenda externe ({events.Count}) :");
+        foreach (CalendarEvent item in events.Take(30))
+        {
+            text.AppendLine("- " + item.Label +
+                (item.Location.Length > 0 ? " (" + item.Location + ")" : ""));
+        }
+        return Limit(text.ToString());
+    }
+
+    private async Task<string> TodoistTasksAsync(CancellationToken token)
+    {
+        if (todoist is null || !todoist.Configured)
+        {
+            return "Aucun jeton Todoist (Réglages → École → Todoist).";
+        }
+        IReadOnlyList<TodoistTask> tasks = await todoist.TasksAsync(token);
+        if (tasks.Count == 0)
+        {
+            return "Aucune tâche Todoist en cours.";
+        }
+        var text = new StringBuilder();
+        text.AppendLine($"Tâches Todoist ({tasks.Count}) :");
+        foreach (TodoistTask task in tasks.Take(40))
+        {
+            text.AppendLine($"- {task.Content}" +
+                (task.Due.Length > 0 ? " (" + task.Due + ")" : ""));
+        }
+        return Limit(text.ToString());
+    }
+
+    private async Task<string> TodoistAddAsync(string content, string due,
+        CancellationToken token)
+    {
+        if (todoist is null || !todoist.Configured)
+        {
+            return "Aucun jeton Todoist (Réglages → École → Todoist).";
+        }
+        if (content.Length == 0)
+        {
+            return "Précise la tâche à ajouter.";
+        }
+        string added = await todoist.AddAsync(content, due, token);
+        return $"Ajouté dans Todoist : « {added} »" +
+               (due.Length > 0 ? $" pour {due}." : ".");
+    }
+
+    /// <summary>Brave (clé gratuite) d'abord, Wikipédia sans clé ensuite.</summary>
+    private async Task<string> WebAsync(string query, int count, CancellationToken token)
+    {
+        if (web is null)
+        {
+            return "La recherche web n'est pas disponible.";
+        }
+        return Limit(await web.SearchAsync(query, count, token));
     }
 
     private string SkillsText() => skills?.Describe() ??

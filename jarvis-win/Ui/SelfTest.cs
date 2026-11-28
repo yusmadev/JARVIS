@@ -108,7 +108,7 @@ public static class SelfTest
             second.AttachShare(client);
             host.Host(47997, localOnly: true);
             host.SendScene(first.Scene);
-            await client.JoinAsync("127.0.0.1", 47997);
+            await client.JoinAsync("127.0.0.1", host!.Code, 47997);
             await Task.Delay(700);
             report.AppendLine("scène reçue : " + second.Scene.Title);
 

@@ -12,11 +12,34 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\jarvis.ico</ApplicationIcon>
     <Version>2.23.1</Version>
+    <!-- Title donne FileDescription, Company donne CompanyName : sans eux,
+         les propriétés du fichier affichaient une description vide et une
+         société déduite du nom d'assembly, en désaccord avec la fenêtre
+         dont le titre est « Jarvis ». -->
+    <Title>Jarvis</Title>
+    <Company>Jarvis</Company>
     <Authors>Jarvis</Authors>
     <Product>Jarvis</Product>
     <Description>Assistant scolaire pour Windows</Description>
     <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
+
+  <!-- Le visage affiché à côté des réponses : l'icône qui existait déjà. -->
+  <ItemGroup>
+    <Resource Include="Assets\jarvis-icon.png" />
+  </ItemGroup>
+
+  <!-- Les commandes de vérification (rendus de contrôle, vérification ENT,
+       contrôle du tableau…) ne partent pas dans l'exe livré : elles pèsent un
+       tiers du code et n'ont rien à faire chez l'élève. Une compilation Debug
+       les garde pour le développement (README → Outils de développement). -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DefineConstants>$(DefineConstants);JARVIS_RELEASE</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(Configuration)' == 'Release'">
+    <Compile Remove="App.Dev.cs" />
+  </ItemGroup>
 
   <!-- Les tests vivent dans un projet à part : ils ne doivent pas être compilés ici. -->
   <ItemGroup>

@@ -15,6 +15,13 @@ namespace Jarvis.Ui;
 /// </summary>
 public static class Markdown
 {
+    /// <summary>
+    /// L'échelle du texte des réponses, posée au démarrage depuis les
+    /// réglages. Multiplier les tailles plutôt que les changer une à une garde
+    /// les rapports entre titre, paragraphe et légende.
+    /// </summary>
+    public static double Scale { get; set; } = 1;
+
     private static T? Find<T>(string key) where T : class => Application.Current?.TryFindResource(key) as T;
 
     private static Brush Ink => Find<Brush>("Ink") ?? Brushes.Black;
@@ -123,8 +130,8 @@ public static class Markdown
         return new TextBlock
         {
             FontFamily = Display,
-            FontSize = size,
-            LineHeight = Math.Round(size * 1.62, 1),
+            FontSize = Math.Round(size * Scale, 1),
+            LineHeight = Math.Round(size * Scale * 1.62, 1),
             LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
             TextWrapping = TextWrapping.Wrap,
             Foreground = Ink,
@@ -158,7 +165,7 @@ public static class Markdown
         {
             Text = marker,
             FontFamily = Display,
-            FontSize = 15.5,
+            FontSize = Math.Round(15.5 * Scale, 1),
             Foreground = Muted,
             MinWidth = 18,
             Margin = new Thickness(4, 0, 6, 0),
@@ -195,8 +202,8 @@ public static class Markdown
         {
             Text = code,
             FontFamily = new FontFamily("Consolas"),
-            FontSize = 13,
-            LineHeight = 19,
+            FontSize = Math.Round(13 * Scale, 1),
+            LineHeight = Math.Round(19 * Scale, 1),
             Foreground = Ink,
             TextWrapping = TextWrapping.Wrap,
         };
@@ -329,8 +336,8 @@ public static class Markdown
                 var text = new TextBlock
                 {
                     FontFamily = Interface,
-                    FontSize = 13.5,
-                    LineHeight = 19,
+                    FontSize = Math.Round(13.5 * Scale, 1),
+                    LineHeight = Math.Round(19 * Scale, 1),
                     TextWrapping = TextWrapping.Wrap,
                     Foreground = Ink,
                 };

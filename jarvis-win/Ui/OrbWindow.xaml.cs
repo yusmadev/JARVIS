@@ -24,6 +24,69 @@ public partial class OrbWindow : Window
     private double _dragStartTop;
     private bool _dragging;
     private bool _moved;
+    private MenuItem? _timerItem;
+    private bool _timerOn;
+    private DateTime _openedAt = DateTime.MinValue;
+    private bool _pressed;
+    private Point _pressPoint;
+
+    /// <summary>
+    /// Le clic est lu au niveau de Windows, pas seulement par WPF : le tout
+    /// premier clic sur une fenêtre qui n'a pas encore le focus sert d'abord
+    /// à l'activer, et WPF le laissait parfois tomber. Le message brut arrive
+    /// toujours, même fenêtre inactive, donc l'ouverture ne dépend plus de
+    /// l'activation.
+    /// </summary>
+    private IntPtr OnOrbMessage(IntPtr hwnd, int msg, IntPtr w, IntPtr l, ref bool handled)
+    {
+        switch (msg)
+        {
+            case 0x0201: // WM_LBUTTONDOWN
+                _pressed = true;
+                GetCursorPos(out Pointeur depart);
+                _pressPoint = new Point(depart.X, depart.Y);
+                break;
+            case 0x0202: // WM_LBUTTONUP
+                GetCursorPos(out Pointeur arrivee);
+                // Windows consomme parfois l'appui pour activer la fenêtre : le
+                // relâchement, lui, arrive toujours. Sans appui connu, le
+                // relâchement vaut clic (sans glisser, il n'y a pas de capture).
+                bool pose = !_pressed
+                    || (Math.Abs(arrivee.X - _pressPoint.X) <= 5 && Math.Abs(arrivee.Y - _pressPoint.Y) <= 5);
+                _pressed = false;
+                // Un vrai glisser déplace la boule : seul un clic posé ouvre.
+                if (pose)
+                {
+                    OpenFromOrb();
+                }
+                break;
+            case 0x0204: // WM_RBUTTONUP : le menu reste à WPF
+                _pressed = false;
+                break;
+        }
+        return IntPtr.Zero;
+    }
+
+    private void OpenFromOrb()
+    {
+        // WPF et Windows voient le même clic : une seule ouverture.
+        if ((DateTime.UtcNow - _openedAt).TotalMilliseconds < 400)
+        {
+            return;
+        }
+        _openedAt = DateTime.UtcNow;
+        _open();
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Pointeur
+    {
+        public int X;
+        public int Y;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out Pointeur point);
 
     public OrbWindow(AppConfig config, Action open, Action settings, Action talk, Action quit,
         Action<bool> focus, Action? board = null)
@@ -37,8 +100,17 @@ public partial class OrbWindow : Window
         _focus = focus;
         _board = board;
 
+        // La boule ne prend jamais le focus : elle apparaissait au démarrage
+        // en volant le clavier à l'application en cours. Le clic n'a donc plus
+        // d'activation à faire, et donc plus de clic à perdre.
+        ShowActivated = false;
+
         ApplyLook();
         BuildMenu();
+
+        // Posé une fois pour toutes : il ne devenait « main » qu'après le
+        // premier glisser, donc une boule cliquable s'annonçait en flèche.
+        Root.Cursor = Cursors.Hand;
 
         Root.MouseLeftButtonDown += OnMouseDown;
         Root.MouseMove += OnMouseMove;
@@ -50,11 +122,9 @@ public partial class OrbWindow : Window
             e.Handled = true;
         };
 
-        Loaded += (_, _) =>
-        {
-            RestorePosition();
-            StartTopmostWatch();
-        };
+        Loaded += (_, _) => StartTopmostWatch();
+
+
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -62,8 +132,17 @@ public partial class OrbWindow : Window
         base.OnSourceInitialized(e);
         IntPtr handle = new WindowInteropHelper(this).Handle;
         int exStyle = GetWindowLongPtr(handle, GwlExStyle).ToInt32();
-        exStyle = (exStyle | WsExToolWindow) & ~WsExAppWindow;
+        // Jamais activable : une fenêtre inactive se fait confisquer le premier
+        // clic par Windows (activation), ce qui rendait un clic sur quatre
+        // silencieux au démarrage. La boule n'utilise pas le clavier.
+        exStyle = (exStyle | WsExToolWindow | WsExNoActivate) & ~WsExAppWindow;
         SetWindowLongPtr(handle, GwlExStyle, new IntPtr(exStyle));
+        HwndSource.FromHwnd(handle)?.AddHook(OnOrbMessage);
+
+        // Placée avant d'être affichée : la boule ne saute plus de sa position
+        // de création à celle enregistrée pendant les premières images, où un
+        // clic arrivé entre les deux tombait à côté.
+        RestorePosition();
     }
 
     private const int GwlExStyle = -20;
@@ -107,7 +186,9 @@ public partial class OrbWindow : Window
 
     public void ApplyLook()
     {
-        _config.Ui.OrbSize = Math.Clamp(_config.Ui.OrbSize, 40, 120);
+        // 48 px minimum : à 40, les yeux font moins de quatre pixels de large
+        // et la boule n'exprime plus rien.
+        _config.Ui.OrbSize = Math.Clamp(_config.Ui.OrbSize, 48, 120);
         // OrbSize est le diamètre visible ; 16 DIP de marge laissent respirer l'ombre.
         Width = _config.Ui.OrbSize + 32;
         Height = _config.Ui.OrbSize + 32;
@@ -137,13 +218,26 @@ public partial class OrbWindow : Window
         {
             menu.Items.Add(Item("Tableau blanc", _board));
         }
-        menu.Items.Add(Item("Minuteur 25 min", () => _focus(true)));
-        menu.Items.Add(Item("Arrêter le minuteur", () => _focus(false)));
+        // Une seule entrée, cochée quand le minuteur tourne : deux lignes
+        // affichées en permanence ne disaient pas laquelle était active.
+        _timerItem = Item("Minuteur 25 min", ToggleTimer);
+        _timerItem.IsCheckable = true;
+        menu.Items.Add(_timerItem);
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Réglages", _settings));
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Quitter", _quit));
         Root.ContextMenu = menu;
+    }
+
+    private void ToggleTimer()
+    {
+        _timerOn = !_timerOn;
+        if (_timerItem is not null)
+        {
+            _timerItem.IsChecked = _timerOn;
+        }
+        _focus(_timerOn);
     }
 
     private static MenuItem Item(string header, Action action)
@@ -159,13 +253,50 @@ public partial class OrbWindow : Window
         double x = double.IsNaN(_config.Ui.OrbX) ? area.Right - Width - 16 : _config.Ui.OrbX;
         double y = double.IsNaN(_config.Ui.OrbY) ? area.Bottom - Height - 16 : _config.Ui.OrbY;
 
-        // Une position enregistrée sur un écran débranché revient au coin.
-        if (x < area.Left - Width || x > area.Right || y < area.Top - Height || y > area.Bottom)
+        // Une position enregistrée sur un écran débranché revient au coin ;
+        // une position valide sur un second écran doit y rester. L'ancien code
+        // prenait la zone du moniteur courant, donc celle du principal au
+        // démarrage : la boule du second écran revenait dans le coin à chaque
+        // lancement.
+        Rect target = WorkAreaAt(x + Width / 2, y + Height / 2);
+        if (x < target.Left - Width || x > target.Right || y < target.Top - Height || y > target.Bottom)
         {
-            x = area.Right - Width - 16;
-            y = area.Bottom - Height - 16;
+            x = target.Right - Width - 16;
+            y = target.Bottom - Height - 16;
         }
         PlaceWithinWorkArea(x, y);
+    }
+
+    /// <summary>
+    /// La zone utile du moniteur qui porte ce point, ou celle du moniteur
+    /// courant s'il est introuvable.
+    /// </summary>
+    private Rect WorkAreaAt(double x, double y)
+    {
+        try
+        {
+            double scale = GetDpiScale();
+            var point = new NativePoint
+            {
+                X = (int)Math.Round(x * scale),
+                Y = (int)Math.Round(y * scale),
+            };
+            IntPtr monitor = MonitorFromPoint(point, MonitorDefaultToNearest);
+            var info = new MonitorInfo { cbSize = Marshal.SizeOf(typeof(MonitorInfo)) };
+            if (monitor != IntPtr.Zero && GetMonitorInfo(monitor, ref info))
+            {
+                return new Rect(
+                    info.rcWork.Left / scale,
+                    info.rcWork.Top / scale,
+                    (info.rcWork.Right - info.rcWork.Left) / scale,
+                    (info.rcWork.Bottom - info.rcWork.Top) / scale);
+            }
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+        {
+            // API indisponible : le moniteur courant fait l'affaire.
+        }
+        return WorkArea();
     }
 
     private void OnMouseDown(object sender, MouseButtonEventArgs e)
@@ -181,7 +312,7 @@ public partial class OrbWindow : Window
         _dragging = true;
         _moved = false;
         Root.CaptureMouse();
-        Cursor = Cursors.SizeAll;
+        Root.Cursor = Cursors.SizeAll;
     }
 
     private void OnMouseMove(object sender, MouseEventArgs e)
@@ -194,7 +325,11 @@ public partial class OrbWindow : Window
         double x = _dragStartLeft + (screen.X - _grabOffset.X) / GetDpiScaleX();
         double y = _dragStartTop + (screen.Y - _grabOffset.Y) / GetDpiScaleY();
         PlaceWithinWorkArea(x, y);
-        _moved = Math.Abs(screen.X - _grabOffset.X) > 2 || Math.Abs(screen.Y - _grabOffset.Y) > 2;
+        // Seuil en DIP, pas en pixels physiques : à 2 px physiques (1,3 DIP à
+        // 150 %), une main qui tremble ouvrait un glisser et n'ouvrait plus la
+        // fenêtre.
+        _moved |= Math.Abs((screen.X - _grabOffset.X) / GetDpiScaleX()) > 4 ||
+                  Math.Abs((screen.Y - _grabOffset.Y) / GetDpiScaleY()) > 4;
     }
 
     private double GetDpiScaleX() => GetDpiScale();
@@ -254,6 +389,13 @@ public partial class OrbWindow : Window
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    private struct NativePoint
+    {
+        public int X;
+        public int Y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     private struct NativeRect
     {
         public int Left;
@@ -271,17 +413,24 @@ public partial class OrbWindow : Window
         public uint dwFlags;
     }
 
+    private const int WsExNoActivate = 0x08000000;
+
     private const uint MonitorDefaultToNearest = 0x00000002;
 
     [DllImport("user32.dll")]
     private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromPoint(NativePoint point, uint flags);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
 
     private void PlaceWithinWorkArea(double x, double y)
     {
-        Rect area = WorkArea();
+        // Le moniteur visé, pas celui de la position actuelle : la boule peut
+        // traverser un second écran d'un seul geste.
+        Rect area = WorkAreaAt(x + Width / 2, y + Height / 2);
         Left = Math.Clamp(x, area.Left, Math.Max(area.Left, area.Right - Width));
         Top = Math.Clamp(y, area.Top, Math.Max(area.Top, area.Bottom - Height));
     }
@@ -294,7 +443,7 @@ public partial class OrbWindow : Window
         }
         _dragging = false;
         Root.ReleaseMouseCapture();
-        Cursor = Cursors.Hand;
+        Root.Cursor = Cursors.Hand;
         if (_moved)
         {
             PlaceWithinWorkArea(Left, Top);
@@ -304,7 +453,7 @@ public partial class OrbWindow : Window
         }
         else
         {
-            _open();
+            OpenFromOrb();
         }
     }
 }

@@ -28,6 +28,13 @@ public sealed record EntHomework(
     bool Done,
     string Text);
 
+/// <summary>
+/// Une ligne d'ENT lue sans schéma garanti : notes et absences changent de
+/// forme selon l'établissement, on garde donc ce qui se lit et on laisse le
+/// reste vide plutôt que de faire échouer toute la lecture.
+/// </summary>
+public sealed record EntRecord(string Subject, string Title, string When, string Detail);
+
 /// <summary>Lecture de l'agenda et du cahier de textes de l'ENT.</summary>
 public sealed class EntClient(EntAuth auth, AppConfig config, HttpClient? http = null)
 {
@@ -213,6 +220,60 @@ public sealed class EntClient(EntAuth auth, AppConfig config, HttpClient? http =
                 Trim(JsonApi.Plain(item.Str("html")), 600)));
         }
         items.Sort((left, right) => Nullable.Compare(left.Due, right.Due));
+        return items;
+    }
+
+    /// <summary>Notes publiées par l'ENT (évaluations), de la plus récente à la plus ancienne.</summary>
+    public async Task<List<EntRecord>> EvaluationsAsync(CancellationToken token = default)
+    {
+        object? payload = await GetRawAsync("/evaluations",
+        [
+            ("filter[student.id]", StudentId()),
+            ("include", "subject"),
+            ("page[limit]", "50"),
+        ], token);
+        var items = new List<EntRecord>();
+        foreach (Dictionary<string, object?> item in AsMaps(payload))
+        {
+            string subject = item.Map("subject").Str("label");
+            string title = FirstNonEmpty(JsonApi.Plain(item.Str("title")),
+                JsonApi.Plain(item.Str("name")), JsonApi.Plain(item.Str("label")));
+            string when = FirstNonEmpty(item.Str("date"), item.Str("startDateTime"),
+                item.Str("dueDateTime"));
+            string detail = FirstNonEmpty(item.Str("mark"), item.Str("score"),
+                item.Str("value"), item.Str("comment"));
+            if (title.Length == 0 && detail.Length == 0)
+            {
+                continue;
+            }
+            items.Add(new EntRecord(subject, title.Length == 0 ? "Évaluation" : title, when,
+                detail.Length == 0 ? "" : "note " + detail));
+        }
+        return items;
+    }
+
+    /// <summary>Absences et retards signalés par l'ENT.</summary>
+    public async Task<List<EntRecord>> AbsencesAsync(CancellationToken token = default)
+    {
+        object? payload = await GetRawAsync("/absences",
+        [
+            ("filter[student.id]", StudentId()),
+            ("page[limit]", "50"),
+        ], token);
+        var items = new List<EntRecord>();
+        foreach (Dictionary<string, object?> item in AsMaps(payload))
+        {
+            string when = FirstNonEmpty(item.Str("startDate"), item.Str("date"),
+                item.Str("startDateTime"));
+            string end = FirstNonEmpty(item.Str("endDate"), item.Str("endDateTime"));
+            string subject = item.Map("subject").Str("label");
+            string kind = FirstNonEmpty(item.Str("type"), item.Str("label"),
+                item.Str("kind"));
+            bool justified = item.Str("justified") is "true" or "True";
+            items.Add(new EntRecord(subject, kind.Length == 0 ? "Absence" : kind, when,
+                (end.Length > 0 ? "jusqu'au " + end + " " : "") +
+                (justified ? "justifiée" : "non justifiée")));
+        }
         return items;
     }
 

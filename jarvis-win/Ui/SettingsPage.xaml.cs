@@ -24,6 +24,7 @@ public partial class SettingsPage : UserControl
     private readonly WakeSection _wake;
     private readonly HotkeySection _hotkey;
     private readonly DiagnosticSection _diagnostic;
+    private readonly AccountSection _account;
 
     public SettingsPage(AppConfig config, SecretStore secrets, Voice voice, EntService ent,
         Action entLogin, Action appearanceChanged, Func<uint, uint, bool> updateHotkey,
@@ -39,6 +40,7 @@ public partial class SettingsPage : UserControl
         _wake = new WakeSection(this, _context);
         _hotkey = new HotkeySection(this, _context);
         _diagnostic = new DiagnosticSection(this, _context);
+        _account = new AccountSection(this, _context);
 
         _context.KeysChanged += () => KeysChanged?.Invoke();
 
@@ -47,6 +49,9 @@ public partial class SettingsPage : UserControl
         // identité posée avant l'ENT écraserait ce que l'ENT venait d'apporter.
         _ent.Bind();
         new IdentitySection(this, _context).Bind();
+        new PersonaSection(this, _context).Bind();
+        new LinksSection(this, _context).Bind();
+        _account.Bind();
         _keys.Bind();
         _moodle.Bind();
         _voice.Bind();
@@ -78,6 +83,7 @@ public partial class SettingsPage : UserControl
         _keys.UpdateHints();
         _voice.Refresh();
         _wake.Refresh();
+        _account.Refresh();
     }
 
     public void RefreshEnt() => _ent.Refresh();

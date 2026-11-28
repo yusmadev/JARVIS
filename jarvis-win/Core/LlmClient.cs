@@ -283,6 +283,13 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
         {
             "groq" => OpenAiStreamAsync("https://api.groq.com/openai/v1/chat/completions", key, model,
                 turns, systemPrompt, onDelta, token),
+            "cerebras" => OpenAiStreamAsync("https://api.cerebras.ai/v1/chat/completions", key, model,
+                turns, systemPrompt, onDelta, token),
+            "mistral" => OpenAiStreamAsync("https://api.mistral.ai/v1/chat/completions", key, model,
+                turns, systemPrompt, onDelta, token),
+            "gemini" => OpenAiStreamAsync(
+                "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", key, model,
+                turns, systemPrompt, onDelta, token),
             "openrouter" => OpenAiStreamAsync("https://openrouter.ai/api/v1/chat/completions", key, model,
                 turns, systemPrompt, onDelta, token),
             "unorouter" => OpenAiStreamAsync("https://api.unorouter.com/v1/chat/completions", key, model,
@@ -311,6 +318,13 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
         name switch
         {
             "groq" => OpenAiStyleAsync("https://api.groq.com/openai/v1/chat/completions", key, model,
+                history, systemPrompt, token),
+            "cerebras" => OpenAiStyleAsync("https://api.cerebras.ai/v1/chat/completions", key, model,
+                history, systemPrompt, token),
+            "mistral" => OpenAiStyleAsync("https://api.mistral.ai/v1/chat/completions", key, model,
+                history, systemPrompt, token),
+            "gemini" => OpenAiStyleAsync(
+                "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", key, model,
                 history, systemPrompt, token),
             "openrouter" => OpenAiStyleAsync("https://openrouter.ai/api/v1/chat/completions", key, model,
                 history, systemPrompt, token),
@@ -446,6 +460,9 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
             string? url = name switch
             {
                 "groq" => "https://api.groq.com/openai/v1/chat/completions",
+                "cerebras" => "https://api.cerebras.ai/v1/chat/completions",
+                "mistral" => "https://api.mistral.ai/v1/chat/completions",
+                "gemini" => "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
                 "openrouter" => "https://openrouter.ai/api/v1/chat/completions",
                 "unorouter" => "https://api.unorouter.com/v1/chat/completions",
                 "ollama" => "http://127.0.0.1:11434/v1/chat/completions",
@@ -584,6 +601,9 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
     private static string Label(string provider) => provider switch
     {
         "groq" => "Groq",
+        "cerebras" => "Cerebras",
+        "mistral" => "Mistral",
+        "gemini" => "Gemini",
         "openrouter" => "OpenRouter",
         "unorouter" => "UnoRouter",
         "ollama" => "Modèle local",
@@ -599,6 +619,12 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
     public static string DefaultModel(string provider) => provider switch
     {
         "groq" => "openai/gpt-oss-120b",
+        // Offres gratuites : Cerebras et Mistral ouvrent un quota mensuel
+        // généreux, Gemini un quota quotidien — trois secours de plus avant
+        // que la cascade ne tombe sur le modèle local.
+        "cerebras" => "gpt-oss-120b",
+        "mistral" => "mistral-small-latest",
+        "gemini" => "gemini-2.5-flash",
         "unorouter" => "gpt-oss-120b:free",
         "ollama" => "qwen2.5:0.5b",
         _ => "nvidia/nemotron-3.5-lightning:free",

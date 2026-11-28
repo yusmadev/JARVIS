@@ -9,6 +9,9 @@
 AppId={{8F3C1B42-6F0B-4C57-9A1E-6B7D2C4E9A11}
 AppName={#AppName}
 AppVersion={#AppVersion}
+; Sans VersionInfoVersion, Setup.exe n'a aucun numéro de fichier : les
+; propriétés de l'installateur affichaient une version vide.
+VersionInfoVersion=2.23.1.0
 AppPublisher=Jarvis
 DefaultDirName={localappdata}\Jarvis
 DefaultGroupName={#AppName}
@@ -62,6 +65,28 @@ const
   WebView2Key = 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
   OldAppKey = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{6F1C8D72-5B4E-4A31-9C7E-2D8B0F4A6C11}_is1';
 
+function WebView2InFolder(Folder: String): Boolean;
+var
+  FindRec: TFindRec;
+begin
+  Result := False;
+  if not FindFirst(Folder + '\*', FindRec) then
+    Exit;
+  try
+    repeat
+      if ((FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0) and
+         (FindRec.Name <> '.') and (FindRec.Name <> '..') and
+         FileExists(Folder + '\' + FindRec.Name + '\msedgewebview2.exe') then
+      begin
+        Result := True;
+        Exit;
+      end;
+    until not FindNext(FindRec);
+  finally
+    FindClose(FindRec);
+  end;
+end;
+
 function WebView2Installed(): Boolean;
 var
   Version: String;
@@ -69,6 +94,16 @@ begin
   Result := RegQueryStringValue(HKCU, WebView2Key, 'pv', Version) and (Version <> '');
   if not Result then
     Result := RegQueryStringValue(HKLM, WebView2Key, 'pv', Version) and (Version <> '');
+  if not Result then
+    Result := RegQueryStringValue(HKLM32, WebView2Key, 'pv', Version) and (Version <> '');
+  if Result then
+    Exit;
+  // Une installation Evergreen posée avec Edge n'écrit aucune de ces clés : le
+  // programme, rangé dans un dossier de version, est alors la seule preuve
+  // fiable. Sans ce repli, l'avertissement s'affichait alors que WebView2 était
+  // bien installé.
+  Result := WebView2InFolder(ExpandConstant('{pf32}\Microsoft\EdgeWebView\Application'))
+    or WebView2InFolder(ExpandConstant('{pf64}\Microsoft\EdgeWebView\Application'));
 end;
 
 function SameFolder(A, B: String): Boolean;
@@ -107,11 +142,13 @@ begin
       RegDeleteKeyIncludingSubkeys(HKCU, OldAppKey);
     end;
 
+    // SuppressibleMsgBox et non MsgBox : une installation silencieuse ne doit
+    // jamais rester bloquée sur une boîte de dialogue invisible.
     if not WebView2Installed() then
-      MsgBox('Jarvis est installé. La connexion à Mon Bureau Numérique utilise Microsoft Edge WebView2, '
+      SuppressibleMsgBox('Jarvis est installé. La connexion à Mon Bureau Numérique utilise Microsoft Edge WebView2, '
         + 'qui ne semble pas présent sur cet ordinateur.' + #13#10#13#10
         + 'Installe « Microsoft Edge WebView2 Runtime » (gratuit, chez Microsoft) pour voir '
         + 'l''emploi du temps et le cahier de textes. Le reste de Jarvis fonctionne sans lui.',
-        mbInformation, MB_OK);
+        mbInformation, MB_OK, IDOK);
   end;
 end;

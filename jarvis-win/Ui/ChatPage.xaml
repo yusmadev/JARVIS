@@ -27,27 +27,33 @@
       </StackPanel>
 
       <StackPanel Grid.Column="1" VerticalAlignment="Top" HorizontalAlignment="Right">
-        <Grid Width="238">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <Grid x:Name="SearchBar" Width="238">
           <TextBox x:Name="Search" Style="{StaticResource PillField}" Height="36" MinHeight="36"
                    Padding="36,0,14,0" FontSize="13" TextChanged="OnSearchChanged"
                    ToolTip="Rechercher dans la discussion"
                    AutomationProperties.Name="Rechercher dans la discussion" />
           <TextBlock Text="&#xE721;" FontFamily="{StaticResource Icons}" FontSize="13"
-                     Foreground="{StaticResource Faint}" Margin="15,0,0,0"
+                     Foreground="{DynamicResource Faint}" Margin="15,0,0,0"
                      VerticalAlignment="Center" IsHitTestVisible="False" />
           <TextBlock x:Name="SearchHint" Text="Rechercher" FontSize="13"
-                     Foreground="{StaticResource Faint}" Margin="40,0,0,0"
+                     Foreground="{DynamicResource Faint}" Margin="40,0,0,0"
                      VerticalAlignment="Center" IsHitTestVisible="False" />
         </Grid>
+        <Button x:Name="NewChatButton" Style="{StaticResource GhostButton}" Content="&#xE710;"
+                Width="36" Height="36" Padding="0" FontSize="12" Margin="6,0,0,0"
+                ToolTip="Nouvelle discussion" AutomationProperties.Name="Nouvelle discussion"
+                Click="OnNewChat" />
+        </StackPanel>
         <TextBlock x:Name="Status" Style="{StaticResource Caption}" FontSize="12"
-                   HorizontalAlignment="Right" Foreground="{StaticResource Busy}"
+                   HorizontalAlignment="Right" Foreground="{DynamicResource Busy}"
                    Margin="0,8,2,0" Text="" />
       </StackPanel>
     </Grid>
 
     <!-- Message épinglé : il reste visible au-dessus du fil. -->
-    <Border x:Name="PinnedBar" Grid.Row="1" Background="{StaticResource Surface}"
-            BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,1" Padding="34,8"
+    <Border x:Name="PinnedBar" Grid.Row="1" Background="{DynamicResource Surface}"
+            BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,1" Padding="34,8"
             Margin="0,14,0,0" Visibility="Collapsed">
       <Grid>
         <Grid.ColumnDefinitions>
@@ -56,9 +62,9 @@
           <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
         <TextBlock Text="Épinglé" Style="{StaticResource Caption}" FontSize="11"
-                   Foreground="{StaticResource Marge}" VerticalAlignment="Center" />
+                   Foreground="{DynamicResource Marge}" VerticalAlignment="Center" />
         <TextBlock x:Name="PinnedText" Grid.Column="1" Margin="10,0,12,0"
-                   FontSize="12.5" Foreground="{StaticResource Ink}" VerticalAlignment="Center"
+                   FontSize="12.5" Foreground="{DynamicResource Ink}" VerticalAlignment="Center"
                    TextTrimming="CharacterEllipsis" />
         <Button Grid.Column="2" Content="Retirer" Style="{StaticResource GhostButton}"
                 FontFamily="{StaticResource Ui}" FontSize="11" Padding="8,3"
@@ -72,51 +78,86 @@
                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                     HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top"
                     Padding="0,8,0,12">
-        <Grid MaxWidth="820" HorizontalAlignment="Center" Margin="34,0,28,0">
+        <Grid MaxWidth="760" HorizontalAlignment="Center" Margin="34,0,28,0">
           <ItemsControl x:Name="List" ItemsSource="{Binding Messages}"
                         HorizontalAlignment="Stretch">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
                 <Grid x:Name="Row" Margin="0,0,0,22" HorizontalAlignment="Stretch">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+
+                  <!-- Le visage de l'assistant, à côté de chacune de ses réponses :
+                       l'icône déjà dessinée de l'application, pas une nouvelle. -->
+                  <Image x:Name="Face" Width="24" Height="24"
+                         Margin="0,3,10,0" VerticalAlignment="Top"
+                         Source="/Assets/jarvis-icon.png"
+                         RenderOptions.BitmapScalingMode="HighQuality"
+                         AutomationProperties.Name="Assistant" />
+
+                  <Grid Grid.Column="1">
 
                   <!-- Réponse : la voix de Jarvis, en romain, sans cadre. -->
-                  <StackPanel x:Name="Answer" HorizontalAlignment="Left" MaxWidth="680">
+                  <StackPanel x:Name="Answer" HorizontalAlignment="Left">
                     <ui:MarkdownBlock Markdown="{Binding Text}" />
-                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                      <TextBlock Text="{Binding SentAt, StringFormat={}{0:HH:mm}}"
-                                 FontFamily="{StaticResource Ui}" FontSize="11"
-                                 Foreground="{StaticResource Faint}" VerticalAlignment="Center" />
-                      <Button Content="Épingler" Style="{StaticResource GhostButton}"
-                              FontFamily="{StaticResource Ui}" FontSize="11" Padding="7,2"
-                              Margin="6,0,0,0" Click="OnPinClick" />
-                      <Button Content="Fiche" Style="{StaticResource GhostButton}"
-                              FontFamily="{StaticResource Ui}" FontSize="11" Padding="7,2"
-                              Margin="2,0,0,0" Click="OnCardClick" />
-                    </StackPanel>
+                    <!-- Les actions apparaissent au survol ou au clavier : trois
+                         boutons identiques sous chaque réponse ne faisaient que
+                         du bruit sur toute la lecture. -->
+                    <Border x:Name="Actions" Margin="0,2,0,0" Opacity="0" IsHitTestVisible="False">
+                      <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                        <TextBlock Text="{Binding SentAt, StringFormat={}{0:HH:mm}}"
+                                   FontFamily="{StaticResource Ui}" FontSize="11"
+                                   Foreground="{DynamicResource Faint}" VerticalAlignment="Center" />
+                        <Button Content="Copier" Style="{StaticResource GhostButton}"
+                                FontFamily="{StaticResource Ui}" FontSize="11" Padding="7,2"
+                                Margin="6,0,0,0" Click="OnCopyClick"
+                                AutomationProperties.Name="Copier la réponse" />
+                        <Button Content="Épingler" Style="{StaticResource GhostButton}"
+                                FontFamily="{StaticResource Ui}" FontSize="11" Padding="7,2"
+                                Margin="2,0,0,0" Click="OnPinClick"
+                                AutomationProperties.Name="Épingler la réponse" />
+                        <Button Content="Fiche" Style="{StaticResource GhostButton}"
+                                FontFamily="{StaticResource Ui}" FontSize="11" Padding="7,2"
+                                Margin="2,0,0,0" Click="OnCardClick"
+                                AutomationProperties.Name="Créer une fiche de révision" />
+                      </StackPanel>
+                    </Border>
                   </StackPanel>
 
                   <!-- Question : une bulle au bleu très pâle, posée à droite. -->
-                  <StackPanel x:Name="Bubble" Visibility="Collapsed" HorizontalAlignment="Right"
-                              MaxWidth="560">
-                    <Border Background="{StaticResource UserBubbleFill}"
-                            BorderBrush="{StaticResource UserBubbleBorder}" BorderThickness="1"
+                                      <StackPanel x:Name="Bubble" Visibility="Collapsed" HorizontalAlignment="Right"
+                              MaxWidth="620">
+                    <Border Background="{DynamicResource UserBubbleFill}"
+                            BorderBrush="{DynamicResource UserBubbleBorder}" BorderThickness="1"
                             CornerRadius="16,16,4,16" Padding="15,9">
                       <TextBlock Text="{Binding Text}" TextWrapping="Wrap"
                                  FontFamily="{StaticResource Ui}" FontSize="15"
                                  LineStackingStrategy="BlockLineHeight" LineHeight="22.5"
-                                 Foreground="{StaticResource Ink}" />
+                                 Foreground="{DynamicResource Ink}" />
                     </Border>
                     <TextBlock Text="{Binding SentAt, StringFormat={}{0:HH:mm}}"
                                FontFamily="{StaticResource Ui}" FontSize="11"
-                               Foreground="{StaticResource Faint}" Margin="2,4,0,0"
+                               Foreground="{DynamicResource Faint}" Margin="2,4,0,0"
                                HorizontalAlignment="Right" />
                   </StackPanel>
+                  </Grid>
                 </Grid>
                 <DataTemplate.Triggers>
                   <DataTrigger Binding="{Binding Role}" Value="user">
                     <Setter TargetName="Answer" Property="Visibility" Value="Collapsed" />
                     <Setter TargetName="Bubble" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="Face" Property="Visibility" Value="Collapsed" />
                   </DataTrigger>
+                  <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Actions" Property="Opacity" Value="1" />
+                    <Setter TargetName="Actions" Property="IsHitTestVisible" Value="True" />
+                  </Trigger>
+                  <Trigger SourceName="Row" Property="IsKeyboardFocusWithin" Value="True">
+                    <Setter TargetName="Actions" Property="Opacity" Value="1" />
+                    <Setter TargetName="Actions" Property="IsHitTestVisible" Value="True" />
+                  </Trigger>
                 </DataTemplate.Triggers>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
@@ -124,19 +165,24 @@
         </Grid>
       </ScrollViewer>
 
-      <!-- Réflexion : trois points bleus qui rebondissent. -->
-      <StackPanel x:Name="Typing" Orientation="Horizontal" HorizontalAlignment="Left"
-                  VerticalAlignment="Bottom" Margin="34,0,0,6" Visibility="Collapsed">
-        <Ellipse x:Name="Dot1" Width="8" Height="8" Fill="{StaticResource Chalk}" Margin="0,0,5,0" />
-        <Ellipse x:Name="Dot2" Width="8" Height="8" Fill="{StaticResource Chalk}" Margin="0,0,5,0" />
-        <Ellipse x:Name="Dot3" Width="8" Height="8" Fill="{StaticResource Chalk}" />
-      </StackPanel>
+      <!-- Réflexion : les points et Stop, alignés sur la colonne de lecture. -->
+      <Grid x:Name="Typing" VerticalAlignment="Bottom" Margin="34,0,28,6" MaxWidth="760"
+            HorizontalAlignment="Stretch" Visibility="Collapsed">
+        <StackPanel x:Name="TypingDots" Orientation="Horizontal" HorizontalAlignment="Left">
+          <Ellipse x:Name="Dot1" Width="8" Height="8" Fill="{DynamicResource Chalk}" Margin="0,0,5,0" />
+          <Ellipse x:Name="Dot2" Width="8" Height="8" Fill="{DynamicResource Chalk}" Margin="0,0,5,0" />
+          <Ellipse x:Name="Dot3" Width="8" Height="8" Fill="{DynamicResource Chalk}" />
+          <Button x:Name="StopButton" Content="Stop" Style="{StaticResource GhostButton}"
+                  FontFamily="{StaticResource Ui}" FontSize="11" Padding="8,3" Margin="10,0,0,0"
+                  Click="OnStopClick" AutomationProperties.Name="Arrêter la réponse" />
+        </StackPanel>
+      </Grid>
 
       <!-- État vide : les mots, puis trois invitations à commencer. -->
       <StackPanel x:Name="Empty" VerticalAlignment="Center" HorizontalAlignment="Center"
                   MaxWidth="720" Margin="34,0">
         <TextBlock Text="Je t'écoute." FontFamily="{StaticResource UiDisplay}" FontSize="30"
-                   Foreground="{StaticResource Ink}" HorizontalAlignment="Center" />
+                   Foreground="{DynamicResource Ink}" HorizontalAlignment="Center" />
         <Border Style="{StaticResource TitleRule}" HorizontalAlignment="Center" Margin="0,10,0,0" />
         <TextBlock Style="{StaticResource Caption}" TextAlignment="Center" Margin="0,14,0,0"
                    Text="Une question de cours, un contrôle à préparer, une notion floue : demande." />
@@ -153,8 +199,24 @@
 
     <!-- Saisie : une carte posée au bas de la page. -->
     <Border Grid.Row="3" Padding="34,10,34,18">
-      <StackPanel MaxWidth="820" HorizontalAlignment="Stretch">
-        <Border Background="{StaticResource Bg}" BorderBrush="{StaticResource Line}"
+      <StackPanel MaxWidth="760" HorizontalAlignment="Stretch">
+        <!-- Sans clé d'API, l'erreur n'offrait aucune issue : le bouton mène
+             directement aux réglages des clés. -->
+        <Border x:Name="NoKeyBar" Visibility="Collapsed" Background="{DynamicResource SurfaceAlt}"
+                BorderBrush="{DynamicResource Busy}" BorderThickness="1" CornerRadius="10"
+                Padding="12,9" Margin="0,0,0,8">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="Aucune clé d'API : Jarvis ne peut pas répondre." FontSize="13"
+                       Foreground="{DynamicResource Ink}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Content="Réglages des clés" Style="{StaticResource QuietButton}"
+                    Padding="12,6" Margin="10,0,0,0" Click="OnOpenKeys" />
+          </Grid>
+        </Border>
+        <Border Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Line}"
                 BorderThickness="1" CornerRadius="16" Padding="8,7,8,7">
           <Grid>
             <Grid.ColumnDefinitions>
@@ -165,12 +227,12 @@
 
             <Grid Grid.Column="0" MinHeight="40">
               <TextBox x:Name="Input" Background="Transparent" BorderThickness="0"
-                       FontFamily="{StaticResource Ui}" FontSize="15" Foreground="{StaticResource Ink}"
-                       CaretBrush="{StaticResource Chalk}" SelectionBrush="#9DB9E4"
+                       FontFamily="{StaticResource Ui}" FontSize="15" Foreground="{DynamicResource Ink}"
+                       CaretBrush="{DynamicResource Chalk}" SelectionBrush="#9DB9E4"
                        VerticalContentAlignment="Center" Padding="9,0" MaxLength="2000"
                        KeyDown="OnInputKeyDown"
                        AutomationProperties.Name="Ta question" />
-              <TextBlock x:Name="Placeholder" Text="Écris ta question…" Foreground="{StaticResource Faint}"
+              <TextBlock x:Name="Placeholder" Text="Écris ta question…" Foreground="{DynamicResource Faint}"
                          FontSize="14.5" Margin="11,0,0,0" VerticalAlignment="Center"
                          IsHitTestVisible="False" />
             </Grid>
@@ -201,7 +263,7 @@
         </Border>
 
         <TextBlock Style="{StaticResource Caption}" FontSize="11.5" Margin="5,8,0,0"
-                   Foreground="{StaticResource Faint}"
+                   Foreground="{DynamicResource Faint}"
                    Text="Entrée pour envoyer · Ctrl + Alt + Espace pour parler" />
       </StackPanel>
     </Border>

@@ -18,28 +18,28 @@
 
     <Grid Grid.Row="1" Margin="0,18,0,0">
       <!-- Carte en cours -->
-      <Border x:Name="CardPanel" Background="{StaticResource Surface}" CornerRadius="14"
-              BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="22,18"
+      <Border x:Name="CardPanel" Background="{DynamicResource Surface}" CornerRadius="14"
+              BorderBrush="{DynamicResource Line}" BorderThickness="1" Padding="22,18"
               VerticalAlignment="Top" Visibility="Collapsed">
         <StackPanel>
           <Grid>
             <TextBlock x:Name="Counter" Style="{StaticResource Caption}" FontSize="12" />
             <TextBlock x:Name="Subject" Style="{StaticResource Caption}" FontSize="12"
-                       HorizontalAlignment="Right" Foreground="{StaticResource Marge}" />
+                       HorizontalAlignment="Right" Foreground="{DynamicResource Marge}" />
           </Grid>
           <TextBlock x:Name="Question" FontFamily="{StaticResource UiDisplay}" FontSize="21"
-                     LineHeight="30" TextWrapping="Wrap" Foreground="{StaticResource Ink}"
+                     LineHeight="30" TextWrapping="Wrap" Foreground="{DynamicResource Ink}"
                      Margin="0,12,0,0" />
           <Border x:Name="AnswerBox" Visibility="Collapsed" Margin="0,14,0,0"
-                  BorderBrush="{StaticResource Line}" BorderThickness="1,1,0,0" Padding="0,14,0,0">
+                  BorderBrush="{DynamicResource Line}" BorderThickness="1,1,0,0" Padding="0,14,0,0">
             <TextBlock x:Name="Answer" FontSize="15" LineHeight="23" TextWrapping="Wrap"
-                       Foreground="{StaticResource Ink}" />
+                       Foreground="{DynamicResource Ink}" />
           </Border>
           <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
             <Button x:Name="RevealButton" Style="{StaticResource QuietButton}"
                     Content="Afficher la réponse" Click="OnReveal" />
             <Button x:Name="AgainButton" Style="{StaticResource QuietButton}" Content="À revoir"
-                    Foreground="{StaticResource Marge}" Margin="8,0,0,0" Visibility="Collapsed"
+                    Foreground="{DynamicResource Marge}" Margin="8,0,0,0" Visibility="Collapsed"
                     Click="OnAgain" />
             <Button x:Name="KnownButton" Style="{StaticResource PrimaryButton}" Content="Compris"
                     Margin="8,0,0,0" Visibility="Collapsed" Click="OnKnown" />
@@ -52,14 +52,14 @@
       <StackPanel x:Name="EmptyPanel" VerticalAlignment="Center" HorizontalAlignment="Center"
                   MaxWidth="380" Visibility="Collapsed">
         <TextBlock Text="Rien à réviser aujourd'hui." FontFamily="{StaticResource UiDisplay}"
-                   FontSize="22" Foreground="{StaticResource Ink}" HorizontalAlignment="Center" />
+                   FontSize="22" Foreground="{DynamicResource Ink}" HorizontalAlignment="Center" />
         <TextBlock Style="{StaticResource Caption}" TextAlignment="Center" Margin="0,8,0,0"
                    Text="Demande une explication dans la discussion, puis appuie sur « Fiche » sous la réponse." />
       </StackPanel>
 
       <!-- Nouvelle fiche -->
-      <Border VerticalAlignment="Bottom" Background="{StaticResource Bg}"
-              BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,14,0,0"
+      <Border VerticalAlignment="Bottom" Background="{DynamicResource Bg}"
+              BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,14,0,0"
               x:Name="AddPanel">
         <StackPanel>
           <TextBlock Text="Nouvelle fiche" Style="{StaticResource SectionTitle}" />

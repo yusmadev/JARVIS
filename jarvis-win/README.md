@@ -13,10 +13,11 @@ La version fait foi dans `Jarvis.csproj` (`<Version>`).
 
 Une **tête presque ronde sans bouche**, dessinée en vectoriel (`Ui/OrbView.cs`) :
 
-- dégradé qui tourne, reflet diffus en haut à gauche, grain ;
-- deux yeux en gélule, clignement au repos ;
+- dégradé qui tourne, reflet diffus en haut à gauche, grain, liseré de silhouette ;
+- deux yeux en gélule qui clignent dans tous les états et suivent le curseur ;
 - anneau qui pulse à l'écoute, anneau large en parole, anneau en tirets en réflexion ;
-- quatre palettes d'état et une taille de 40 à 120 px ;
+- cinq palettes d'état (dont le rouge d'alerte quand aucune clé ne répond) et une
+  taille de 48 à 120 px ;
 - posée sur le bureau, déplaçable, clic pour ouvrir, clic droit pour le menu ;
 - **reste visible au-dessus des fenêtres plein écran** : elle se remet au premier
   plan toutes les 1,2 s sans voler le focus (vérifié sous une fenêtre plein écran
@@ -159,7 +160,9 @@ Une **tête presque ronde sans bouche**, dessinée en vectoriel (`Ui/OrbView.cs`
   Celsius », « n° 12 » → « numéro 12 »). Les espaces insécables et les
   caractères invisibles sont normalisés.
 - **Discussion** : recherche dans le fil (elle ignore la syntaxe Markdown) et épinglage
-  d'une réponse au-dessus du fil.
+  d'une réponse au-dessus du fil. Le fil est conservé d'une session à l'autre
+  (`%APPDATA%\Jarvis\discussion.json`, 24 derniers tours) : « Nouvelle discussion »
+  l'efface, « Copier » prend une réponse, « Stop » coupe une génération en cours.
 - **Aura et souris bleue** : pendant que Jarvis lit l'écran ou agit, une bande
   de 26 pixels au dégradé brusque borde l'écran (cyan pour la lecture, bleu
   franc pour la souris, violet pour la frappe) : présente, mais qui ne mange pas
@@ -191,7 +194,9 @@ Une **tête presque ronde sans bouche**, dessinée en vectoriel (`Ui/OrbView.cs`
   PNG**. Le bouton Partager ouvre une session sur le réseau local : le premier
   héberge sur le port 47811, les autres rejoignent son adresse ; scènes, traits
   et déplacements sont synchronisés. La session n'est ni chiffrée ni
-  authentifiée : à n'utiliser que sur un réseau de confiance. Les libellés
+  authentifiée par un code : l'hôte affiche six chiffres que les autres saisissent,
+  ce qui empêche un inconnu du réseau de dessiner — mais la session n'est pas
+  chiffrée pour autant : à réserver au réseau de la classe. Les libellés
   d'aires (`a^2`, `b^2`, `c^2`) sont automatiquement centrés dans les carrés,
   et ajoutés si le modèle les oublie.
 - **Réglages** : prénom et classe, clés d'API, connexion ENT, voix, apparence,
@@ -440,3 +445,7 @@ tools/make-icon.ps1                             # régénère Assets\jarvis.ico
 ```
 
 Les rendus de contrôle sont dans `design/`.
+
+Ces commandes ne sont compilées qu'en **Debug** : `build.ps1` et
+`dotnet publish -c Release` produisent un exe sans `App.Dev.cs`, qui n'a rien à
+faire chez l'élève.

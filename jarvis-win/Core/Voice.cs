@@ -155,8 +155,26 @@ public sealed class Voice : IDisposable
         StartPumpIfIdle();
     }
 
+    /// <summary>
+    /// Prend la phrase suivante, et les suivantes tant qu'elles restent
+    /// courtes : un même morceau a une prosodie continue, au lieu d'une
+    /// intonation qui repart de zéro à chaque phrase.
+    /// Appelé en tenant <see cref="_queueLock"/>.
+    /// </summary>
+    private string DequeueChunk()
+    {
+        var chunk = new StringBuilder(_queue.Dequeue());
+        while (_queue.Count > 0 && chunk.Length < 240)
+        {
+            chunk.Append(' ').Append(_queue.Peek());
+            _queue.Dequeue();
+        }
+        return chunk.ToString();
+    }
+
     private async Task PumpAsync(int generation)
     {
+        Task<string?>? ahead = null;
         try
         {
             while (true)
@@ -171,7 +189,7 @@ public sealed class Voice : IDisposable
                     }
                     if (_queue.Count > 0)
                     {
-                        next = _queue.Dequeue();
+                        next = DequeueChunk();
                         wait = null;
                     }
                     else if (!_streamOpen)
@@ -192,15 +210,46 @@ public sealed class Voice : IDisposable
                     await wait;
                     continue;
                 }
-                Utterance?.Invoke(next!);
+
+                string? path;
                 try
                 {
-                    await SpeakOneAsync(next!, generation);
+                    // Le morceau rendu pendant la lecture précédente : c'est ce
+                    // qui supprime l'attente de deux à trois secondes entre
+                    // deux phrases, due au temps de synthèse.
+                    path = ahead is not null ? await ahead : await RenderFileAsync(next!, generation);
                 }
                 catch (Exception ex)
                 {
                     Fail("Voix : " + ex.Message);
+                    ahead = null;
+                    continue;
                 }
+                ahead = null;
+                if (generation != _generation)
+                {
+                    if (path is not null)
+                    {
+                        TryDelete(path);
+                    }
+                    return;
+                }
+
+                // Le suivant se synthétise pendant que celui-ci se lit.
+                lock (_queueLock)
+                {
+                    if (generation == _generation && _queue.Count > 0)
+                    {
+                        ahead = RenderFileAsync(DequeueChunk(), generation);
+                    }
+                }
+
+                Utterance?.Invoke(next!);
+                if (path is null)
+                {
+                    continue;
+                }
+                await PlayFileAsync(path, generation);
             }
         }
         finally
@@ -218,24 +267,44 @@ public sealed class Voice : IDisposable
             {
                 SetSpeaking(false);
             }
+            // Une glisse interrompue laisserait un fichier temporaire : on le
+            // supprime dès que la synthèse rend la main.
+            if (ahead is not null)
+            {
+                _ = ahead.ContinueWith(task =>
+                {
+                    if (task.Status == TaskStatus.RanToCompletion && task.Result is string leftover)
+                    {
+                        TryDelete(leftover);
+                    }
+                }, TaskScheduler.Default);
+            }
         }
     }
 
-    private async Task SpeakOneAsync(string text, int generation)
+    /// <summary>
+    /// Rend un morceau en fichier audio, moteur après moteur. Rend null quand
+    /// la voix SAPI a parlé directement, ou quand l'arrêt a été demandé.
+    /// </summary>
+    private async Task<string?> RenderFileAsync(string text, int generation)
     {
         if (_config.Voice.Engine == VoiceEngines.Neural)
         {
             try
             {
-                await SpeakNeuralAsync(text, generation);
-                return;
+                byte[] audio = await EdgeTts.RenderAsync(text, _config.Voice.VoiceName, _config.Voice.Rate);
+                if (generation != _generation || audio.Length == 0)
+                {
+                    return null;
+                }
+                return await SaveTempAsync(audio, ".mp3");
             }
             catch (Exception ex)
             {
                 Fail("Voix naturelle : " + ex.Message);
                 if (generation != _generation)
                 {
-                    return;
+                    return null;
                 }
             }
         }
@@ -245,87 +314,51 @@ public sealed class Voice : IDisposable
         {
             try
             {
-                await SpeakElevenLabsAsync(text, generation);
-                return;
+                byte[] audio = await RequestElevenAsync(text);
+                if (generation != _generation || audio.Length == 0)
+                {
+                    return null;
+                }
+                return await SaveTempAsync(audio, ".mp3");
             }
             catch (Exception ex)
             {
                 Fail("ElevenLabs : " + ex.Message);
                 if (generation != _generation)
                 {
-                    return;
+                    return null;
                 }
             }
         }
 
         try
         {
-            await SpeakSystemAsync(text, generation);
-            return;
+            byte[] wav = await SystemVoices.RenderAsync(text, _config.Voice.VoiceName, _config.Voice.Rate);
+            if (generation != _generation || wav.Length == 0)
+            {
+                return null;
+            }
+            return await SaveTempAsync(wav, ".wav");
         }
         catch (Exception ex)
         {
             Fail("Voix Windows : " + ex.Message);
             if (generation != _generation)
             {
-                return;
+                return null;
             }
         }
 
         // Dernier recours : les voix SAPI historiques, toujours présentes.
         await SpeakWindowsAsync(text, generation);
+        return null;
     }
 
-    /// <summary>Une voix neuronale gratuite (Denise, Henri…), lue en ligne.</summary>
-    private async Task SpeakNeuralAsync(string text, int generation)
+    private static async Task<string> SaveTempAsync(byte[] audio, string extension)
     {
-        byte[] audio = await EdgeTts.RenderAsync(text, _config.Voice.VoiceName, _config.Voice.Rate);
-        if (generation != _generation || audio.Length == 0)
-        {
-            return;
-        }
-        string path = TempFile(".mp3");
-        try
-        {
-            await File.WriteAllBytesAsync(path, audio);
-            if (generation != _generation)
-            {
-                TryDelete(path);
-                return;
-            }
-            await PlayFileAsync(path, generation);
-        }
-        catch
-        {
-            TryDelete(path);
-            throw;
-        }
-    }
-
-    /// <summary>La voix moderne de Windows (Julie, Paul…), rendue en WAV hors ligne.</summary>
-    private async Task SpeakSystemAsync(string text, int generation)
-    {
-        byte[] wav = await SystemVoices.RenderAsync(text, _config.Voice.VoiceName, _config.Voice.Rate);
-        if (generation != _generation || wav.Length == 0)
-        {
-            return;
-        }
-        string path = TempFile(".wav");
-        try
-        {
-            await File.WriteAllBytesAsync(path, wav);
-            if (generation != _generation)
-            {
-                TryDelete(path);
-                return;
-            }
-            await PlayFileAsync(path, generation);
-        }
-        catch
-        {
-            TryDelete(path);
-            throw;
-        }
+        string path = TempFile(extension);
+        await File.WriteAllBytesAsync(path, audio);
+        return path;
     }
 
     public void Stop()
@@ -406,31 +439,6 @@ public sealed class Voice : IDisposable
         {
             // Voix absente ou occupée : l'écrit reste lisible, on n'interrompt pas la réponse.
             Fail("Voix Windows : " + ex.Message);
-        }
-    }
-
-    private async Task SpeakElevenLabsAsync(string text, int generation)
-    {
-        byte[] audio = await RequestElevenAsync(text);
-        if (generation != _generation || audio.Length == 0)
-        {
-            return;
-        }
-        string path = TempFile(".mp3");
-        try
-        {
-            await File.WriteAllBytesAsync(path, audio);
-            if (generation != _generation)
-            {
-                TryDelete(path);
-                return;
-            }
-            await PlayFileAsync(path, generation);
-        }
-        catch
-        {
-            TryDelete(path);
-            throw;
         }
     }
 

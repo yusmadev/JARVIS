@@ -37,6 +37,8 @@ public partial class SetupWindow : Window
             Show();
             Activate();
         };
+        PresentationButton.Click += (_, _) =>
+            new PresentationWindow(config, secrets) { Owner = this }.ShowDialog();
         FinishButton.Click += (_, _) => Complete(requireKey: true);
         LaterButton.Click += (_, _) => Complete(requireKey: false);
         RefreshEnt();

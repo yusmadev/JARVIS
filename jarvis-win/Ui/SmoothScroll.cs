@@ -51,12 +51,30 @@ public static class SmoothScroll
 
         view.PreviewMouseWheel -= OnWheel;
         view.Unloaded -= OnUnloaded;
+        view.RemoveHandler(FrameworkElement.RequestBringIntoViewEvent, BringHandler);
         if (e.NewValue is true)
         {
             view.PreviewMouseWheel += OnWheel;
             view.Unloaded += OnUnloaded;
+            view.AddHandler(FrameworkElement.RequestBringIntoViewEvent, BringHandler, true);
             view.PanningMode = PanningMode.VerticalOnly;
             view.IsDeferredScrollingEnabled = false;
+        }
+    }
+
+    private static readonly RequestBringIntoViewEventHandler BringHandler = OnBringIntoView;
+
+    /// <summary>
+    /// Pendant une glisse, un champ qui a le focus demandait à revenir dans la
+    /// vue à chaque image : la page remontait d'un cran et la molette vers le
+    /// haut semblait cassée. On ignore ces demandes le temps de l'animation.
+    /// </summary>
+    private static void OnBringIntoView(object sender, RequestBringIntoViewEventArgs e)
+    {
+        if (sender is ScrollViewer view &&
+            view.GetValue(GlideProperty) is GlideState state && state.Running)
+        {
+            e.Handled = true;
         }
     }
 
@@ -66,6 +84,7 @@ public static class SmoothScroll
         {
             view.PreviewMouseWheel -= OnWheel;
             view.Unloaded -= OnUnloaded;
+            view.RemoveHandler(FrameworkElement.RequestBringIntoViewEvent, BringHandler);
         }
     }
 
@@ -154,7 +173,16 @@ public static class SmoothScroll
         // Un cran de molette vaut 120 : on le convertit en une distance choisie
         // pour cette zone, indépendante du réglage « lignes par cran » de Windows.
         double notches = e.Delta / 120.0;
-        double target = Math.Clamp(view.VerticalOffset - notches * GetStep(view), 0, view.ScrollableHeight);
+        // Pendant une glisse, on repart de la cible en cours et non de la
+        // position affichée : sinon chaque cran reçu pendant l'animation ne
+        // gagnait que les quelques pixels déjà parcourus, et la molette vers le
+        // haut donnait l'impression de ne plus défiler.
+        double from = view.VerticalOffset;
+        if (view.GetValue(GlideProperty) is GlideState running && running.Running)
+        {
+            from = running.Target;
+        }
+        double target = Math.Clamp(from - notches * GetStep(view), 0, view.ScrollableHeight);
         Glide(view, target);
     }
 

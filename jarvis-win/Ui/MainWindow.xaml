@@ -8,7 +8,7 @@
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         ResizeMode="CanResize"
-        Background="{StaticResource Bg}"
+        Background="{DynamicResource Bg}"
         UseLayoutRounding="True"
         TextOptions.TextFormattingMode="Ideal">
 
@@ -18,14 +18,14 @@
                         UseAeroCaptionButtons="False" />
   </shell:WindowChrome.WindowChrome>
 
-  <Grid Background="{StaticResource Bg}">
+  <Grid Background="{DynamicResource Bg}">
     <Grid.RowDefinitions>
       <RowDefinition Height="54" />
       <RowDefinition Height="*" />
     </Grid.RowDefinitions>
 
     <!-- Barre de titre : la marque, l'état du modèle, les boutons de fenêtre. -->
-    <Grid x:Name="TitleBar" Background="{StaticResource Bg}" MouseLeftButtonDown="OnTitleBarDown">
+    <Grid x:Name="TitleBar" Background="{DynamicResource Bg}" MouseLeftButtonDown="OnTitleBarDown">
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="Auto" />
         <ColumnDefinition Width="*" />
@@ -33,20 +33,17 @@
       </Grid.ColumnDefinitions>
 
       <StackPanel Orientation="Horizontal" Margin="20,0,0,0" VerticalAlignment="Center">
-        <Border Width="26" Height="26" CornerRadius="7" Background="{StaticResource Chalk}">
+        <Border Width="26" Height="26" CornerRadius="7" Background="{DynamicResource Chalk}">
           <TextBlock Text="J" FontFamily="{StaticResource UiDisplay}" FontSize="16"
                      FontWeight="Bold" Foreground="#FFFFFF"
                      HorizontalAlignment="Center" VerticalAlignment="Center" />
         </Border>
         <TextBlock Text="Jarvis" FontFamily="{StaticResource UiDisplay}" FontSize="18"
-                   FontWeight="SemiBold" Foreground="{StaticResource Ink}"
+                   FontWeight="SemiBold" Foreground="{DynamicResource Ink}"
                    Margin="10,0,0,0" VerticalAlignment="Center" />
-        <TextBlock x:Name="VersionText" Style="{StaticResource Caption}" FontSize="11"
-                   Foreground="{StaticResource Faint}" Margin="8,2,0,0"
-                   VerticalAlignment="Center" />
-        <Border Width="1" Height="16" Background="{StaticResource Line}"
+        <Border Width="1" Height="16" Background="{DynamicResource Line}"
                 Margin="14,1,0,0" VerticalAlignment="Center" />
-        <Ellipse x:Name="Dot" Width="7" Height="7" Fill="{StaticResource Faint}"
+        <Ellipse x:Name="Dot" Width="7" Height="7" Fill="{DynamicResource Faint}"
                  Margin="14,1,0,0" VerticalAlignment="Center" />
         <TextBlock x:Name="ProviderText" Style="{StaticResource Caption}" FontSize="12.5"
                    Margin="7,0,0,0" Text="hors ligne" VerticalAlignment="Center" />
@@ -75,12 +72,11 @@
         <ColumnDefinition Width="*" />
       </Grid.ColumnDefinitions>
 
-      <Border Background="{StaticResource Surface}" BorderBrush="{StaticResource Line}"
+      <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}"
               BorderThickness="0,0,1,0">
         <Grid>
           <Grid.RowDefinitions>
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
           </Grid.RowDefinitions>
 
           <Grid x:Name="NavHost" Margin="14,22,14,0" VerticalAlignment="Top">
@@ -88,9 +84,9 @@
             <Border x:Name="NavIndicator" Height="40" VerticalAlignment="Top"
                     IsHitTestVisible="False" Visibility="Collapsed">
               <Grid>
-                <Border Background="{StaticResource Bg}" BorderBrush="{StaticResource Line}"
+                <Border Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Line}"
                         BorderThickness="1" CornerRadius="9" />
-                <Border Width="3" Height="20" Background="{StaticResource Chalk}"
+                <Border Width="3" Height="20" Background="{DynamicResource Chalk}"
                         CornerRadius="1.5" HorizontalAlignment="Left" Margin="-1,0,0,0" />
               </Grid>
               <Border.RenderTransform>
@@ -100,10 +96,12 @@
 
             <StackPanel>
               <TextBlock Text="Cahier" Style="{StaticResource Caption}" FontSize="11.5"
-                         Foreground="{StaticResource Faint}" Margin="14,0,0,10" />
+                         Foreground="{DynamicResource Faint}" Margin="14,0,0,10" />
 
               <RadioButton x:Name="ChatNav" Style="{StaticResource NavItem}" GroupName="Nav"
-                           IsChecked="True" Checked="OnChatNav">
+                           IsChecked="True" Checked="OnChatNav"
+                           AutomationProperties.Name="Discussion"
+                           AutomationProperties.HelpText="Ctrl+1">
                 <StackPanel Orientation="Horizontal">
                   <TextBlock Text="&#xE8BD;" FontFamily="{StaticResource Icons}" FontSize="14"
                              Width="20" VerticalAlignment="Center" />
@@ -112,7 +110,9 @@
               </RadioButton>
 
               <RadioButton x:Name="ScheduleNav" Style="{StaticResource NavItem}" GroupName="Nav"
-                           Checked="OnScheduleNav">
+                           Checked="OnScheduleNav"
+                           AutomationProperties.Name="Emploi du temps"
+                           AutomationProperties.HelpText="Ctrl+2">
                 <StackPanel Orientation="Horizontal">
                   <TextBlock Text="&#xE787;" FontFamily="{StaticResource Icons}" FontSize="14"
                              Width="20" VerticalAlignment="Center" />
@@ -121,7 +121,9 @@
               </RadioButton>
 
               <RadioButton x:Name="HomeworkNav" Style="{StaticResource NavItem}" GroupName="Nav"
-                           Checked="OnHomeworkNav">
+                           Checked="OnHomeworkNav"
+                           AutomationProperties.Name="Cahier de textes"
+                           AutomationProperties.HelpText="Ctrl+3">
                 <StackPanel Orientation="Horizontal">
                   <TextBlock Text="&#xE8A5;" FontFamily="{StaticResource Icons}" FontSize="14"
                              Width="20" VerticalAlignment="Center" />
@@ -130,7 +132,9 @@
               </RadioButton>
 
               <RadioButton x:Name="RevisionNav" Style="{StaticResource NavItem}" GroupName="Nav"
-                           Checked="OnRevisionNav">
+                           Checked="OnRevisionNav"
+                           AutomationProperties.Name="Révision"
+                           AutomationProperties.HelpText="Ctrl+4">
                 <StackPanel Orientation="Horizontal">
                   <TextBlock Text="&#xE8FD;" FontFamily="{StaticResource Icons}" FontSize="14"
                              Width="20" VerticalAlignment="Center" />
@@ -141,7 +145,9 @@
               <Border Style="{StaticResource Hairline}" Margin="12,16,12,16" />
 
               <RadioButton x:Name="SettingsNav" Style="{StaticResource NavItem}" GroupName="Nav"
-                           Checked="OnSettingsNav">
+                           Checked="OnSettingsNav"
+                           AutomationProperties.Name="Réglages"
+                           AutomationProperties.HelpText="Ctrl+5 ou Ctrl+virgule">
                 <StackPanel Orientation="Horizontal">
                   <TextBlock Text="&#xE713;" FontFamily="{StaticResource Icons}" FontSize="14"
                              Width="20" VerticalAlignment="Center" />
@@ -155,21 +161,10 @@
             </StackPanel>
           </Grid>
 
-          <Border Grid.Row="1" Background="{StaticResource Bg}" BorderBrush="{StaticResource Line}"
-                  BorderThickness="1" CornerRadius="10" Margin="14,0,14,16" Padding="13,11">
-            <StackPanel>
-              <TextBlock Text="PARLER" FontSize="10.5" FontWeight="SemiBold"
-                         Foreground="{StaticResource Faint}" Margin="0,0,0,6" />
-              <TextBlock Text="Ctrl + Alt + Espace" FontFamily="{StaticResource Ui}"
-                         FontSize="12.5" Foreground="{StaticResource Ink}" />
-              <TextBlock Text="Maintiens pour dicter." Style="{StaticResource Caption}"
-                         FontSize="11.5" Foreground="{StaticResource Muted}" Margin="0,2,0,0" />
-            </StackPanel>
-          </Border>
         </Grid>
       </Border>
 
-      <Border Grid.Column="1" Background="{StaticResource Bg}">
+      <Border Grid.Column="1" Background="{DynamicResource Bg}">
         <ContentControl x:Name="Host" />
       </Border>
     </Grid>

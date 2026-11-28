@@ -2,6 +2,29 @@
   {
     "type": "function",
     "function": {
+      "name": "recherche_web",
+      "description": "Cherche sur le web (Brave Search) : actualité, définition récente, prix, date, événement. Renvoie des extraits avec leur adresse. Cite la source dans ta réponse.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "requete": {
+            "type": "string",
+            "description": "Mots à chercher, en français, sans phrase complète."
+          },
+          "nombre": {
+            "type": "integer",
+            "description": "Nombre de résultats voulus (défaut 5, maximum 8)."
+          }
+        },
+        "required": [
+          "requete"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
       "name": "emploi_du_temps",
       "description": "Cours de la semaine publiés par l'ENT : jours, horaires, matières, salles, cours annulés.",
       "parameters": {
@@ -81,6 +104,159 @@
       "parameters": {
         "type": "object",
         "properties": {},
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "moodle_notes",
+      "description": "Notes et moyennes du carnet de notes Moodle, matière par matière. À utiliser dès que l'élève demande ses notes, une moyenne ou où il en est.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "moodle_contenu",
+      "description": "Contenu d'un cours Moodle : sections, ressources, devoirs, quiz. Pour savoir ce qu'il y a à réviser ou retrouver un document du cours.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "cours": {
+            "type": "string",
+            "description": "Nom du cours, même partiel : « SVT », « histoire », « maths »."
+          }
+        },
+        "required": [
+          "cours"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "moodle_rendus",
+      "description": "Devoirs Moodle récents et leur état (rendu ou non), avec la date limite.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "jours": {
+            "type": "integer",
+            "description": "Fenêtre en jours en arrière (défaut 21)."
+          }
+        },
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "notes_ent",
+      "description": "Notes et évaluations publiées par l'ENT (Mon Bureau Numérique). À utiliser dès que l'élève demande ses notes ou sa moyenne.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "absences_ent",
+      "description": "Absences et retards signalés par l'ENT, avec leur justification.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "bilan_soir",
+      "description": "Bilan du soir en une lecture : cours de demain, devoirs des trois jours, échéances Moodle et agenda personnel. À appeler quand l'élève demande ce qu'il a demain ou ce qu'il doit faire ce soir.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "agenda_externe",
+      "description": "Rendez-vous de l'agenda personnel de l'élève (Google Agenda, Outlook…), sur les prochains jours : rendez-vous, rendez-vous médicaux, sorties.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "jours": {
+            "type": "integer",
+            "description": "Fenêtre en jours à venir (défaut 14)."
+          }
+        },
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "todoist_taches",
+      "description": "Liste les tâches Todoist de l'élève.",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "todoist_ajouter",
+      "description": "Ajoute une tâche dans Todoist. À utiliser quand l'élève demande de noter quelque chose à faire.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "tache": {
+            "type": "string",
+            "description": "Texte de la tâche."
+          },
+          "echeance": {
+            "type": "string",
+            "description": "Échéance en langage naturel : « demain », « vendredi 18h ». Vide si aucune."
+          }
+        },
+        "required": [
+          "tache"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "notion_cherche",
+      "description": "Cherche une page dans les notes Notion de l'élève (pages partagées avec l'intégration).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "recherche": {
+            "type": "string",
+            "description": "Mots du titre de la page ; vide pour les pages récentes."
+          }
+        },
         "required": []
       }
     }

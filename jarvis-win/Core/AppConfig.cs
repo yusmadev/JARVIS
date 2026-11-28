@@ -22,10 +22,13 @@ public sealed class AppConfig
     public string ClassName { get; set; } = "";
     public LlmSettings Llm { get; set; } = new();
     public VoiceSettings Voice { get; set; } = new();
+    public PersonaSettings Persona { get; set; } = new();
     public UiSettings Ui { get; set; } = new();
     public EntSettings Ent { get; set; } = new();
 
     public MoodleSettings Moodle { get; set; } = new();
+    public CalendarSettings Calendar { get; set; } = new();
+    public SupabaseSettings Supabase { get; set; } = new();
     public ControlSettings Control { get; set; } = new();
     public HotkeySettings Hotkey { get; set; } = new();
     public WakeSettings Wake { get; set; } = new();
@@ -117,6 +120,8 @@ public sealed class AppConfig
     /// </summary>
     private void Migrate()
     {
+        Persona.Normalize();
+        Ui.Normalize();
         if (SchemaVersion < 1)
         {
             // Avant la version 1, les réglages étaient normalisés un à un, sans numéro.
@@ -157,10 +162,20 @@ public sealed class AppConfig
 
 public sealed class LlmSettings
 {
-    public List<string> Order { get; set; } = ["groq", "openrouter", "unorouter", "ollama"];
+    /// <summary>
+    /// L'ordre d'essai. Chaque offre gratuite a son quota : en enchaîner
+    /// plusieurs, c'est tenir toute la journée quand un fournisseur dit
+    /// « plus de jetons ». Le modèle local ferme la marche, sans quota.
+    /// </summary>
+    public List<string> Order { get; set; } =
+        ["groq", "cerebras", "mistral", "gemini", "openrouter", "unorouter", "ollama"];
+
     public Dictionary<string, string> Models { get; set; } = new()
     {
         ["groq"] = "openai/gpt-oss-120b",
+        ["cerebras"] = "gpt-oss-120b",
+        ["mistral"] = "mistral-small-latest",
+        ["gemini"] = "gemini-2.5-flash",
         ["openrouter"] = "nvidia/nemotron-3.5-lightning:free",
         ["unorouter"] = "gpt-oss-120b:free",
         ["ollama"] = "qwen2.5:0.5b",
@@ -216,12 +231,70 @@ public sealed class LlmSettings
         {
             Order.Add("unorouter");
         }
+        // Les trois secours arrivés ensuite se glissent juste avant le modèle
+        // local, pour ne pas changer l'ordre déjà choisi par l'élève.
+        string[] later = ["cerebras", "mistral", "gemini"];
+        int insertAt = Order.IndexOf("ollama");
+        foreach (string name in later)
+        {
+            if (Order.Contains(name))
+            {
+                continue;
+            }
+            if (insertAt < 0)
+            {
+                Order.Add(name);
+            }
+            else
+            {
+                Order.Insert(insertAt++, name);
+            }
+            if (!Models.ContainsKey(name))
+            {
+                Models[name] = LlmClient.DefaultModel(name);
+            }
+        }
         // Le secours local arrive en dernier : sans Ollama lancé, il échoue vite
         // et le disjoncteur le met de côté.
         if (!Order.Contains("ollama"))
         {
             Order.Add("ollama");
         }
+    }
+}
+
+/// <summary>
+/// La façon dont Jarvis parle : elle ne change ni ses outils ni ses données,
+/// seulement la tournure de ses réponses.
+/// </summary>
+public sealed class PersonaSettings
+{
+    /// <summary>« frere », « prof », « direct » ou « detendu ».</summary>
+    public string Tone { get; set; } = "frere";
+
+    /// <summary>« court », « normal » ou « long ».</summary>
+    public string Length { get; set; } = "normal";
+
+    /// <summary>Un emoji de temps en temps, jamais plus d'un par réponse.</summary>
+    public bool Emoji { get; set; }
+
+    public bool Humor { get; set; } = true;
+
+    /// <summary>Le petit nom que Jarvis donne à l'élève (vide : son prénom).</summary>
+    public string Nickname { get; set; } = "";
+
+    /// <summary>Une valeur inconnue (profil bricolé à la main) revient au défaut.</summary>
+    public void Normalize()
+    {
+        if (Tone is not ("frere" or "prof" or "direct" or "detendu"))
+        {
+            Tone = "frere";
+        }
+        if (Length is not ("court" or "normal" or "long"))
+        {
+            Length = "normal";
+        }
+        Nickname = (Nickname ?? "").Trim();
     }
 }
 
@@ -331,6 +404,12 @@ public sealed class EntSettings
     public string LastName { get; set; } = "";
 }
 
+/// <summary>L'agenda externe : l'adresse secrète d'un flux ICS, sans compte ni jeton.</summary>
+public sealed class CalendarSettings
+{
+    public string FeedUrl { get; set; } = "";
+}
+
 /// <summary>Le Moodle de l'établissement : une adresse, et un jeton chiffré à part.</summary>
 public sealed class MoodleSettings
 {
@@ -371,8 +450,29 @@ public sealed class UiSettings
     public double OrbX { get; set; } = double.NaN;
     public double OrbY { get; set; } = double.NaN;
     public double OrbSize { get; set; } = 56;
-    public bool OrbLight { get; set; } = true;
 
     /// <summary>L'aura bleue et la souris de Jarvis pendant qu'il agit.</summary>
     public bool Aura { get; set; } = true;
+
+    /// <summary>« craie », « foret », « sepia » ou « nuit ». Appliqué au démarrage.</summary>
+    public string Theme { get; set; } = "craie";
+
+    /// <summary>Coupé : plus de rebond de la boule, de clignements ni de transitions.</summary>
+    public bool ReduceMotion { get; set; }
+
+    /// <summary>Échelle du texte des réponses (0,85 à 1,3), appliquée au démarrage.</summary>
+    public double TextScale { get; set; } = 1.0;
+
+    /// <summary>Une valeur inconnue ou hors bornes revient à un réglage sûr.</summary>
+    public void Normalize()
+    {
+        if (Theme is not ("craie" or "foret" or "sepia" or "nuit"))
+        {
+            Theme = "craie";
+        }
+        if (double.IsNaN(TextScale) || TextScale < 0.85 || TextScale > 1.3)
+        {
+            TextScale = 1.0;
+        }
+    }
 }

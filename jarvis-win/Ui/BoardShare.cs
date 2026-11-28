@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -11,6 +12,7 @@ namespace Jarvis.Ui;
 public sealed class ShareMessage
 {
     public string Kind { get; set; } = "";
+    public string Code { get; set; } = "";
     public BoardScene? Scene { get; set; }
     public List<BoardPoint>? Points { get; set; }
     public string Color { get; set; } = "encre";
@@ -22,12 +24,17 @@ public sealed class ShareMessage
 
 /// <summary>
 /// Session de tableau partagé sur le réseau local : le premier élève héberge,
-/// les autres rejoignent son adresse. Les scènes, les traits et les déplacements
-/// passent par des lignes JSON sur un socket TCP. Pas de compte, pas de cloud :
-/// à réserver au réseau de la classe.
+/// les autres rejoignent son adresse en saisissant le code affiché chez l'hôte.
+/// Les scènes, les traits et les déplacements passent par des lignes JSON sur un
+/// socket TCP. Pas de compte, pas de cloud : à réserver au réseau de la classe.
+/// Le code n'est pas un chiffrement — quelqu'un qui écoute le réseau peut le
+/// lire — mais il empêche un inconnu du même Wi-Fi de dessiner sur le tableau.
 /// </summary>
 public sealed class BoardShare : IDisposable
 {
+    /// <summary>Une scène légitime fait quelques dizaines de kilo-octets.</summary>
+    private const int MaxLine = 1024 * 1024;
+
     private readonly List<TcpClient> _clients = [];
     private readonly object _gate = new();
     private TcpListener? _listener;
@@ -37,28 +44,37 @@ public sealed class BoardShare : IDisposable
     public int Port { get; private set; }
     public bool IsHost { get; private set; }
 
+    /// <summary>Code de la session, à six chiffres, affiché chez l'hôte.</summary>
+    public string Code { get; private set; } = "";
+
     public event Action<BoardScene>? SceneReceived;
     public event Action? ClientJoined;
     public event Action<IReadOnlyList<BoardPoint>, string, double>? InkReceived;
     public event Action<string, double, double>? MoveReceived;
 
-    public void Host(int port = 47811, bool localOnly = false)
+    /// <summary>Ouvre l'écoute et renvoie le code que les autres devront saisir.</summary>
+    public string Host(int port = 47811, bool localOnly = false)
     {
         Port = port;
         IsHost = true;
+        Code = Random.Shared.Next(100000, 1000000).ToString(CultureInfo.InvariantCulture);
         _listener = new TcpListener(localOnly ? IPAddress.Loopback : IPAddress.Any, port);
         _listener.Start();
         _cancel = new CancellationTokenSource();
         _ = AcceptAsync(_listener, _cancel.Token);
+        return Code;
     }
 
-    public async Task JoinAsync(string host, int port = 47811)
+    public async Task JoinAsync(string host, string code, int port = 47811)
     {
         Port = port;
         IsHost = false;
+        Code = code.Trim();
         var client = new TcpClient();
         await client.ConnectAsync(host, port);
         Add(client);
+        // L'hôte refuse tout ce qui n'est pas précédé du bon code.
+        Write(client, JsonSerializer.Serialize(new ShareMessage { Kind = "hello", Code = Code }));
     }
 
     private async Task AcceptAsync(TcpListener listener, CancellationToken token)
@@ -104,11 +120,14 @@ public sealed class BoardShare : IDisposable
 
     private async Task ReadAsync(TcpClient client)
     {
+        // Chez le client, l'hôte est déjà authentifié : c'est nous qui avons
+        // envoyé le code pour entrer.
+        bool trusted = !IsHost;
         try
         {
-            using NetworkStream stream = client.GetStream();
+            NetworkStream stream = client.GetStream();
             using var reader = new StreamReader(stream, Encoding.UTF8);
-            while (await reader.ReadLineAsync() is string line)
+            while (await ReadLineAsync(reader) is string line)
             {
                 if (line.Length == 0)
                 {
@@ -127,6 +146,25 @@ public sealed class BoardShare : IDisposable
                 {
                     continue;
                 }
+
+                if (!trusted)
+                {
+                    // Premier message obligatoire : le code de la session. Sans
+                    // lui, n'importe qui sur le réseau dessinait sur le tableau.
+                    if (message.Kind != "hello" ||
+                        !string.Equals(message.Code.Trim(), Code, StringComparison.Ordinal))
+                    {
+                        return;
+                    }
+                    trusted = true;
+                    continue;
+                }
+                if (message.Kind == "hello")
+                {
+                    // Un client peut en recevoir un de l'hôte : rien à faire.
+                    continue;
+                }
+
                 Dispatch(message);
                 if (IsHost)
                 {
@@ -145,6 +183,37 @@ public sealed class BoardShare : IDisposable
                 _clients.Remove(client);
             }
             client.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Une ligne, mais bornée : sans limite, un pair pouvait envoyer un flux
+    /// sans fin et faire grossir la mémoire de Jarvis jusqu'au plantage.
+    /// </summary>
+    private static async Task<string?> ReadLineAsync(StreamReader reader)
+    {
+        var text = new StringBuilder(256);
+        var buffer = new char[1024];
+        while (true)
+        {
+            int read = await reader.ReadAsync(buffer.AsMemory(0, buffer.Length));
+            if (read == 0)
+            {
+                return text.Length == 0 ? null : text.ToString();
+            }
+            for (int index = 0; index < read; index++)
+            {
+                char letter = buffer[index];
+                if (letter == '\n')
+                {
+                    return text.ToString().TrimEnd('\r');
+                }
+                text.Append(letter);
+                if (text.Length > MaxLine)
+                {
+                    return null;
+                }
+            }
         }
     }
 
@@ -233,5 +302,6 @@ public sealed class BoardShare : IDisposable
         }
         _listener = null;
         _cancel = null;
+        Code = "";
     }
 }

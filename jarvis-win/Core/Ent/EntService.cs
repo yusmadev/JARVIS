@@ -95,6 +95,20 @@ public sealed class EntService
         return items;
     }
 
+    /// <summary>Notes publiées par l'ENT (évaluations).</summary>
+    public async Task<IReadOnlyList<EntRecord>> EvaluationsAsync(CancellationToken token = default)
+    {
+        await EnsureProfileAsync(token);
+        return await Client.EvaluationsAsync(token);
+    }
+
+    /// <summary>Absences et retards signalés par l'ENT.</summary>
+    public async Task<IReadOnlyList<EntRecord>> AbsencesAsync(CancellationToken token = default)
+    {
+        await EnsureProfileAsync(token);
+        return await Client.AbsencesAsync(token);
+    }
+
     /// <summary>Coche un devoir sur l'ENT, puis vide le cache pour relire l'état réel.</summary>
     public async Task SetHomeworkDoneAsync(string id, bool done, CancellationToken token = default)
     {
