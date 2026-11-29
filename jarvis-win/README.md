@@ -226,9 +226,11 @@ tu te connectes normalement avec ÉduConnect, Jarvis récupère le code de retou
 ## Moodle
 
 Le Moodle de l'établissement se règle dans **Réglages → Moodle** : l'adresse du
-site et une clé de service (dans Moodle : Préférences → Sécurité → Clés de
-sécurité, service « Application mobile » ; certains établissements désactivent
-ce service). Jarvis lit alors le calendrier Moodle (`core_calendar_get_action_events_by_timesort`)
+site, l'identifiant et le mot de passe habituels. Jarvis les échange une fois
+contre un jeton du service « Application mobile » (`/login/token.php`), comme
+l'application officielle ; le mot de passe n'est pas conservé, seul le jeton
+l'est, chiffré. Certains établissements désactivent ce service, et un
+établissement en SSO/2FA refuse cette connexion directe. Jarvis lit alors le calendrier Moodle (`core_calendar_get_action_events_by_timesort`)
 — devoirs, quiz, ateliers — et l'ajoute aux faits transmis au modèle pour les
 questions de devoirs. Le jeton est chiffré (DPAPI) et jamais affiché.
 - La recherche tolère le libellé complet (« Lycée-Collège Jean-Monnet ») : si
@@ -244,6 +246,127 @@ questions de devoirs. Le jeton est chiffré (DPAPI) et jamais affiché.
   jour ; l'installateur prévient s'il manque.
 - Données lues : agenda (`/agendas`), cahier de textes
   (`/homework-assignments`). Aucune écriture dans l'ENT.
+
+## Brancher le compte Supabase (connexion Google)
+
+Le compte est facultatif, mais pour qu'il fonctionne chez les élèves il faut le
+brancher **une fois**, côté distributeur. Tant que ce n'est pas fait, le bouton
+« Se connecter avec Google » reste désactivé et le dit. Il y a quatre choses à
+faire : les deux valeurs dans le code, le SQL, les adresses de retour, et
+l'activation de Google. Compter vingt minutes.
+
+### 1. Créer le projet et relever les deux valeurs
+
+1. Sur [supabase.com](https://supabase.com), créer un projet (nom libre, région
+   `eu-west-1` ou `eu-central-1`, mot de passe de base de données à conserver).
+2. Ouvrir **Project Settings → API** et noter :
+   - **Project URL**, de la forme `https://abcdefghijkl.supabase.co` ;
+   - la clé **`anon` `public`** (pas la clé `service_role`, qui ne doit jamais
+     entrer dans l'application).
+3. Coller ces deux valeurs dans `Core/SupabaseProject.cs` :
+
+```csharp
+public static class SupabaseProject
+{
+    public const string Url = "https://abcdefghijkl.supabase.co";
+    public const string AnonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6...";
+}
+```
+
+Ces deux valeurs sont publiques par conception (elles partent dans l'exe) :
+elles identifient le projet, pas un compte. Aucune clé secrète n'est embarquée.
+
+### 2. Créer la table de profil
+
+1. Dans Supabase : **SQL Editor → New query**.
+2. Coller tout le contenu de `supabase/schema.sql` (table `profiles` + trois
+   politiques RLS : lecture, création et mise à jour limitées à `auth.uid() = id`).
+3. **Run**. Le résultat attendu est « Success. No rows returned ».
+
+Sans ce script, « Envoyer mon profil » répond « La table « profiles » n'existe
+pas encore dans le projet Supabase » ; avec la table mais sans les politiques,
+la réponse parle de politique RLS.
+
+### 3. Autoriser les adresses de retour locales
+
+Jarvis écoute le retour sur la boucle locale, du port 43117 au port 43122 (il
+passe au suivant si le précédent est occupé). Dans Supabase :
+**Authentication → URL Configuration → Redirect URLs**, ajouter les six lignes :
+
+```
+http://127.0.0.1:43117/callback/**
+http://127.0.0.1:43118/callback/**
+http://127.0.0.1:43119/callback/**
+http://127.0.0.1:43120/callback/**
+http://127.0.0.1:43121/callback/**
+http://127.0.0.1:43122/callback/**
+```
+
+Les jokers suivent les règles de Supabase : les **séparateurs sont `.` et `/`**.
+`*` remplace une suite de caractères **sans franchir** un séparateur, `**`
+franchit aussi les séparateurs. Ici le chemin est `/callback/<état>`, où l'état
+est en base64url (lettres, chiffres, `-`, `_`) : il ne contient aucun séparateur,
+donc `*` suffirait, et `**` marche aussi — les six lignes ci-dessus prennent
+`**` pour rester valables si le chemin gagnait un niveau. Ce qui casse en
+pratique n'est pas le joker mais un **port oublié** : Jarvis passe au port
+suivant quand le précédent est occupé, et une adresse absente de la liste est
+refusée par Supabase.
+
+### 4. Activer Google
+
+1. Dans [Google Cloud Console](https://console.cloud.google.com), créer un
+   projet « Jarvis ».
+2. **APIs & Services → OAuth consent screen** : type **External**, nom de
+   l'application `Jarvis`, courriel d'assistance et courriel du développeur.
+   Laisser les scopes par défaut (`email`, `profile`, `openid` sont ajoutés
+   seuls). En mode **Testing**, ajouter chaque compte Google qui doit tester
+   (limite de 100 comptes) ; pour un usage large, publier l'application
+   (vérification Google non requise pour ces trois scopes).
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID** :
+   type **Web application**, nom `Jarvis (Supabase)`, et dans
+   **Authorized redirect URIs** :
+
+```
+https://abcdefghijkl.supabase.co/auth/v1/callback
+```
+
+   (remplacer `abcdefghijkl` par la référence du projet ; Supabase affiche
+   cette adresse exacte, en lecture seule, dans l'écran de l'étape suivante).
+4. Copier le **Client ID** et le **Client secret**.
+5. Dans Supabase : **Authentication → Providers → Google**, activer, coller les
+   deux valeurs, **Save**.
+6. Facultatif : **Authentication → Providers → Email** peut être désactivé,
+   puisque Jarvis ne propose que Google.
+
+### 5. Reconstruire et vérifier
+
+```powershell
+cd jarvis-win
+powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1
+```
+
+Puis, dans l'application (Debug ou installeur) :
+
+1. **Réglages → Compte → Se connecter avec Google** : le navigateur s'ouvre, le
+   choix du compte Google apparaît, puis une page « Connexion terminée ».
+2. Le statut affiche « Connecté (adresse) ». Dans Supabase → **Authentication →
+   Users**, la ligne du compte doit exister.
+3. **Envoyer mon profil** : le message « Profil enregistré dans ton compte »
+   doit apparaître, et Supabase → **Table Editor → profiles** doit montrer la
+   ligne (prénom, classe, ton, palette).
+4. **Se déconnecter** : la session disparaît de **Authentication → Sessions**
+   (la révocation est faite côté serveur).
+
+### Si ça bloque
+
+| Message | Cause | Remède |
+| --- | --- | --- |
+| « Adresse de retour non autorisée dans le projet Supabase » | port utilisé absent de Redirect URLs (une seule ligne déclarée, ou un autre port) | ajouter les six lignes de l'étape 3 |
+| « La connexion Google n'est pas activée sur le projet Supabase » | fournisseur Google désactivé | étape 4.5 |
+| « La table « profiles » n'existe pas encore » | SQL non exécuté | étape 2 |
+| « Le projet Supabase refuse l'accès à cette ligne (politique RLS) » | politiques RLS absentes ou compte différent | réexécuter `supabase/schema.sql` |
+| « Les ports 43117 à 43122 sont occupés » | autre programme sur ces ports | fermer ce programme (l'allowlist couvre déjà toute la plage) |
+| Le navigateur reste sur Supabase puis revient sans connexion | adresse de retour acceptée mais code non reçu | vérifier que le projet répond en PKCE : Jarvis n'envoie que `code_challenge` |
 
 ## Pas encore porté
 
