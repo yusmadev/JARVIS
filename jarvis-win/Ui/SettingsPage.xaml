@@ -30,6 +30,13 @@
                 FontSize="12" Padding="11,6" Content="Se déconnecter" Margin="8,0,0,0" />
       </StackPanel>
       <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+        <Button x:Name="AccountSend" Style="{StaticResource QuietButton}" Content="Envoyer mon profil" />
+        <Button x:Name="AccountFetch" Style="{StaticResource QuietButton}" Margin="8,0,0,0"
+                Content="Récupérer mon profil" />
+      </StackPanel>
+      <TextBlock Style="{StaticResource Caption}" FontSize="11" Margin="2,6,0,0" MaxWidth="560"
+                 Text="Le profil, c'est le prénom, la classe, le ton des réponses et la palette — rien d'autre ne quitte l'ordinateur." />
+      <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
         <Button x:Name="AccountPresentation" Style="{StaticResource QuietButton}"
                 Content="Présentation du logiciel" />
         <TextBlock x:Name="AccountNote" Style="{StaticResource Caption}" Margin="12,0,0,0"

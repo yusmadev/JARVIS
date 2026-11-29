@@ -19,6 +19,8 @@ internal sealed class AccountSection(SettingsPage page, SettingsContext context)
     {
         page.AccountSignIn.Click += async (_, _) => await SignInAsync();
         page.AccountSignOut.Click += async (_, _) => await SignOutAsync();
+        page.AccountSend.Click += async (_, _) => await SendProfileAsync();
+        page.AccountFetch.Click += async (_, _) => await FetchProfileAsync();
         page.AccountPresentation.Click += (_, _) => OpenPresentation();
         page.ConnectionsCheck.Click += async (_, _) => await CheckAsync();
         page.StartupToggle.Click += (_, _) => SetStartup(page.StartupToggle.IsChecked == true);
@@ -41,6 +43,8 @@ internal sealed class AccountSection(SettingsPage page, SettingsContext context)
         }
         page.AccountSignIn.IsEnabled = Supabase.Configured;
         page.AccountSignOut.IsEnabled = Client.SignedIn;
+        page.AccountSend.IsEnabled = Client.SignedIn;
+        page.AccountFetch.IsEnabled = Client.SignedIn;
         page.StartupToggle.IsChecked = Autostart.Enabled;
         BuildConnections();
     }
@@ -69,6 +73,40 @@ internal sealed class AccountSection(SettingsPage page, SettingsContext context)
             page.AccountSignIn.Content = original;
             page.AccountSignIn.IsEnabled = Supabase.Configured;
             Refresh();
+        }
+    }
+
+    private async Task SendProfileAsync()
+    {
+        page.AccountNote.Text = "Envoi du profil…";
+        try
+        {
+            await Client.SaveProfileAsync(context.Config);
+            page.AccountNote.Text = "Profil enregistré dans ton compte.";
+        }
+        catch (Exception ex) when (ex is SupabaseException or HttpRequestException or TaskCanceledException)
+        {
+            page.AccountNote.Text = "Envoi impossible : " + ex.Message;
+        }
+    }
+
+    private async Task FetchProfileAsync()
+    {
+        page.AccountNote.Text = "Lecture du profil…";
+        try
+        {
+            bool found = await Client.LoadProfileAsync(context.Config);
+            page.AccountNote.Text = found
+                ? "Profil repris depuis ton compte : prénom, classe, ton et palette."
+                : "Aucun profil enregistré dans ce compte : envoie le tien d'abord.";
+            if (found)
+            {
+                context.AppearanceChanged();
+            }
+        }
+        catch (Exception ex) when (ex is SupabaseException or HttpRequestException or TaskCanceledException)
+        {
+            page.AccountNote.Text = "Lecture impossible : " + ex.Message;
         }
     }
 

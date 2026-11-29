@@ -51,6 +51,13 @@ public static class OAuth
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(30) };
 
+    /// <summary>
+    /// Comment l'adresse est ouverte. Le test le remplace par une requête vers
+    /// un faux service : le reste du flux est alors exercé pour de vrai, sans
+    /// navigateur et sans compte.
+    /// </summary>
+    internal static Func<string, Task>? BrowserOverride { get; set; }
+
     public static string RedirectUri(int port) => $"http://127.0.0.1:{port}/callback";
 
     /// <summary>
@@ -371,7 +378,32 @@ public static class OAuth
     private static async Task<string> BrowseAsync(TcpListener listener, string url, string state,
         CancellationToken token)
     {
+        // L'ouverture et l'attente avancent ensemble : un navigateur qui attend
+        // la réponse du serveur local (le cas du test) ne peut pas le bloquer.
+        Task opened = OpenBrowserAsync(url);
+        Task<string> received = WaitForCodeAsync(listener, state, token);
+        if (await Task.WhenAny(opened, received) == opened)
+        {
+            // Une erreur d'ouverture (navigateur absent, stratégie bloquante)
+            // remonte tout de suite, au lieu d'attendre cinq minutes.
+            await opened;
+        }
+        return await received;
+    }
+
+    private static Task OpenBrowserAsync(string url)
+    {
+        if (BrowserOverride is { } browser)
+        {
+            return browser(url);
+        }
         Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        return Task.CompletedTask;
+    }
+
+    private static async Task<string> WaitForCodeAsync(TcpListener listener, string state,
+        CancellationToken token)
+    {
         while (true)
         {
             using TcpClient client = await listener.AcceptTcpClientAsync(token);
