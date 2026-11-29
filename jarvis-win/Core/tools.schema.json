@@ -25,6 +25,29 @@
   {
     "type": "function",
     "function": {
+      "name": "cours_cherche",
+      "description": "Cherche dans les cours que l'élève a déposés (textes, Markdown, Word) : retrouve le passage qui parle d'une notion et le fichier d'où il vient. À utiliser pour réviser ou retrouver une définition du cours.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "recherche": {
+            "type": "string",
+            "description": "Mots à chercher : une notion, un terme du cours."
+          },
+          "cours": {
+            "type": "string",
+            "description": "Nom ou matière du cours à interroger ; vide pour chercher dans tous."
+          }
+        },
+        "required": [
+          "recherche"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
       "name": "emploi_du_temps",
       "description": "Cours de la semaine publiés par l'ENT : jours, horaires, matières, salles, cours annulés.",
       "parameters": {

@@ -88,13 +88,7 @@ public partial class SetupWindow : Window
         e.Handled = true;
     }
 
-    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
-    {
-        if (!_completed && !_config.SetupCompleted)
-        {
-            _config.SetupCompleted = true;
-            _config.Save();
-        }
-        base.OnClosing(e);
-    }
+    // Fermer la fenêtre par la croix ne compte pas comme « terminé » :
+    // l'assistant revient au prochain démarrage. Seuls les boutons
+    // « Terminer » et « Plus tard » écrivent la configuration.
 }

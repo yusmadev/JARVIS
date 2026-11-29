@@ -13,9 +13,11 @@ namespace Jarvis.Core;
 /// au lieu de recevoir des données devinées à partir de mots-clés.
 /// </summary>
 public sealed class ToolBox(EntService ent, MoodleClient moodle, Brain brain, AppConfig config,
-    Skills? skills = null, McpHost? mcp = null, SecretStore? secrets = null)
+    Skills? skills = null, McpHost? mcp = null, SecretStore? secrets = null, CourseNotes? courseNotes = null)
 {
     private readonly WebSearch? web = secrets is null ? null : new WebSearch(secrets);
+
+    private readonly CourseNotes courses = courseNotes ?? new CourseNotes();
 
     private readonly Todoist? todoist = secrets is null ? null : new Todoist(secrets);
 
@@ -173,6 +175,7 @@ public sealed class ToolBox(EntService ent, MoodleClient moodle, Brain brain, Ap
                 "notion_cherche" => await NotionSearchAsync(Text(root, "recherche"), token),
                 "notes_personnelles" => Notes(root),
                 "recherche_web" => await WebAsync(Text(root, "requete"), Number(root, "nombre", 5), token),
+                "cours_cherche" => SearchCourses(Text(root, "recherche"), Text(root, "cours")),
                 "competences" => SkillsText(),
                 "lire_competence" => ReadSkill(Text(root, "nom")),
                 "lancer_application" => ComputerTools.Launch(Text(root, "nom")),
@@ -737,6 +740,9 @@ public sealed class ToolBox(EntService ent, MoodleClient moodle, Brain brain, Ap
     private string ReadSkill(string name) => skills is null
         ? "Les compétences ne sont pas chargées."
         : skills.Read(name);
+
+    /// <summary>Les cours déposés par l'élève : le passage qui répond, avec son fichier.</summary>
+    private string SearchCourses(string query, string course) => Limit(courses.Search(query, course));
 
     private string Notes(JsonElement args)
     {

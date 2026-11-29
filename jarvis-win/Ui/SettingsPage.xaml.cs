@@ -58,6 +58,7 @@ public partial class SettingsPage : UserControl
         new AppearanceSection(this, _context).Bind();
         new ComputerSection(this, _context).Bind();
         new MemorySection(this, _context).Bind();
+        new CoursesSection(this, _context).Bind();
         _wake.Bind();
         _diagnostic.Bind();
         _hotkey.Bind();

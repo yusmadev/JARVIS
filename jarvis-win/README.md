@@ -374,11 +374,14 @@ Puis, dans l'application (Debug ou installeur) :
 
 ## Pas encore porté
 
-Trois fonctions de la version Python n'ont pas d'équivalent ici : le **dépôt de
-cours** (PDF, DOCX et photos déposés sur la boule, puis interrogeables), la
-**recherche web sourcée** (Exa) et le **quiz oral**. Moodle, les rappels de
-devoirs et le contrôle du PC, eux, sont portés (`Core/MoodleClient.cs`,
-`CheckReminders`, `Core/ComputerTools.cs`).
+Le **dépôt de cours** existe depuis la 2.23.2 : Réglages → Mes cours lit les
+fichiers texte, Markdown et Word, et l'outil `cours_cherche` retrouve le passage
+qui répond en citant le fichier. Les PDF et les photos ne sont pas encore lus
+(aucun décodeur n'est embarqué). La **recherche web sourcée** passe par Brave
+(clé gratuite) ou Wikipédia, avec l'adresse de chaque extrait. Reste le **quiz
+oral** : il demande la boucle micro → question → correction, pas encore écrite.
+Moodle, les rappels de devoirs et le contrôle du PC sont portés
+(`Core/MoodleClient.cs`, `CheckReminders`, `Core/ComputerTools.cs`).
 
 ## Installer
 

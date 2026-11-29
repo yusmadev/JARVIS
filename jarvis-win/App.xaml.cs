@@ -760,7 +760,8 @@ public partial class App : Application
 			_bargeIn?.Dispose();
 			_mic?.Dispose();
 			_mcp?.Dispose();
-			_voice.Dispose();
+			// Un démarrage interrompu (tests, mode instantané) laisse le champ vide.
+			_voice?.Dispose();
 		}
 		_mutex?.Dispose();
 		base.OnExit(e);

@@ -1,0 +1,122 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using Jarvis.Core;
+
+namespace Jarvis.Ui;
+
+/// <summary>
+/// Le dépôt de cours : ajouter un document, voir ce qui est déjà lu, en
+/// retirer un. Le texte reste dans le dossier de données de Jarvis.
+/// </summary>
+internal sealed class CoursesSection(SettingsPage page, SettingsContext context)
+{
+    private readonly CourseNotes _courses = new();
+
+    public void Bind()
+    {
+        page.CourseAdd.Click += (_, _) => Add();
+        page.CourseOpen.Click += (_, _) => OpenFolder();
+        Refresh();
+    }
+
+    private void Add()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Déposer un cours",
+            Filter = "Cours (*.txt;*.md;*.docx)|*.txt;*.md;*.docx|Tous les fichiers (*.*)|*.*",
+            Multiselect = true,
+        };
+        if (dialog.ShowDialog() != true)
+        {
+            return;
+        }
+
+        string subject = page.CourseSubject.Text.Trim();
+        int added = 0;
+        var problems = new List<string>();
+        foreach (string file in dialog.FileNames)
+        {
+            try
+            {
+                _courses.Add(file, subject);
+                added++;
+            }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException)
+            {
+                problems.Add(Path.GetFileName(file) + " : " + ex.Message);
+            }
+        }
+
+        string status = added switch
+        {
+            0 => "",
+            1 => "Cours ajouté : Jarvis peut le citer.",
+            _ => $"{added} cours ajoutés : Jarvis peut les citer.",
+        };
+        if (problems.Count > 0)
+        {
+            status = (status.Length > 0 ? status + " " : "") + string.Join(" ", problems);
+        }
+        page.CourseStatus.Text = status;
+        Refresh();
+    }
+
+    private void Refresh()
+    {
+        page.CourseList.Children.Clear();
+        if (_courses.Documents.Count == 0)
+        {
+            page.CourseList.Children.Add(new TextBlock
+            {
+                Text = "Aucun cours déposé pour l'instant.",
+                Style = (Style)page.FindResource("Caption"),
+            });
+            return;
+        }
+
+        foreach (CourseDocument document in _courses.Documents.OrderBy(item => item.Label))
+        {
+            var row = new DockPanel { Margin = new Thickness(0, 6, 0, 0), MaxWidth = 560 };
+            var remove = new Button
+            {
+                Content = "Retirer",
+                Style = (Style)page.FindResource("QuietButton"),
+                Padding = new Thickness(8, 2, 8, 2),
+                HorizontalAlignment = HorizontalAlignment.Right,
+            };
+            string id = document.Id;
+            remove.Click += (_, _) =>
+            {
+                _courses.Remove(id);
+                page.CourseStatus.Text = "Cours retiré.";
+                Refresh();
+            };
+            DockPanel.SetDock(remove, Dock.Right);
+            row.Children.Add(remove);
+            row.Children.Add(new TextBlock
+            {
+                Text = document.Label + " — " + document.Characters.ToString("N0") + " caractères",
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 12, 0),
+            });
+            page.CourseList.Children.Add(row);
+        }
+    }
+
+    private void OpenFolder()
+    {
+        try
+        {
+            Directory.CreateDirectory(_courses.Root);
+            Process.Start(new ProcessStartInfo("explorer.exe", _courses.Root) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            page.CourseStatus.Text = "Dossier indisponible : " + ex.Message;
+        }
+    }
+}
