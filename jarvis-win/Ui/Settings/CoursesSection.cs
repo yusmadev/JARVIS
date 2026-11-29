@@ -48,8 +48,10 @@ internal sealed class CoursesSection(SettingsPage page, SettingsContext context)
                 await _courses.AddAsync(file, subject);
                 added++;
             }
-            catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException)
+            catch (Exception ex)
             {
+                // Une image corrompue, un OCR absent ou un disque plein doivent
+                // s'afficher dans le statut, jamais faire tomber la fenêtre.
                 problems.Add(Path.GetFileName(file) + " : " + ex.Message);
             }
         }

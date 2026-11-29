@@ -216,11 +216,71 @@ public sealed class CourseNotesTests : IDisposable
         return output.ToArray();
     }
 
+    [Fact]
+    public async Task Un_OCR_en_panne_donne_une_erreur_et_najoute_rien()
+    {
+        var notes = new CourseNotes(_root, new BrokenOcr());
+
+        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => notes.AddAsync(Write("corrompue.jpg", "octets")));
+
+        Assert.Contains("Lecture de la photo impossible", error.Message);
+        Assert.Empty(notes.Documents);
+        Assert.Empty(Directory.Exists(_root) ? Directory.GetDirectories(_root) : []);
+    }
+
+    [Fact]
+    public async Task Une_image_illisible_signalee_par_lOCR_garde_son_message()
+    {
+        var notes = new CourseNotes(_root, new BrokenOcr(
+            new InvalidOperationException("Image illisible : fichier corrompu ou format non pris en charge.")));
+
+        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => notes.AddAsync(Write("scan.jpg", "octets")));
+
+        Assert.StartsWith("Image illisible", error.Message);
+        Assert.Empty(notes.Documents);
+    }
+
+    [Fact]
+    public async Task Une_image_corrompue_reste_une_erreur_lisible_avec_lOCR_windows()
+    {
+        bool available;
+        try
+        {
+            available = WindowsCourseOcr.Available;
+        }
+        catch (Exception)
+        {
+            available = false;
+        }
+        if (!available)
+        {
+            // Aucun module OCR installé : le cas est couvert par les faux OCR.
+            return;
+        }
+
+        string photo = Write("vraiment-corrompue.jpg", "ceci n'est pas une image");
+
+        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => new WindowsCourseOcr().ReadAsync(photo));
+
+        Assert.Contains("Image illisible", error.Message);
+    }
+
     /// <summary>Un OCR factice : les tests n'ont pas besoin d'yeux ni de langue installée.</summary>
     private sealed class FakeOcr(string text) : ICourseOcr
     {
         public Task<string> ReadAsync(string path, CancellationToken token = default) =>
             Task.FromResult(text);
+    }
+
+    /// <summary>Un OCR qui échoue comme le décodeur WinRT : exception système.</summary>
+    private sealed class BrokenOcr(Exception? failure = null) : ICourseOcr
+    {
+        public Task<string> ReadAsync(string path, CancellationToken token = default) =>
+            Task.FromException<string>(failure
+                ?? new System.Runtime.InteropServices.COMException("décodage impossible"));
     }
 
     private string WriteDocx(string name, string body)

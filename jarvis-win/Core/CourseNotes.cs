@@ -106,8 +106,18 @@ public sealed class CourseNotes
         {
             text = _ocr is null ? "" : await _ocr.ReadAsync(path, token);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (OperationCanceledException)
         {
+            throw;
+        }
+        catch (InvalidOperationException)
+        {
+            // Le message est déjà rédigé pour l'élève (image illisible, etc.).
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // Une exception système du décodeur ne doit jamais remonter telle quelle.
             throw new InvalidOperationException("Lecture de la photo impossible : " + ex.Message, ex);
         }
         if (string.IsNullOrWhiteSpace(text))
