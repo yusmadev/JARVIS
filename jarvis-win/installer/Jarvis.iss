@@ -60,6 +60,13 @@ Filename: "{app}\{#AppExe}"; Description: "Lancer {#AppName}"; Flags: nowait pos
 [UninstallRun]
 Filename: "{cmd}"; Parameters: "/C taskkill /IM {#AppExe} /F"; Flags: runhidden; RunOnceId: "FermerJarvis"
 
+[UninstallDelete]
+; Le dossier ne contient que le programme. Un exe de sauvegarde laissé par une
+; mise à jour, un désinstalleur d'une version précédente ou le cache WebView2
+; resteraient sinon après la désinstallation, et feraient croire à une
+; installation encore présente.
+Type: filesandordirs; Name: "{app}"
+
 [Code]
 const
   WebView2Key = 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
@@ -150,5 +157,16 @@ begin
         + 'Installe « Microsoft Edge WebView2 Runtime » (gratuit, chez Microsoft) pour voir '
         + 'l''emploi du temps et le cahier de textes. Le reste de Jarvis fonctionne sans lui.',
         mbInformation, MB_OK, IDOK);
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usUninstall then
+  begin
+    // Le démarrage automatique est écrit par l'application, pas par
+    // l'installateur : sans cette ligne, la valeur survit à la désinstallation
+    // et Windows tenterait de lancer un programme qui n'existe plus.
+    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Jarvis');
   end;
 end;
