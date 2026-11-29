@@ -9,8 +9,9 @@ namespace Jarvis.Core;
 public sealed record TodoistTask(string Id, string Content, string Due, string Project);
 
 /// <summary>
-/// Todoist par jeton personnel : l'élève crée le jeton dans ses réglages
-/// Todoist, Jarvis le garde chiffré et ne fait que lire et ajouter des tâches.
+/// Todoist par OAuth : l'élève clique « Se connecter », autorise Jarvis dans
+/// son navigateur, et Jarvis lit et ajoute des tâches sans jeton à copier. Un
+/// ancien jeton personnel reste accepté.
 /// </summary>
 public sealed class Todoist(SecretStore secrets)
 {
@@ -18,7 +19,13 @@ public sealed class Todoist(SecretStore secrets)
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(25) };
 
-    public bool Configured => secrets.Get(TokenSecret).Length > 0;
+    public bool Configured => OAuth.IsConnected(secrets, OAuthApps.Todoist.Key) ||
+        secrets.Get(TokenSecret).Length > 0;
+
+    /// <summary>Ouvre le navigateur et garde les jetons reçus.</summary>
+    public static Task<OAuthTokens> ConnectAsync(SecretStore secrets,
+        CancellationToken token = default) =>
+        OAuth.SignInAsync(OAuthApps.Todoist, secrets, token);
 
     public async Task<IReadOnlyList<TodoistTask>> TasksAsync(CancellationToken token = default)
     {
@@ -59,9 +66,14 @@ public sealed class Todoist(SecretStore secrets)
         CancellationToken token)
     {
         string key = secrets.Get(TokenSecret);
+        if (OAuth.IsConnected(secrets, OAuthApps.Todoist.Key))
+        {
+            key = await OAuth.AccessTokenAsync(OAuthApps.Todoist, secrets, token);
+        }
         if (key.Length == 0)
         {
-            throw new InvalidOperationException("Aucun jeton Todoist (Réglages → École).");
+            throw new InvalidOperationException(
+                "Todoist n'est pas connecté (Réglages → École → Se connecter avec Todoist).");
         }
         using var request = new HttpRequestMessage(method, "https://api.todoist.com/rest/v2" + path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);

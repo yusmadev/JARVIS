@@ -17,11 +17,7 @@ namespace Jarvis.Core;
 public static class OpenRouterAuth
 {
     /// <summary>Le défi PKCE S256 d'un vérificateur (RFC 7636).</summary>
-    public static string Challenge(string verifier)
-    {
-        byte[] hash = SHA256.HashData(Encoding.ASCII.GetBytes(verifier));
-        return Convert.ToBase64String(hash).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-    }
+    public static string Challenge(string verifier) => OAuth.Challenge(verifier);
 
     public static string AuthorizationUrl(string callback, string challenge) =>
         "https://openrouter.ai/auth?callback_url=" + Uri.EscapeDataString(callback) +
@@ -111,25 +107,5 @@ public static class OpenRouterAuth
         }
     }
 
-    private static string QueryValue(string target, string name)
-    {
-        int mark = target.IndexOf('?');
-        if (mark < 0)
-        {
-            return "";
-        }
-        foreach (string pair in target[(mark + 1)..].Split('&'))
-        {
-            int equals = pair.IndexOf('=');
-            if (equals <= 0)
-            {
-                continue;
-            }
-            if (pair[..equals].Equals(name, StringComparison.OrdinalIgnoreCase))
-            {
-                return Uri.UnescapeDataString(pair[(equals + 1)..].Replace('+', ' '));
-            }
-        }
-        return "";
-    }
+    private static string QueryValue(string target, string name) => OAuth.QueryValue(target, name);
 }

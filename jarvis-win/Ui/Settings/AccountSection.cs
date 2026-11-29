@@ -7,20 +7,18 @@ using Jarvis.Core;
 namespace Jarvis.Ui;
 
 /// <summary>
-/// Le compte (Supabase), la liste des connexions et le démarrage avec Windows :
-/// les trois choses qu'on veut voir d'un coup d'œil quand quelque chose ne
-/// répond plus.
+/// Le compte (Google, par Supabase), la liste des connexions et le démarrage
+/// avec Windows : les trois choses qu'on veut voir d'un coup d'œil quand
+/// quelque chose ne répond plus.
 /// </summary>
 internal sealed class AccountSection(SettingsPage page, SettingsContext context)
 {
-    private Supabase Client => new(context.Config, context.Secrets);
+    private Supabase Client => new(context.Secrets);
 
     public void Bind()
     {
-        page.SupabaseUrlField.Text = context.Config.Supabase.Url;
-        page.AccountSignIn.Click += (_, _) => OpenAccount();
+        page.AccountSignIn.Click += async (_, _) => await SignInAsync();
         page.AccountSignOut.Click += async (_, _) => await SignOutAsync();
-        page.AccountSave.Click += (_, _) => SaveProject();
         page.AccountPresentation.Click += (_, _) => OpenPresentation();
         page.ConnectionsCheck.Click += async (_, _) => await CheckAsync();
         page.StartupToggle.Click += (_, _) => SetStartup(page.StartupToggle.IsChecked == true);
@@ -30,41 +28,48 @@ internal sealed class AccountSection(SettingsPage page, SettingsContext context)
 
     public void Refresh()
     {
-        page.SupabaseUrlField.Text = context.Config.Supabase.Url;
         if (Client.SignedIn)
         {
             string email = Client.Email;
             page.AccountStatus.Text = "Connecté" + (email.Length > 0 ? " (" + email + ")" : "") + ".";
-            page.AccountSignOut.IsEnabled = true;
         }
         else
         {
-            page.AccountStatus.Text = Client.Configured
-                ? "Aucun compte connecté — facultatif."
-                : "Projet Supabase non configuré : renseigne l'adresse et la clé publique ci-dessous.";
-            page.AccountSignOut.IsEnabled = false;
+            page.AccountStatus.Text = Supabase.Configured
+                ? "Aucun compte connecté — facultatif, Jarvis fonctionne sans compte."
+                : "Le compte n'est pas encore ouvert dans cette version de Jarvis.";
         }
+        page.AccountSignIn.IsEnabled = Supabase.Configured;
+        page.AccountSignOut.IsEnabled = Client.SignedIn;
         page.StartupToggle.IsChecked = Autostart.Enabled;
         BuildConnections();
     }
 
-    private void OpenAccount()
+    /// <summary>Un seul geste : Google s'ouvre dans le navigateur, la session revient.</summary>
+    private async Task SignInAsync()
     {
-        if (!Client.Configured)
+        page.AccountSignIn.IsEnabled = false;
+        string original = page.AccountSignIn.Content?.ToString() ?? "";
+        page.AccountSignIn.Content = "Connexion dans le navigateur…";
+        try
         {
-            page.AccountNote.Text = "Renseigne d'abord l'adresse du projet et sa clé publique.";
-            return;
+            SupabaseSession session = await Client.SignInWithGoogleAsync();
+            page.AccountNote.Text = session.Email.Length > 0
+                ? "Connecté avec " + session.Email + "."
+                : "Compte connecté.";
         }
-        AccountWindow window = new(context.Config, context.Secrets)
+        catch (Exception ex) when (ex is SupabaseException or OAuthException or HttpRequestException
+                                       or TaskCanceledException or InvalidOperationException
+                                       or System.ComponentModel.Win32Exception)
         {
-            Owner = Window.GetWindow(page),
-        };
-        if (window.ShowDialog() == true)
-        {
-            page.AccountNote.Text = "Compte connecté.";
-            page.AccountSignIn.Content = "Changer de compte";
+            page.AccountNote.Text = "Connexion impossible : " + ex.Message;
         }
-        Refresh();
+        finally
+        {
+            page.AccountSignIn.Content = original;
+            page.AccountSignIn.IsEnabled = Supabase.Configured;
+            Refresh();
+        }
     }
 
     private void OpenPresentation()
@@ -81,30 +86,6 @@ internal sealed class AccountSection(SettingsPage page, SettingsContext context)
     {
         await Client.SignOutAsync();
         page.AccountNote.Text = "Déconnecté : le profil local reste tel quel.";
-        page.AccountSignIn.Content = "Se connecter";
-        Refresh();
-    }
-
-    private void SaveProject()
-    {
-        string url = page.SupabaseUrlField.Text.Trim();
-        if (url.Length > 0 &&
-            (!Uri.TryCreate(url, UriKind.Absolute, out Uri? parsed) || parsed.Scheme != Uri.UriSchemeHttps))
-        {
-            page.AccountNote.Text = "L'adresse doit commencer par https://";
-            return;
-        }
-        context.Config.Supabase.Url = url.TrimEnd('/');
-        context.Config.Save();
-        string key = page.SupabaseKeyField.Password.Trim();
-        if (key.Length > 0)
-        {
-            context.Secrets.Set(Supabase.AnonSecret, key);
-        }
-        page.SupabaseKeyField.Password = "";
-        page.AccountNote.Text = Client.Configured
-            ? "Projet enregistré."
-            : "Adresse enregistrée. Ajoute la clé publique pour activer le compte.";
         Refresh();
     }
 
@@ -128,13 +109,13 @@ internal sealed class AccountSection(SettingsPage page, SettingsContext context)
         Add("Modèle de langage", keys == 0 ? "aucune clé" : keys + (keys > 1 ? " clés" : " clé"), keys > 0);
         Add("Mon Bureau Numérique", context.Ent.Connected ? "connecté" : "non connecté", context.Ent.Connected);
         MoodleClient moodle = new(context.Config, context.Secrets);
-        Add("Moodle", moodle.Configured ? "configuré" : "non configuré", moodle.Configured);
+        Add("Moodle", moodle.Configured ? "connecté" : "non connecté", moodle.Configured);
         bool feed = context.Config.Calendar.FeedUrl.Trim().Length > 0;
         Add("Agenda externe", feed ? "configuré" : "non configuré", feed);
-        Add("Todoist", context.Secrets.Has(Todoist.TokenSecret) ? "jeton enregistré" : "non configuré",
-            context.Secrets.Has(Todoist.TokenSecret));
-        Add("Notion", context.Secrets.Has(Notion.TokenSecret) ? "jeton enregistré" : "non configuré",
-            context.Secrets.Has(Notion.TokenSecret));
+        bool todoist = OAuth.IsConnected(context.Secrets, OAuthApps.Todoist.Key);
+        Add("Todoist", todoist ? "connecté" : "non connecté", todoist);
+        bool notion = OAuth.IsConnected(context.Secrets, OAuthApps.Notion.Key);
+        Add("Notion", notion ? "connecté" : "non connecté", notion);
         bool brave = context.Secrets.Has("brave");
         Add("Recherche web (Brave)", brave ? "clé enregistrée" : "Wikipédia seulement", brave);
     }
@@ -163,7 +144,7 @@ internal sealed class AccountSection(SettingsPage page, SettingsContext context)
         {
             Text = state,
             Style = (Style)Application.Current.FindResource("Caption"),
-            Foreground = (Brush)Application.Current.FindResource(ready ? "Faint" : "Faint"),
+            Foreground = (Brush)Application.Current.FindResource("Faint"),
         };
         Grid.SetColumn(label, 1);
         Grid.SetColumn(value, 2);

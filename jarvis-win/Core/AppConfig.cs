@@ -28,7 +28,6 @@ public sealed class AppConfig
 
     public MoodleSettings Moodle { get; set; } = new();
     public CalendarSettings Calendar { get; set; } = new();
-    public SupabaseSettings Supabase { get; set; } = new();
     public ControlSettings Control { get; set; } = new();
     public HotkeySettings Hotkey { get; set; } = new();
     public WakeSettings Wake { get; set; } = new();
@@ -410,10 +409,13 @@ public sealed class CalendarSettings
     public string FeedUrl { get; set; } = "";
 }
 
-/// <summary>Le Moodle de l'établissement : une adresse, et un jeton chiffré à part.</summary>
+/// <summary>Le Moodle de l'établissement : une adresse, un identifiant, et un jeton chiffré à part.</summary>
 public sealed class MoodleSettings
 {
     public string Url { get; set; } = "";
+
+    /// <summary>Identifiant Moodle, gardé pour ne pas le retaper (le mot de passe, non).</summary>
+    public string Username { get; set; } = "";
 }
 
 public sealed class HotkeySettings

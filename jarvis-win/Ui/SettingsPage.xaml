@@ -10,7 +10,7 @@
       <TextBlock Text="Réglages" Style="{StaticResource PageTitle}" />
       <Border x:Name="TitleRule" Style="{StaticResource TitleRule}" />
       <TextBlock Style="{StaticResource Caption}" Margin="0,10,0,0"
-                 Text="Tout reste sur cet ordinateur, sauf ce que tu connectes toi-même. Les clés sont chiffrées pour ton compte Windows." />
+                 Text="Tout reste sur cet ordinateur, sauf ce que tu connectes toi-même : Google, Todoist… Les jetons reçus sont chiffrés pour ton compte Windows, et aucun mot de passe n'est conservé." />
 
       <Button x:Name="EntQuickConnect" Style="{StaticResource QuietButton}" HorizontalAlignment="Left"
               HorizontalContentAlignment="Left" Margin="0,18,0,0"
@@ -24,23 +24,16 @@
       <TextBlock x:Name="AccountStatus" Style="{StaticResource Caption}" Margin="0,8,0,0"
                  Foreground="{DynamicResource Ink}" TextWrapping="Wrap" Text="" />
       <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-        <Button x:Name="AccountSignIn" Style="{StaticResource PrimaryButton}" Content="Se connecter" />
+        <Button x:Name="AccountSignIn" Style="{StaticResource PrimaryButton}"
+                Content="Se connecter avec Google" />
         <Button x:Name="AccountSignOut" Style="{StaticResource GhostButton}" FontFamily="{StaticResource Ui}"
                 FontSize="12" Padding="11,6" Content="Se déconnecter" Margin="8,0,0,0" />
       </StackPanel>
-      <TextBlock Text="Adresse du projet Supabase" Style="{StaticResource Caption}" Margin="2,14,0,6" />
-      <TextBox x:Name="SupabaseUrlField" Style="{StaticResource Field}" Width="440"
-               HorizontalAlignment="Left" AutomationProperties.Name="Adresse du projet Supabase"
-               ToolTip="https://abcdefgh.supabase.co" />
-      <TextBlock Text="Clé publique (anon)" Style="{StaticResource Caption}" Margin="2,12,0,6" />
-      <PasswordBox x:Name="SupabaseKeyField" Style="{StaticResource SecretField}" Width="440"
-                   HorizontalAlignment="Left" AutomationProperties.Name="Clé publique Supabase" />
       <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-        <Button x:Name="AccountSave" Style="{StaticResource QuietButton}" Content="Enregistrer le projet" />
         <Button x:Name="AccountPresentation" Style="{StaticResource QuietButton}"
-                Content="Présentation du logiciel" Margin="8,0,0,0" />
+                Content="Présentation du logiciel" />
         <TextBlock x:Name="AccountNote" Style="{StaticResource Caption}" Margin="12,0,0,0"
-                   MaxWidth="300" VerticalAlignment="Center" TextWrapping="Wrap" Text="" />
+                   MaxWidth="420" VerticalAlignment="Center" TextWrapping="Wrap" Text="" />
       </StackPanel>
 
       <!-- ===== 1. Toi ===== -->
@@ -113,9 +106,9 @@
       <Border Style="{StaticResource Hairline}" Margin="0,30,0,0" />
 
       <!-- ===== 2. Fournisseurs ===== -->
-      <TextBlock Text="Clés d'API" Style="{StaticResource SectionTitle}" Margin="0,26,0,6" />
+      <TextBlock Text="Avancé — clés d'API" Style="{StaticResource SectionTitle}" Margin="0,26,0,6" />
       <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
-                 Text="Une seule clé suffit pour discuter. Groq sert aussi à transcrire ta voix. Les fournisseurs sont essayés dans cet ordre — chaque offre gratuite a son quota, en cumuler plusieurs fait tenir bien plus longtemps — puis le modèle local." />
+                 Text="Facultatif : ces fournisseurs ne proposent pas de connexion par navigateur, seulement des clés. Le plus simple est de te connecter avec OpenRouter ci-dessus, ou d'installer Ollama plus bas. Les fournisseurs sont essayés dans cet ordre — chaque offre gratuite a son quota — puis le modèle local." />
       <StackPanel Margin="0,14,0,0">
         <TextBlock Style="{StaticResource Caption}" Margin="2,0,0,6">
           <Run Text="Groq  " /><Hyperlink NavigateUri="https://console.groq.com/keys" RequestNavigate="OpenProviderKeyPage">Créer une clé</Hyperlink>
@@ -349,14 +342,29 @@
       <TextBlock Text="Moodle" Style="{StaticResource SectionTitle}" Margin="0,22,0,6" />
       <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" MaxWidth="660"
                  HorizontalAlignment="Left"
-                 Text="Colle l'adresse de ton Moodle (la page « Mes cours » suffit) et un jeton : dans Moodle, Préférences → Clés de sécurité, puis Réinitialiser sur « Moodle mobile web service » — le jeton ne s'affiche qu'une fois, copie-le tout de suite. Jarvis y lit les échéances : devoirs, quiz, ateliers." />
+                 Text="L'adresse de ton Moodle (la page « Mes cours » suffit) et tes identifiants habituels : Jarvis obtient un jeton comme l'application mobile officielle. Ton mot de passe sert une seule fois et n'est pas enregistré. Jarvis lit ensuite les échéances : devoirs, quiz, ateliers." />
       <TextBox x:Name="MoodleUrlField" Style="{StaticResource Field}" Margin="0,10,0,0"
                AutomationProperties.Name="Adresse du Moodle"
                ToolTip="https://moodle.mon-lycee.fr" />
-      <PasswordBox x:Name="MoodleTokenField" Style="{StaticResource SecretField}" Margin="0,8,0,0"
-                   AutomationProperties.Name="Jeton Moodle" />
+      <Grid Margin="0,8,0,0">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="10" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <StackPanel>
+          <TextBlock Text="Identifiant" Style="{StaticResource Caption}" Margin="2,0,0,6" />
+          <TextBox x:Name="MoodleUserField" Style="{StaticResource Field}"
+                   AutomationProperties.Name="Identifiant Moodle" />
+        </StackPanel>
+        <StackPanel Grid.Column="2">
+          <TextBlock Text="Mot de passe" Style="{StaticResource Caption}" Margin="2,0,0,6" />
+          <PasswordBox x:Name="MoodlePasswordField" Style="{StaticResource SecretField}"
+                       AutomationProperties.Name="Mot de passe Moodle" />
+        </StackPanel>
+      </Grid>
       <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-        <Button x:Name="MoodleSave" Style="{StaticResource QuietButton}" Content="Enregistrer et tester" />
+        <Button x:Name="MoodleSave" Style="{StaticResource QuietButton}" Content="Se connecter" />
         <TextBlock x:Name="MoodleStatus" Style="{StaticResource Caption}" Margin="12,0,0,0"
                    MaxWidth="420" TextWrapping="Wrap" VerticalAlignment="Center" Text="" />
       </StackPanel>
@@ -372,18 +380,32 @@
       <TextBlock Text="Todoist" Style="{StaticResource SectionTitle}" Margin="0,22,0,6" />
       <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" MaxWidth="660"
                  HorizontalAlignment="Left"
-                 Text="Jeton personnel Todoist (Réglages Todoist → Intégrations → Jeton API). Jarvis lit tes tâches et peut en ajouter." />
-      <PasswordBox x:Name="TodoistField" Style="{StaticResource SecretField}" Margin="0,10,0,0"
-                   AutomationProperties.Name="Jeton Todoist" />
+                 Text="Un clic, une autorisation dans ton navigateur : Jarvis lit tes tâches et peut en ajouter. Rien à copier." />
+      <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+        <Button x:Name="TodoistConnect" Style="{StaticResource PrimaryButton}"
+                Content="Se connecter avec Todoist" />
+        <Button x:Name="TodoistDisconnect" Style="{StaticResource GhostButton}"
+                FontFamily="{StaticResource Ui}" FontSize="12" Padding="11,6"
+                Content="Se déconnecter" Margin="8,0,0,0" />
+      </StackPanel>
+      <TextBlock x:Name="TodoistStatus" Style="{StaticResource Caption}" Margin="2,8,0,0"
+                 MaxWidth="560" TextWrapping="Wrap" Text="Non connecté." />
 
       <TextBlock Text="Notion" Style="{StaticResource SectionTitle}" Margin="0,22,0,6" />
       <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" MaxWidth="660"
                  HorizontalAlignment="Left"
-                 Text="Jeton d'une intégration Notion (notion.so → Paramètres → Intégrations), partagée avec les pages de cours. Jarvis les retrouve par leur titre, en lecture seule." />
-      <PasswordBox x:Name="NotionField" Style="{StaticResource SecretField}" Margin="0,10,0,0"
-                   AutomationProperties.Name="Jeton Notion" />
+                 Text="Même principe : tu autorises Jarvis depuis ton navigateur, puis tu partages les pages de cours avec l'intégration. Jarvis les retrouve par leur titre, en lecture seule." />
       <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-        <Button x:Name="LinksSave" Style="{StaticResource QuietButton}" Content="Enregistrer et tester" />
+        <Button x:Name="NotionConnect" Style="{StaticResource PrimaryButton}"
+                Content="Se connecter avec Notion" />
+        <Button x:Name="NotionDisconnect" Style="{StaticResource GhostButton}"
+                FontFamily="{StaticResource Ui}" FontSize="12" Padding="11,6"
+                Content="Se déconnecter" Margin="8,0,0,0" />
+      </StackPanel>
+      <TextBlock x:Name="NotionStatus" Style="{StaticResource Caption}" Margin="2,8,0,0"
+                 MaxWidth="560" TextWrapping="Wrap" Text="Non connecté." />
+      <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+        <Button x:Name="LinksSave" Style="{StaticResource QuietButton}" Content="Tester l'agenda" />
         <TextBlock x:Name="LinksStatus" Style="{StaticResource Caption}" Margin="12,0,0,0"
                    MaxWidth="420" TextWrapping="Wrap" VerticalAlignment="Center" Text="" />
       </StackPanel>

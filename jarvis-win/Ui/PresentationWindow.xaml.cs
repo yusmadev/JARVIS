@@ -1,3 +1,4 @@
+using System.Net.Http;
 using System.Reflection;
 using System.Windows;
 using Jarvis.Core;
@@ -23,20 +24,30 @@ public partial class PresentationWindow : Window
         VersionText.Text = "Jarvis " + (Assembly.GetExecutingAssembly()
             .GetName().Version?.ToString(3) ?? "2") +
             " — assistant scolaire pour Windows. Compte : " +
-            (new Supabase(config, secrets).SignedIn ? "connecté" : "non connecté") + ".";
+            (new Supabase(secrets).SignedIn ? "connecté" : "non connecté") + ".";
         CloseButton.Click += (_, _) => Close();
-        OpenAccount.Click += (_, _) => Open();
+        OpenAccount.Click += async (_, _) => await OpenAsync();
     }
 
-    /// <summary>Ouvre la fenêtre de compte par-dessus, sans fermer la présentation.</summary>
-    private void Open()
+    /// <summary>La connexion Google s'ouvre dans le navigateur, sans quitter la présentation.</summary>
+    private async Task OpenAsync()
     {
-        AccountWindow account = new AccountWindow(_config, _secrets) { Owner = this };
-        bool? signedIn = account.ShowDialog();
-        if (signedIn == true)
+        OpenAccount.IsEnabled = false;
+        try
         {
+            await new Supabase(_secrets).SignInWithGoogleAsync();
             VersionText.Text = "Jarvis — compte : connecté.";
             Close();
+        }
+        catch (Exception ex) when (ex is SupabaseException or OAuthException or HttpRequestException
+                                       or TaskCanceledException or InvalidOperationException
+                                       or System.ComponentModel.Win32Exception)
+        {
+            VersionText.Text = "Connexion impossible : " + ex.Message;
+        }
+        finally
+        {
+            OpenAccount.IsEnabled = true;
         }
     }
 }

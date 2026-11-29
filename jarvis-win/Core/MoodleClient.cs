@@ -76,6 +76,64 @@ public sealed class MoodleClient(AppConfig config, SecretStore secrets)
 
     private string Token() => secrets.Get(TokenSecret);
 
+    /// <summary>
+    /// Échange les identifiants habituels contre un jeton de service mobile :
+    /// l'élève tape le mot de passe de son établissement comme sur le site, au
+    /// lieu d'aller fabriquer une clé dans les préférences Moodle. Le mot de
+    /// passe n'est jamais enregistré, seul le jeton l'est.
+    /// </summary>
+    public async Task<string> LoginAsync(string username, string password,
+        CancellationToken token = default)
+    {
+        string baseUrl = BaseUrl();
+        if (baseUrl.Length == 0)
+        {
+            throw new MoodleException("Adresse du Moodle manquante.");
+        }
+        if (username.Trim().Length == 0 || password.Length == 0)
+        {
+            throw new MoodleException("Renseigne ton identifiant et ton mot de passe Moodle.");
+        }
+        using var content = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["username"] = username.Trim(),
+            ["password"] = password,
+            ["service"] = "moodle_mobile_app",
+        });
+        using HttpResponseMessage response =
+            await Http.PostAsync(baseUrl + "/login/token.php", content, token);
+        string text = await response.Content.ReadAsStringAsync(token);
+        string key = "";
+        string error = "";
+        try
+        {
+            JsonNode? payload = JsonNode.Parse(text);
+            key = payload?["token"]?.GetValue<string>() ?? "";
+            error = payload?["error"]?.GetValue<string>() ?? "";
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            // Page HTML (portail captif, adresse erronée) : le message ci-dessous suffit.
+        }
+        if (key.Length == 0)
+        {
+            string lower = error.ToLowerInvariant();
+            throw new MoodleException(lower switch
+            {
+                _ when lower.Contains("invalid login") =>
+                    "Identifiant ou mot de passe incorrect.",
+                _ when lower.Contains("web service") || lower.Contains("not enabled") =>
+                    "Ce Moodle n'accepte pas le service mobile : demande à ton établissement de l'activer.",
+                _ when error.Length > 0 => error,
+                _ when !response.IsSuccessStatusCode =>
+                    "Moodle a répondu " + (int)response.StatusCode + ".",
+                _ => "Moodle n'a pas renvoyé de jeton : vérifie l'adresse du site.",
+            });
+        }
+        secrets.Set(TokenSecret, key);
+        return key;
+    }
+
     /// <summary>Nom du site Moodle : sert de test de connexion dans les réglages.</summary>
     public async Task<string> SiteNameAsync(CancellationToken token = default)
     {

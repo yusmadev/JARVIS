@@ -9,9 +9,9 @@ namespace Jarvis.Core;
 public sealed record NotionPage(string Title, string Url);
 
 /// <summary>
-/// Notion par jeton d'intégration : l'élève crée une intégration, la partage
-/// avec les pages de cours, et Jarvis peut les retrouver par leur titre. Aucun
-/// droit d'écriture n'est demandé.
+/// Notion par OAuth : l'élève autorise Jarvis depuis son navigateur, puis
+/// partage les pages de cours avec l'intégration. Jarvis les retrouve par leur
+/// titre, en lecture seule. Un ancien jeton d'intégration reste accepté.
 /// </summary>
 public sealed class Notion(SecretStore secrets)
 {
@@ -19,15 +19,26 @@ public sealed class Notion(SecretStore secrets)
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(25) };
 
-    public bool Configured => secrets.Get(TokenSecret).Length > 0;
+    public bool Configured => OAuth.IsConnected(secrets, OAuthApps.Notion.Key) ||
+        secrets.Get(TokenSecret).Length > 0;
+
+    /// <summary>Ouvre le navigateur et garde les jetons reçus.</summary>
+    public static Task<OAuthTokens> ConnectAsync(SecretStore secrets,
+        CancellationToken token = default) =>
+        OAuth.SignInAsync(OAuthApps.Notion, secrets, token);
 
     public async Task<IReadOnlyList<NotionPage>> SearchAsync(string query,
         CancellationToken token = default)
     {
         string key = secrets.Get(TokenSecret);
+        if (OAuth.IsConnected(secrets, OAuthApps.Notion.Key))
+        {
+            key = await OAuth.AccessTokenAsync(OAuthApps.Notion, secrets, token);
+        }
         if (key.Length == 0)
         {
-            throw new InvalidOperationException("Aucun jeton Notion (Réglages → École).");
+            throw new InvalidOperationException(
+                "Notion n'est pas connecté (Réglages → École → Se connecter avec Notion).");
         }
 
         using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.notion.com/v1/search");
