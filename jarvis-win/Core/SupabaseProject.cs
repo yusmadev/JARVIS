@@ -8,21 +8,28 @@ namespace Jarvis.Core;
 ///
 /// À remplir après avoir créé le projet (Supabase → Project Settings → API) et
 /// activé le fournisseur Google (Authentication → Providers → Google) :
-///   Url    : https://abcdefgh.supabase.co
-///   AnonKey: la clé « anon public »
-/// Il faut aussi autoriser les adresses de retour locales
-/// (Authentication → URL Configuration → Redirect URLs). Jarvis bascule sur le
-/// port suivant si le précédent est pris : les six lignes sont donc à ajouter,
-/// avec ** pour couvrir l'état placé dans le chemin :
-///   http://127.0.0.1:43117/callback/**
-///   http://127.0.0.1:43118/callback/**
-///   … jusqu'à 43122.
+///   BuiltUrl    : https://abcdefgh.supabase.co
+///   BuiltAnonKey: la clé « anon public »
+/// Il faut aussi exécuter supabase/schema.sql et autoriser les adresses de
+/// retour locales (Authentication → URL Configuration → Redirect URLs) :
+///   http://127.0.0.1:43117/callback/**  … jusqu'à 43122.
+///
+/// Les variables d'environnement JARVIS_SUPABASE_URL et
+/// JARVIS_SUPABASE_ANON_KEY prennent le dessus : elles servent aux tests et au
+/// développement, sans jamais toucher à la version distribuée.
 /// </summary>
 public static class SupabaseProject
 {
-    public const string Url = "";
+    private const string BuiltUrl = "";
 
-    public const string AnonKey = "";
+    private const string BuiltAnonKey = "";
+
+    public static string Url => Read("JARVIS_SUPABASE_URL", BuiltUrl);
+
+    public static string AnonKey => Read("JARVIS_SUPABASE_ANON_KEY", BuiltAnonKey);
 
     public static bool Configured => Url.Length > 0 && AnonKey.Length > 0;
+
+    private static string Read(string name, string fallback) =>
+        (Environment.GetEnvironmentVariable(name) ?? fallback).Trim();
 }

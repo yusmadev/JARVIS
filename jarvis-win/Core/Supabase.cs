@@ -18,7 +18,7 @@ public sealed class SupabaseException(string message) : Exception(message);
 /// Jarvis reçoit une session. Ni mot de passe, ni adresse de projet, ni clé à
 /// coller — le projet est déjà dans l'application.
 /// </summary>
-public sealed class Supabase(SecretStore secrets)
+public sealed class Supabase(SecretStore secrets, string? url = null, string? anonKey = null)
 {
     public const string AccessSecret = "supabase.access";
 
@@ -28,8 +28,10 @@ public sealed class Supabase(SecretStore secrets)
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(25) };
 
-    /// <summary>Le projet est-il renseigné dans cette version de Jarvis ?</summary>
-    public static bool Configured => SupabaseProject.Configured;
+    /// <summary>Le projet est-il renseigné pour cette instance ?</summary>
+    public bool Configured => BaseUrl.Length > 0 && Key.Length > 0;
+
+    private string Key => anonKey ?? SupabaseProject.AnonKey;
 
     public bool SignedIn => secrets.Has(AccessSecret) || secrets.Has(RefreshSecret);
 
@@ -93,7 +95,7 @@ public sealed class Supabase(SecretStore secrets)
             try
             {
                 using var request = new HttpRequestMessage(HttpMethod.Post, BaseUrl + "/auth/v1/logout");
-                request.Headers.TryAddWithoutValidation("apikey", SupabaseProject.AnonKey);
+                request.Headers.TryAddWithoutValidation("apikey", Key);
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", access);
                 using HttpResponseMessage _ = await Http.SendAsync(request, token);
             }
@@ -182,7 +184,7 @@ public sealed class Supabase(SecretStore secrets)
     private static string Text(JsonObject row, string key) =>
         row[key]?.GetValue<string>() ?? "";
 
-    private string BaseUrl => SupabaseProject.Url.Trim().TrimEnd('/');
+    private string BaseUrl => (url ?? SupabaseProject.Url).Trim().TrimEnd('/');
 
     /// <summary>Efface les jetons locaux, sans toucher au serveur.</summary>
     private Task ForgiveAsync()
@@ -224,7 +226,7 @@ public sealed class Supabase(SecretStore secrets)
     private async Task<HttpResponseMessage> GetUserAsync(CancellationToken token)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, BaseUrl + "/auth/v1/user");
-        request.Headers.TryAddWithoutValidation("apikey", SupabaseProject.AnonKey);
+        request.Headers.TryAddWithoutValidation("apikey", Key);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer",
             secrets.Get(AccessSecret));
         return await Http.SendAsync(request, token);
@@ -248,7 +250,7 @@ public sealed class Supabase(SecretStore secrets)
         CancellationToken token)
     {
         using HttpRequestMessage request = build();
-        request.Headers.TryAddWithoutValidation("apikey", SupabaseProject.AnonKey);
+        request.Headers.TryAddWithoutValidation("apikey", Key);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer",
             secrets.Get(AccessSecret));
         return await Http.SendAsync(request, token);
@@ -258,8 +260,8 @@ public sealed class Supabase(SecretStore secrets)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post,
             BaseUrl + "/auth/v1/token?grant_type=" + grant);
-        request.Headers.TryAddWithoutValidation("apikey", SupabaseProject.AnonKey);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", SupabaseProject.AnonKey);
+        request.Headers.TryAddWithoutValidation("apikey", Key);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Key);
         request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
 
         using HttpResponseMessage response = await Http.SendAsync(request, token);

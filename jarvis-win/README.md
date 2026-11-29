@@ -276,6 +276,10 @@ public static class SupabaseProject
 Ces deux valeurs sont publiques par conception (elles partent dans l'exe) :
 elles identifient le projet, pas un compte. Aucune clé secrète n'est embarquée.
 
+Pour essayer un autre projet sans recompiler, les variables d'environnement
+`JARVIS_SUPABASE_URL` et `JARVIS_SUPABASE_ANON_KEY` prennent le dessus ; elles
+servent au développement et aux tests, jamais à la version distribuée.
+
 ### 2. Créer la table de profil
 
 1. Dans Supabase : **SQL Editor → New query**.

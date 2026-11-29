@@ -37,11 +37,11 @@ internal sealed class AccountSection(SettingsPage page, SettingsContext context)
         }
         else
         {
-            page.AccountStatus.Text = Supabase.Configured
+            page.AccountStatus.Text = Client.Configured
                 ? "Aucun compte connecté — facultatif, Jarvis fonctionne sans compte."
                 : "Le compte n'est pas encore ouvert dans cette version de Jarvis.";
         }
-        page.AccountSignIn.IsEnabled = Supabase.Configured;
+        page.AccountSignIn.IsEnabled = Client.Configured;
         page.AccountSignOut.IsEnabled = Client.SignedIn;
         page.AccountSend.IsEnabled = Client.SignedIn;
         page.AccountFetch.IsEnabled = Client.SignedIn;
@@ -71,7 +71,7 @@ internal sealed class AccountSection(SettingsPage page, SettingsContext context)
         finally
         {
             page.AccountSignIn.Content = original;
-            page.AccountSignIn.IsEnabled = Supabase.Configured;
+            page.AccountSignIn.IsEnabled = Client.Configured;
             Refresh();
         }
     }

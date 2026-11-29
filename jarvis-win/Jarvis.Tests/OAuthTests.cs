@@ -63,7 +63,7 @@ public sealed class OAuthTests
         try
         {
             var supabase = new Supabase(new SecretStore(path));
-            Assert.False(Supabase.Configured);
+            Assert.False(supabase.Configured);
             // Aucun navigateur ne doit s'ouvrir : l'erreur est immédiate et lisible.
             await Assert.ThrowsAsync<SupabaseException>(() => supabase.SignInWithGoogleAsync());
         }

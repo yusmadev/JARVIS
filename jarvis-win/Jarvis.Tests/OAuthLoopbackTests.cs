@@ -9,6 +9,7 @@ namespace Jarvis.Tests;
 /// vers lui, il rend le code, Jarvis l'échange et garde les jetons. Aucun
 /// navigateur, aucun compte, aucun réseau.
 /// </summary>
+[Collection("oauth-browser")]
 public sealed class OAuthLoopbackTests
 {
     private static OAuthApp App(FakeOAuthServer server) => new(
