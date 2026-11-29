@@ -26,7 +26,7 @@ public static class PdfText
     {
         byte[] bytes = File.ReadAllBytes(path);
         string latin = Encoding.Latin1.GetString(bytes);
-        var text = new StringBuilder();
+        var pages = new List<string>();
         int index = 0;
         while (true)
         {
@@ -56,19 +56,20 @@ public static class PdfText
                 rawEnd--;
             }
             string content = Decompress(bytes[start..rawEnd]);
-            if (content.Length == 0)
+            if (!LooksLikeContent(content))
             {
                 continue;
             }
-            string page = ContentText(content);
-            if (page.Length > 0)
-            {
-                text.AppendLine(page);
-            }
+            // Une page sans texte garde sa place : le numéro cité reste celui du PDF.
+            pages.Add(Clean(ContentText(content)));
         }
 
-        string result = Clean(text.ToString());
-        if (result.Length == 0)
+        while (pages.Count > 0 && pages[^1].Length == 0)
+        {
+            pages.RemoveAt(pages.Count - 1);
+        }
+        string result = string.Join('\f', pages);
+        if (result.Trim('\f', ' ', '\n', '\r').Length == 0)
         {
             throw new InvalidOperationException(
                 "Ce PDF ne contient pas de texte lisible : c'est probablement un scan. "
@@ -76,6 +77,14 @@ public static class PdfText
         }
         return result;
     }
+
+    /// <summary>Un flux de contenu, pas une image : il porte des opérateurs de texte ou de dessin.</summary>
+    private static bool LooksLikeContent(string content) =>
+        content.Contains("BT", StringComparison.Ordinal) ||
+        content.Contains("Tf", StringComparison.Ordinal) ||
+        content.Contains(" Do", StringComparison.Ordinal) ||
+        content.Contains("TJ", StringComparison.Ordinal) ||
+        content.Contains("Tj", StringComparison.Ordinal);
 
     /// <summary>Le flux est presque toujours compressé en zlib ; sinon on tente le texte brut.</summary>
     private static string Decompress(byte[] raw)

@@ -110,15 +110,12 @@ public sealed class CourseNotes
         {
             throw;
         }
-        catch (InvalidOperationException)
-        {
-            // Le message est déjà rédigé pour l'élève (image illisible, etc.).
-            throw;
-        }
         catch (Exception ex)
         {
-            // Une exception système du décodeur ne doit jamais remonter telle quelle.
-            throw new InvalidOperationException("Lecture de la photo impossible : " + ex.Message, ex);
+            // Le décodeur WinRT ne laisse passer que des exceptions système ;
+            // l'élève, lui, doit lire une phrase utile.
+            throw new InvalidOperationException(
+                "Image illisible : fichier corrompu ou format non pris en charge (" + ex.Message + ").", ex);
         }
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -201,14 +198,22 @@ public sealed class CourseNotes
             {
                 continue;
             }
-            foreach (string paragraph in Paragraphs(text))
+            // Un PDF stocke ses pages séparées par un saut de page : la citation
+            // donne alors le fichier et la page, comme une référence de cours.
+            bool paged = document.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase);
+            string[] chunks = paged ? text.Split('\f') : [text];
+            for (int page = 0; page < chunks.Length; page++)
             {
-                string folded = Fold(paragraph);
-                int score = wanted.Count(stem => folded.Contains(stem, StringComparison.Ordinal));
-                if (score > 0)
+                string label = paged ? $"{document.Label} (page {page + 1})" : document.Label;
+                foreach (string paragraph in Paragraphs(chunks[page]))
                 {
-                    // À score égal, un passage court est plus précis qu'un pavé.
-                    hits.Add((score + Math.Min(paragraph.Length, 400) / 4000.0, document.Label, paragraph));
+                    string folded = Fold(paragraph);
+                    int score = wanted.Count(stem => folded.Contains(stem, StringComparison.Ordinal));
+                    if (score > 0)
+                    {
+                        // À score égal, un passage court est plus précis qu'un pavé.
+                        hits.Add((score + Math.Min(paragraph.Length, 400) / 4000.0, label, paragraph));
+                    }
                 }
             }
         }

@@ -381,7 +381,7 @@ Puis, dans l'application (Debug ou installeur) :
 Le **dépôt de cours** existe depuis la 2.23.2 et lit, depuis la 2.23.4, les
 fichiers texte, Markdown, Word, **PDF** (texte embarqué, flux compressés
 compris) et **photos** (OCR de Windows, aucune clé) ; l'outil `cours_cherche`
-retrouve le passage en citant le fichier, quel que soit son format. Un PDF
+retrouve le passage en citant le fichier, et la **page** pour un PDF. Un PDF
 scanné n'a pas de texte : c'est la photo de la page que l'OCR lit. La
 **recherche web sourcée** passe par Brave
 (clé gratuite) ou Wikipédia, avec l'adresse de chaque extrait. Le **quiz oral**

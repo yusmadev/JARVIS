@@ -3,7 +3,9 @@ using System.IO.Compression;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Windows.Controls;
 using Jarvis.Core;
+using Jarvis.Ui;
 using Xunit;
 
 namespace Jarvis.Tests;
@@ -113,6 +115,22 @@ public sealed class CourseNotesTests : IDisposable
         Assert.Empty(new CourseNotes(_root).Documents);
     }
 
+    [Fact]
+    public void La_citation_dun_PDF_donne_le_numero_de_page()
+    {
+        var notes = new CourseNotes(_root);
+        string file = WritePdfPages("chapitre.pdf",
+            "La photosynthese capte la lumiere",
+            "Le theoreme de Pythagore relie les cotes");
+
+        notes.Add(file, "SVT");
+
+        string first = notes.Search("lumiere");
+        string second = notes.Search("Pythagore");
+        Assert.Contains("chapitre.pdf (page 1)", first);
+        Assert.Contains("chapitre.pdf (page 2)", second);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -171,6 +189,31 @@ public sealed class CourseNotesTests : IDisposable
     }
 
     [Fact]
+    public void Lerreur_dimport_saffiche_dans_les_reglages()
+    {
+        WpfHost.Run(() =>
+        {
+            using var probe = new SettingsProbe();
+            SettingsPage page = probe.NewPage();
+            var notes = new CourseNotes(
+                Path.Combine(TestData.Folder, "cours-" + Guid.NewGuid().ToString("N")[..8]),
+                new BrokenOcr());
+            var section = new CoursesSection(page, page.Context, notes);
+            string corrupted = Path.Combine(TestData.Folder, "corrompue.jpg");
+            Directory.CreateDirectory(TestData.Folder);
+            File.WriteAllText(corrupted, "ceci n'est pas une image");
+
+            // Comme un clic sur « Ajouter un cours » : l'erreur doit finir dans le statut.
+            section.ImportAsync([corrupted], "SVT").GetAwaiter().GetResult();
+
+            string status = SettingsProbe.Find<TextBlock>(page, "CourseStatus").Text;
+            Assert.Contains("corrompue.jpg", status);
+            Assert.Contains("Image illisible", status);
+            Assert.Empty(notes.Documents);
+        });
+    }
+
+    [Fact]
     public void Le_modele_voit_loutil_de_recherche_dans_les_cours()
     {
         using var document = System.Text.Json.JsonDocument.Parse(ToolBox.Schema);
@@ -206,6 +249,28 @@ public sealed class CourseNotesTests : IDisposable
         return path;
     }
 
+    /// <summary>Un PDF de plusieurs pages : un flux de contenu par page.</summary>
+    private string WritePdfPages(string name, params string[] pages)
+    {
+        using var pdf = new MemoryStream();
+        void Write(string part) => pdf.Write(Encoding.Latin1.GetBytes(part));
+        Write("%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n");
+        for (int index = 0; index < pages.Length; index++)
+        {
+            byte[] content = Encoding.Latin1.GetBytes(
+                "BT /F1 12 Tf 72 720 Td (" + pages[index] + ") Tj ET");
+            byte[] payload = Zlib(content);
+            Write($"{4 + index} 0 obj << /Length {payload.Length} >>\nstream\n");
+            pdf.Write(payload);
+            Write("\nendstream\nendobj\n");
+        }
+        Write("trailer << /Root 1 0 R >>\n%%EOF\n");
+        Directory.CreateDirectory(_sources);
+        string path = Path.Combine(_sources, name);
+        File.WriteAllBytes(path, pdf.ToArray());
+        return path;
+    }
+
     private static byte[] Zlib(byte[] data)
     {
         using var output = new MemoryStream();
@@ -224,22 +289,9 @@ public sealed class CourseNotesTests : IDisposable
         InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(
             () => notes.AddAsync(Write("corrompue.jpg", "octets")));
 
-        Assert.Contains("Lecture de la photo impossible", error.Message);
+        Assert.Contains("Image illisible", error.Message);
         Assert.Empty(notes.Documents);
         Assert.Empty(Directory.Exists(_root) ? Directory.GetDirectories(_root) : []);
-    }
-
-    [Fact]
-    public async Task Une_image_illisible_signalee_par_lOCR_garde_son_message()
-    {
-        var notes = new CourseNotes(_root, new BrokenOcr(
-            new InvalidOperationException("Image illisible : fichier corrompu ou format non pris en charge.")));
-
-        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => notes.AddAsync(Write("scan.jpg", "octets")));
-
-        Assert.StartsWith("Image illisible", error.Message);
-        Assert.Empty(notes.Documents);
     }
 
     [Fact]
@@ -261,11 +313,13 @@ public sealed class CourseNotesTests : IDisposable
         }
 
         string photo = Write("vraiment-corrompue.jpg", "ceci n'est pas une image");
+        var notes = new CourseNotes(_root, new WindowsCourseOcr());
 
         InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => new WindowsCourseOcr().ReadAsync(photo));
+            () => notes.AddAsync(photo));
 
         Assert.Contains("Image illisible", error.Message);
+        Assert.Empty(notes.Documents);
     }
 
     /// <summary>Un OCR factice : les tests n'ont pas besoin d'yeux ni de langue installée.</summary>
@@ -276,11 +330,11 @@ public sealed class CourseNotesTests : IDisposable
     }
 
     /// <summary>Un OCR qui échoue comme le décodeur WinRT : exception système.</summary>
-    private sealed class BrokenOcr(Exception? failure = null) : ICourseOcr
+    private sealed class BrokenOcr : ICourseOcr
     {
         public Task<string> ReadAsync(string path, CancellationToken token = default) =>
-            Task.FromException<string>(failure
-                ?? new System.Runtime.InteropServices.COMException("décodage impossible"));
+            Task.FromException<string>(
+                new System.Runtime.InteropServices.COMException("décodage impossible"));
     }
 
     private string WriteDocx(string name, string body)

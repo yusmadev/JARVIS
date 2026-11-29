@@ -26,7 +26,7 @@
     "type": "function",
     "function": {
       "name": "cours_cherche",
-      "description": "Cherche dans les cours que l'élève a déposés (textes, Markdown, Word, PDF, photos lues par OCR) : retrouve le passage qui parle d'une notion et le fichier d'où il vient. À utiliser pour réviser ou retrouver une définition du cours.",
+      "description": "Cherche dans les cours que l'élève a déposés (textes, Markdown, Word, PDF, photos lues par OCR) : retrouve le passage qui parle d'une notion, le fichier d'où il vient et, pour un PDF, le numéro de page. À utiliser pour réviser ou retrouver une définition du cours.",
       "parameters": {
         "type": "object",
         "properties": {

@@ -11,9 +11,9 @@ namespace Jarvis.Ui;
 /// Le dépôt de cours : ajouter un document, voir ce qui est déjà lu, en
 /// retirer un. Le texte reste dans le dossier de données de Jarvis.
 /// </summary>
-internal sealed class CoursesSection(SettingsPage page, SettingsContext context)
+internal sealed class CoursesSection(SettingsPage page, SettingsContext context, CourseNotes? courses = null)
 {
-    private readonly CourseNotes _courses = new();
+    private readonly CourseNotes _courses = courses ?? new CourseNotes();
 
     public void Bind()
     {
@@ -37,10 +37,19 @@ internal sealed class CoursesSection(SettingsPage page, SettingsContext context)
             return;
         }
 
-        string subject = page.CourseSubject.Text.Trim();
+        await ImportAsync(dialog.FileNames, page.CourseSubject.Text.Trim());
+    }
+
+    /// <summary>
+    /// Importe une liste de fichiers. Chaque échec devient une ligne du statut :
+    /// une image corrompue, un OCR absent ou un disque plein ne font jamais
+    /// tomber la fenêtre, et les autres fichiers du lot passent quand même.
+    /// </summary>
+    internal async Task ImportAsync(IReadOnlyList<string> files, string subject)
+    {
         int added = 0;
         var problems = new List<string>();
-        foreach (string file in dialog.FileNames)
+        foreach (string file in files)
         {
             try
             {
@@ -50,8 +59,6 @@ internal sealed class CoursesSection(SettingsPage page, SettingsContext context)
             }
             catch (Exception ex)
             {
-                // Une image corrompue, un OCR absent ou un disque plein doivent
-                // s'afficher dans le statut, jamais faire tomber la fenêtre.
                 problems.Add(Path.GetFileName(file) + " : " + ex.Message);
             }
         }
