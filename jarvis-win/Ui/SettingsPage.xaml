@@ -469,7 +469,7 @@
       <TextBlock Text="Mes cours" Style="{StaticResource SectionTitle}" Margin="0,26,0,6" />
       <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" MaxWidth="560"
                  HorizontalAlignment="Left"
-                 Text="Dépose les documents de tes cours : Jarvis les lit, puis retrouve le passage qui répond à une question en citant le fichier. Formats lus : texte (.txt), Markdown (.md) et Word (.docx)." />
+                 Text="Dépose les documents de tes cours : Jarvis les lit, puis retrouve le passage qui répond à une question en citant le fichier. Formats lus : texte, Markdown, Word, PDF et photos (l'OCR de Windows lit les pages photographiées)." />
       <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
         <Button x:Name="CourseAdd" Style="{StaticResource QuietButton}" Content="Ajouter un cours" />
         <Button x:Name="CourseOpen" Style="{StaticResource QuietButton}" Content="Ouvrir le dossier"

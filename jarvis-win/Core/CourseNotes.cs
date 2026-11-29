@@ -2,6 +2,8 @@ using System.IO;
 using System.IO.Compression;
 using System.Net;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -22,9 +24,14 @@ public sealed record CourseDocument(string Id, string Name, string Subject, Date
 public sealed class CourseNotes
 {
     /// <summary>Ce que l'élève peut déposer, en une phrase.</summary>
-    public const string SupportedLabel = "un fichier texte (.txt), Markdown (.md) ou Word (.docx)";
+    public const string SupportedLabel =
+        "un fichier texte (.txt), Markdown (.md), Word (.docx), PDF (.pdf) ou une photo (.png, .jpg, .webp, .bmp, .tif)";
 
-    private static readonly string[] Allowed = [".txt", ".md", ".docx"];
+    private static readonly string[] Allowed =
+        [".txt", ".md", ".docx", ".pdf", ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"];
+
+    private static readonly string[] Images =
+        [".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"];
 
     private static readonly Regex Tags = new("<[^>]+>", RegexOptions.Compiled);
 
@@ -34,12 +41,15 @@ public sealed class CourseNotes
 
     private readonly string _index;
 
+    private readonly ICourseOcr? _ocr;
+
     private List<CourseDocument> _documents;
 
-    public CourseNotes(string? root = null)
+    public CourseNotes(string? root = null, ICourseOcr? ocr = null)
     {
         _root = string.IsNullOrWhiteSpace(root) ? Path.Combine(AppConfig.Folder, "cours") : root;
         _index = Path.Combine(_root, "index.json");
+        _ocr = ocr ?? new WindowsCourseOcr();
         _documents = Load();
     }
 
@@ -64,29 +74,60 @@ public sealed class CourseNotes
                 ". Dépose " + SupportedLabel + ".");
         }
 
+        if (Images.Contains(extension))
+        {
+            throw new InvalidOperationException("Une photo se lit avec AddAsync (OCR).");
+        }
+
+        string text = ExtractText(path);
+        if (text.Trim().Length == 0)
+        {
+            throw new InvalidOperationException("Ce document ne contient pas de texte lisible.");
+        }
+        return Store(path, extension, text, subject, added);
+    }
+
+    /// <summary>
+    /// Dépose un document, photo comprise : l'OCR de Windows en tire le texte.
+    /// Sans module de langue installé, l'erreur le dit au lieu d'ajouter une
+    /// photo muette.
+    /// </summary>
+    public async Task<CourseDocument> AddAsync(string path, string subject = "",
+        DateTimeOffset? added = null, CancellationToken token = default)
+    {
+        string extension = Path.GetExtension(path ?? "").ToLowerInvariant();
+        if (!Images.Contains(extension))
+        {
+            return Add(path, subject, added);
+        }
+
+        string text;
+        try
+        {
+            text = _ocr is null ? "" : await _ocr.ReadAsync(path, token);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            throw new InvalidOperationException("Lecture de la photo impossible : " + ex.Message, ex);
+        }
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            throw new InvalidOperationException(
+                "Aucun texte reconnu sur cette photo. Cadre la page, évite le flou, et vérifie "
+                + "que le français est installé pour l'OCR de Windows (Paramètres → Heure et langue).");
+        }
+        return Store(path, extension, text, subject, added);
+    }
+
+    /// <summary>Copie le fichier et son texte, puis l'inscrit dans l'index.</summary>
+    private CourseDocument Store(string path, string extension, string text, string subject,
+        DateTimeOffset? added)
+    {
         string id = Guid.NewGuid().ToString("N");
         string folder = Path.Combine(_root, id);
         Directory.CreateDirectory(folder);
         string original = Path.Combine(folder, "document" + extension);
         File.Copy(path, original, overwrite: true);
-
-        string text;
-        try
-        {
-            text = ExtractText(original);
-        }
-        catch
-        {
-            Directory.Delete(folder, recursive: true);
-            throw;
-        }
-
-        if (text.Trim().Length == 0)
-        {
-            Directory.Delete(folder, recursive: true);
-            throw new InvalidOperationException("Ce document ne contient pas de texte lisible.");
-        }
-
         File.WriteAllText(Path.Combine(folder, "texte.txt"), text, new UTF8Encoding(false));
         var document = new CourseDocument(id, Path.GetFileName(path), (subject ?? "").Trim(),
             added ?? DateTimeOffset.Now, text.Length);
@@ -186,6 +227,9 @@ public sealed class CourseNotes
         {
             ".txt" or ".md" => File.ReadAllText(path),
             ".docx" => Docx(path),
+            ".pdf" => PdfText.Extract(path),
+            _ when Images.Contains(extension) =>
+                throw new InvalidOperationException("Une photo se lit avec AddAsync (OCR)."),
             _ => throw new InvalidOperationException(
                 "Dépose " + SupportedLabel + " : le format " +
                 (extension.Length == 0 ? "sans extension" : extension) + " n'est pas lu."),

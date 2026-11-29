@@ -1,5 +1,8 @@
 using System.IO;
 using System.IO.Compression;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using Jarvis.Core;
 using Xunit;
 
@@ -64,11 +67,11 @@ public sealed class CourseNotesTests : IDisposable
     public void Unsupported_format_is_refused_with_a_useful_message()
     {
         var notes = new CourseNotes(_root);
-        string file = Write("scan.pdf", "%PDF-1.4");
+        string file = Write("classeur.xlsx", "contenu");
 
         InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => notes.Add(file));
 
-        Assert.Contains(".docx", error.Message);
+        Assert.Contains(".pdf", error.Message);
         Assert.Empty(notes.Documents);
         Assert.Empty(Directory.Exists(_root) ? Directory.GetDirectories(_root) : []);
     }
@@ -110,6 +113,63 @@ public sealed class CourseNotesTests : IDisposable
         Assert.Empty(new CourseNotes(_root).Documents);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Le_texte_dun_PDF_est_extrait_et_cite(bool compress)
+    {
+        var notes = new CourseNotes(_root);
+        string file = WritePdf("photosynthese.pdf", "La photosynthese capte la lumiere du soleil", compress);
+
+        CourseDocument document = notes.Add(file, "SVT");
+
+        Assert.Equal("SVT — photosynthese.pdf", document.Label);
+        string found = notes.Search("lumiere");
+        Assert.Contains("photosynthese.pdf", found);
+        Assert.Contains("lumiere", found, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Un_PDF_sans_texte_renvoie_vers_la_photo()
+    {
+        var notes = new CourseNotes(_root);
+        string file = WritePdf("scan.pdf", "q 100 0 0 100 0 0 cm /Im1 Do Q", compress: false,
+            textOperators: false);
+
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => notes.Add(file));
+
+        Assert.Contains("photo", error.Message);
+        Assert.Empty(notes.Documents);
+    }
+
+    [Fact]
+    public async Task Une_photo_est_lue_par_lOCR_et_citee()
+    {
+        var notes = new CourseNotes(_root,
+            new FakeOcr("La photosynthese capte la lumiere du soleil."));
+        string photo = Write("page-12.jpg", "octets d'une photo");
+
+        CourseDocument document = await notes.AddAsync(photo, "SVT");
+
+        Assert.Equal("SVT — page-12.jpg", document.Label);
+        Assert.True(File.Exists(Path.Combine(_root, document.Id, "document.jpg")));
+        string found = notes.Search("lumiere");
+        Assert.Contains("page-12.jpg", found);
+        Assert.Contains("photosynthese", found, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Une_photo_sans_texte_reconnu_le_dit()
+    {
+        var notes = new CourseNotes(_root, new FakeOcr(""));
+
+        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => notes.AddAsync(Write("floue.jpg", "octets")));
+
+        Assert.Contains("Aucun texte reconnu", error.Message);
+        Assert.Empty(notes.Documents);
+    }
+
     [Fact]
     public void Le_modele_voit_loutil_de_recherche_dans_les_cours()
     {
@@ -125,6 +185,42 @@ public sealed class CourseNotesTests : IDisposable
         string path = Path.Combine(_sources, name);
         File.WriteAllText(path, text);
         return path;
+    }
+
+    /// <summary>Un PDF minimal : un flux de contenu, compressé ou non.</summary>
+    private string WritePdf(string name, string content, bool compress, bool textOperators = true)
+    {
+        byte[] text = Encoding.Latin1.GetBytes(textOperators
+            ? "BT /F1 12 Tf 72 720 Td (" + content + ") Tj ET"
+            : content);
+        byte[] payload = compress ? Zlib(text) : text;
+        using var pdf = new MemoryStream();
+        void Write(string part) => pdf.Write(Encoding.Latin1.GetBytes(part));
+        Write("%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\n");
+        Write($"4 0 obj << /Length {payload.Length} >>\nstream\n");
+        pdf.Write(payload);
+        Write("\nendstream\nendobj\ntrailer << /Root 1 0 R >>\n%%EOF\n");
+        Directory.CreateDirectory(_sources);
+        string path = Path.Combine(_sources, name);
+        File.WriteAllBytes(path, pdf.ToArray());
+        return path;
+    }
+
+    private static byte[] Zlib(byte[] data)
+    {
+        using var output = new MemoryStream();
+        using (var zlib = new ZLibStream(output, CompressionLevel.Optimal, leaveOpen: true))
+        {
+            zlib.Write(data);
+        }
+        return output.ToArray();
+    }
+
+    /// <summary>Un OCR factice : les tests n'ont pas besoin d'yeux ni de langue installée.</summary>
+    private sealed class FakeOcr(string text) : ICourseOcr
+    {
+        public Task<string> ReadAsync(string path, CancellationToken token = default) =>
+            Task.FromResult(text);
     }
 
     private string WriteDocx(string name, string body)

@@ -378,10 +378,12 @@ Puis, dans l'application (Debug ou installeur) :
 
 ## Pas encore porté
 
-Le **dépôt de cours** existe depuis la 2.23.2 : Réglages → Mes cours lit les
-fichiers texte, Markdown et Word, et l'outil `cours_cherche` retrouve le passage
-qui répond en citant le fichier. Les PDF et les photos ne sont pas encore lus
-(aucun décodeur n'est embarqué). La **recherche web sourcée** passe par Brave
+Le **dépôt de cours** existe depuis la 2.23.2 et lit, depuis la 2.23.4, les
+fichiers texte, Markdown, Word, **PDF** (texte embarqué, flux compressés
+compris) et **photos** (OCR de Windows, aucune clé) ; l'outil `cours_cherche`
+retrouve le passage en citant le fichier, quel que soit son format. Un PDF
+scanné n'a pas de texte : c'est la photo de la page que l'OCR lit. La
+**recherche web sourcée** passe par Brave
 (clé gratuite) ou Wikipédia, avec l'adresse de chaque extrait. Le **quiz oral**
 existe depuis la 2.23.3 (`Core/OralQuiz.cs`) : correction locale sans service,
 réponse au clavier ; la réponse à voix haute passe par le micro et Whisper, donc

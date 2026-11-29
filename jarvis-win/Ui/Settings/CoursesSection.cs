@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using Jarvis.Core;
@@ -16,17 +17,19 @@ internal sealed class CoursesSection(SettingsPage page, SettingsContext context)
 
     public void Bind()
     {
-        page.CourseAdd.Click += (_, _) => Add();
+        page.CourseAdd.Click += async (_, _) => await AddAsync();
         page.CourseOpen.Click += (_, _) => OpenFolder();
         Refresh();
     }
 
-    private void Add()
+    private async Task AddAsync()
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
             Title = "Déposer un cours",
-            Filter = "Cours (*.txt;*.md;*.docx)|*.txt;*.md;*.docx|Tous les fichiers (*.*)|*.*",
+            Filter = "Cours (*.txt;*.md;*.docx;*.pdf;*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.tif;*.tiff)"
+                + "|*.txt;*.md;*.docx;*.pdf;*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.tif;*.tiff"
+                + "|Tous les fichiers (*.*)|*.*",
             Multiselect = true,
         };
         if (dialog.ShowDialog() != true)
@@ -41,7 +44,8 @@ internal sealed class CoursesSection(SettingsPage page, SettingsContext context)
         {
             try
             {
-                _courses.Add(file, subject);
+                page.CourseStatus.Text = "Lecture de " + Path.GetFileName(file) + "…";
+                await _courses.AddAsync(file, subject);
                 added++;
             }
             catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException)

@@ -129,6 +129,22 @@ public partial class App
 			File.WriteAllText(args[1], MarkdownBench.Run() + "\n");
 			Application.Current.Shutdown();
 		});
+		Command("--ocr", 2, args =>
+		{
+			Task.Run(async () =>
+			{
+				try
+				{
+					string text = await new WindowsCourseOcr().ReadAsync(args[1]);
+					File.WriteAllText(args[2], text + "\n");
+				}
+				catch (Exception ex)
+				{
+					File.WriteAllText(args[2], "ERREUR : " + ex.Message + "\n");
+				}
+				Application.Current.Dispatcher.Invoke(() => Application.Current.Shutdown());
+			});
+		});
 		Command("--wake-threshold-check", 1, args =>
 		{
 			Directory.CreateDirectory(AppConfig.Folder);
