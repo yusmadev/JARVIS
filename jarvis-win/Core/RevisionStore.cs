@@ -25,9 +25,9 @@ public sealed class RevisionStore
     private readonly string _path;
     private readonly List<RevisionCard> _cards;
 
-    public RevisionStore()
+    public RevisionStore(string? folder = null)
     {
-        string folder = AppConfig.Folder;
+        folder = string.IsNullOrWhiteSpace(folder) ? AppConfig.Folder : folder;
         Directory.CreateDirectory(folder);
         _path = Path.Combine(folder, "revision.json");
         _cards = Load();

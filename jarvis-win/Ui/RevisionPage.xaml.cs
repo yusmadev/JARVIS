@@ -1,20 +1,50 @@
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using Jarvis.Core;
 
 namespace Jarvis.Ui;
 
-/// <summary>Une fiche à la fois : question, réponse, puis « compris » ou « à revoir ».</summary>
+/// <summary>
+/// Une fiche à la fois : question, réponse, puis « compris » ou « à revoir ».
+/// Le quiz oral prend les mêmes fiches, pose la question à voix haute, écoute
+/// la réponse (ou la lit au clavier) et la corrige.
+/// </summary>
 public partial class RevisionPage : UserControl
 {
     private readonly RevisionStore _store;
+    private readonly Voice? _voice;
+    private readonly Func<CancellationToken, Task<string?>>? _listen;
     private readonly List<RevisionCard> _due = [];
     private int _index;
+    private OralQuiz? _quiz;
+    private bool _feedbackShown;
 
-    public RevisionPage(RevisionStore store)
+    public RevisionPage(RevisionStore store, Voice? voice = null,
+        Func<CancellationToken, Task<string?>>? listen = null)
     {
         InitializeComponent();
         _store = store;
+        _voice = voice;
+        _listen = listen;
+
+        QuizButton.Click += (_, _) => StartQuiz();
+        QuizSpeak.Click += (_, _) => SpeakQuestion();
+        QuizSubmit.Click += (_, _) => OnSubmit();
+        QuizSkip.Click += (_, _) => OnSkip();
+        QuizNext.Click += (_, _) => ShowQuestion();
+        QuizStop.Click += (_, _) => StopQuiz();
+        QuizVoice.Click += async (_, _) => await AnswerByVoiceAsync();
+        QuizVoice.Visibility = _listen is null ? Visibility.Collapsed : Visibility.Visible;
+        QuizAnswer.KeyDown += (_, e) =>
+        {
+            if (e.Key == System.Windows.Input.Key.Enter)
+            {
+                e.Handled = true;
+                OnSubmit();
+            }
+        };
     }
 
     public void Reload()
@@ -121,5 +151,203 @@ public partial class RevisionPage : UserControl
         NewAnswer.Clear();
         AddStatus.Text = "Fiche ajoutée, à revoir aujourd'hui.";
         Reload();
+    }
+
+    // ---- Quiz oral ------------------------------------------------------
+
+    private void StartQuiz()
+    {
+        _quiz = new OralQuiz(_store);
+        if (!_quiz.HasCards)
+        {
+            QuizStatus.Text = "Aucune fiche à réviser : ajoute une fiche ci-dessous, "
+                + "ou demande une explication dans la discussion puis « Fiche ».";
+            return;
+        }
+
+        CardPanel.Visibility = Visibility.Collapsed;
+        EmptyPanel.Visibility = Visibility.Collapsed;
+        QuizPanel.Visibility = Visibility.Visible;
+        AddPanel.IsEnabled = false;
+        QuizStatus.Text = _listen is null
+            ? "Écris ta réponse. Pour la dire à voix haute, ajoute une clé Groq (Réglages → Clés d'API)."
+            : "Réponds à voix haute ou au clavier, puis valide.";
+        ShowQuestion();
+    }
+
+    private void ShowQuestion()
+    {
+        if (_quiz is null)
+        {
+            return;
+        }
+        if (_quiz.Finished)
+        {
+            ShowSummary();
+            return;
+        }
+
+        RevisionCard card = _quiz.Current!;
+        _feedbackShown = false;
+        QuizCounter.Text = $"{_quiz.Index + 1} / {_quiz.Cards.Count}";
+        QuizSubject.Text = card.Subject;
+        QuizQuestion.Text = card.Question;
+        QuizFeedback.Visibility = Visibility.Collapsed;
+        QuizAnswer.Text = "";
+        QuizAnswer.Visibility = Visibility.Visible;
+        QuizSpeak.Visibility = Visibility.Visible;
+        QuizVoice.Visibility = _listen is null ? Visibility.Collapsed : Visibility.Visible;
+        QuizSkip.Visibility = Visibility.Visible;
+        QuizSubmit.Visibility = Visibility.Visible;
+        QuizSubmit.Content = "Valider";
+        QuizNext.Visibility = Visibility.Collapsed;
+        QuizStop.Content = "Arrêter";
+        QuizAnswer.Focus();
+        SpeakQuestion();
+    }
+
+    private void OnSubmit()
+    {
+        if (_quiz is null)
+        {
+            return;
+        }
+        if (_quiz.Finished)
+        {
+            ShowSummary();
+            return;
+        }
+        if (_feedbackShown)
+        {
+            ShowQuestion();
+            return;
+        }
+        string answer = QuizAnswer.Text.Trim();
+        if (answer.Length == 0)
+        {
+            QuizStatus.Text = "Écris ta réponse, ou appuie sur « Je ne sais pas ».";
+            return;
+        }
+        Present(_quiz.Answer(answer));
+    }
+
+    private void OnSkip()
+    {
+        if (_quiz is null || _quiz.Finished || _feedbackShown)
+        {
+            return;
+        }
+        Present(_quiz.Skip());
+    }
+
+    private void Present(QuizFeedback feedback)
+    {
+        _feedbackShown = true;
+        QuizFeedback.Text = feedback.Message;
+        QuizFeedback.Visibility = Visibility.Visible;
+        QuizAnswer.Visibility = Visibility.Collapsed;
+        QuizSpeak.Visibility = Visibility.Collapsed;
+        QuizVoice.Visibility = Visibility.Collapsed;
+        QuizSkip.Visibility = Visibility.Collapsed;
+        QuizSubmit.Visibility = Visibility.Collapsed;
+        QuizNext.Visibility = Visibility.Visible;
+        QuizNext.Content = _quiz?.Finished == true ? "Voir le bilan" : "Question suivante";
+        QuizStatus.Text = feedback.Known ? "Revue programmée." : "Cette fiche reviendra demain.";
+        Say(feedback.Message);
+    }
+
+    private void ShowSummary()
+    {
+        string summary = _quiz?.Summary() ?? "";
+        QuizCounter.Text = "";
+        QuizSubject.Text = "";
+        QuizQuestion.Text = "Quiz terminé";
+        QuizFeedback.Text = summary;
+        QuizFeedback.Visibility = Visibility.Visible;
+        QuizAnswer.Visibility = Visibility.Collapsed;
+        QuizSpeak.Visibility = Visibility.Collapsed;
+        QuizVoice.Visibility = Visibility.Collapsed;
+        QuizSkip.Visibility = Visibility.Collapsed;
+        QuizSubmit.Visibility = Visibility.Collapsed;
+        QuizNext.Visibility = Visibility.Collapsed;
+        QuizStop.Content = "Fermer";
+        QuizStatus.Text = "Le bilan reste affiché ; « Fermer » revient aux fiches.";
+        Say(summary);
+    }
+
+    private void StopQuiz()
+    {
+        _quiz = null;
+        _feedbackShown = false;
+        QuizPanel.Visibility = Visibility.Collapsed;
+        AddPanel.IsEnabled = true;
+        QuizStatus.Text = "";
+        Reload();
+    }
+
+    private void SpeakQuestion()
+    {
+        string text = _quiz?.Prompt ?? "";
+        if (text.Length > 0)
+        {
+            Say(text);
+        }
+    }
+
+    private async Task AnswerByVoiceAsync()
+    {
+        if (_quiz is null || _quiz.Finished || _feedbackShown || _listen is null)
+        {
+            return;
+        }
+
+        Button[] buttons = [QuizVoice, QuizSubmit, QuizSkip, QuizNext, QuizStop];
+        foreach (Button button in buttons)
+        {
+            button.IsEnabled = false;
+        }
+        QuizStatus.Text = "Je t'écoute…";
+        try
+        {
+            _voice?.Stop();
+            string? heard = await _listen(CancellationToken.None);
+            if (heard is null)
+            {
+                QuizStatus.Text = "La réponse à voix haute demande une clé Groq "
+                    + "(Réglages → Clés d'API). Écris ta réponse.";
+                return;
+            }
+            if (heard.Trim().Length == 0)
+            {
+                QuizStatus.Text = "Je n'ai rien entendu. Réessaie, ou écris la réponse.";
+                return;
+            }
+            QuizAnswer.Text = heard.Trim();
+            Present(_quiz.Answer(heard));
+        }
+        catch (Exception ex)
+        {
+            QuizStatus.Text = "Écoute impossible : " + ex.Message;
+        }
+        finally
+        {
+            foreach (Button button in buttons)
+            {
+                button.IsEnabled = true;
+            }
+        }
+    }
+
+    /// <summary>La voix ne doit jamais empêcher le quiz de fonctionner.</summary>
+    private void Say(string text)
+    {
+        try
+        {
+            _voice?.Speak(text);
+        }
+        catch (Exception)
+        {
+            // Pas de sortie audio : le texte à l'écran suffit.
+        }
     }
 }

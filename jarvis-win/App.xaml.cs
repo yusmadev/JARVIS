@@ -227,7 +227,7 @@ public partial class App : Application
 		// Une panne de clé se voit sur le personnage : la bulle de texte passe,
 		// la boule reste, et c'est elle qu'on regarde toute la journée.
 		_chat.KeyMissing += () => Dispatcher.InvokeAsync(FlashAlert);
-		_main = new MainWindow(_config, _secrets, _voice, _chat, new RevisionStore(), _ent, ToggleMic, ApplyAppearance, OpenEntLogin, UpdateHotkey, _wake, SetWakeEnabled, _mcp);
+		_main = new MainWindow(_config, _secrets, _voice, _chat, new RevisionStore(), _ent, ToggleMic, ApplyAppearance, OpenEntLogin, UpdateHotkey, _wake, SetWakeEnabled, _mcp, ListenForQuizAsync);
 		HotkeyChanged += _main.RefreshHotkeyDisplay;
 		_orb = new OrbWindow(_config, OpenMain, OpenSettings, ToggleMic, Quit, SetFocus, OpenBoardHint);
 		_orb.ShowInTaskbar = testProfile;
@@ -767,6 +767,35 @@ public partial class App : Application
 		base.OnExit(e);
 	}
 
+
+	/// <summary>
+	/// La réponse à voix haute du quiz : micro, silence, transcription Whisper.
+	/// Sans clé Groq, renvoie null : l'élève écrit sa réponse, le quiz continue.
+	/// </summary>
+	private async Task<string?> ListenForQuizAsync(CancellationToken token)
+	{
+		string key = _secrets.Get("groq");
+		if (string.IsNullOrWhiteSpace(key))
+		{
+			return null;
+		}
+		try
+		{
+			_mic ??= new Microphone();
+			_mic.Start();
+			if (!_mic.IsRecording)
+			{
+				return null;
+			}
+			await _mic.RecordUntilSilenceAsync(TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(1.4), token);
+			return (await _mic.StopAndTranscribeAsync(key.Trim(), token)).Trim();
+		}
+		catch (Exception ex) when (ex is InvalidOperationException or IOException or HttpRequestException
+		                               or TaskCanceledException)
+		{
+			return null;
+		}
+	}
 
 	private async Task SyncBrainAsync()
 	{

@@ -149,6 +149,10 @@ Une **tête presque ronde sans bouche**, dessinée en vectoriel (`Ui/OrbView.cs`
   archivés localement : MBN les retire de sa liste, la section « Fait » les garde.
 - **Révision** : les fiches créées depuis une réponse (« Fiche » sous un message)
   reviennent à J+1, J+3, J+7, J+14 puis J+30.
+- **Quiz oral** : depuis Révision, Jarvis pose la question à voix haute, écoute
+  la réponse (clé Groq pour la transcription) ou la lit au clavier, la corrige
+  localement — accents et reformulations acceptés, chiffres exigés exacts — puis
+  reprogramme la fiche et affiche le bilan.
 - **Bulle de bureau** : une réponse arrivée alors que la fenêtre est fermée
   s'affiche à côté de la boule, puis s'efface.
 - **Minuteur de travail** : 25 minutes, l'anneau de la boule se vide (menu de la boule).
@@ -378,9 +382,10 @@ Le **dépôt de cours** existe depuis la 2.23.2 : Réglages → Mes cours lit le
 fichiers texte, Markdown et Word, et l'outil `cours_cherche` retrouve le passage
 qui répond en citant le fichier. Les PDF et les photos ne sont pas encore lus
 (aucun décodeur n'est embarqué). La **recherche web sourcée** passe par Brave
-(clé gratuite) ou Wikipédia, avec l'adresse de chaque extrait. Reste le **quiz
-oral** : il demande la boucle micro → question → correction, pas encore écrite.
-Moodle, les rappels de devoirs et le contrôle du PC sont portés
+(clé gratuite) ou Wikipédia, avec l'adresse de chaque extrait. Le **quiz oral**
+existe depuis la 2.23.3 (`Core/OralQuiz.cs`) : correction locale sans service,
+réponse au clavier ; la réponse à voix haute passe par le micro et Whisper, donc
+par une clé Groq. Moodle, les rappels de devoirs et le contrôle du PC sont portés
 (`Core/MoodleClient.cs`, `CheckReminders`, `Core/ComputerTools.cs`).
 
 ## Installer

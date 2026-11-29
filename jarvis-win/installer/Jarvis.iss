@@ -2,7 +2,7 @@
 ; Compiler avec Inno Setup 6 : ISCC.exe installer\Jarvis.iss
 
 #define AppName "Jarvis"
-#define AppVersion "2.23.2"
+#define AppVersion "2.23.3"
 #define AppExe "Jarvis.exe"
 
 [Setup]
@@ -11,7 +11,7 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 ; Sans VersionInfoVersion, Setup.exe n'a aucun numéro de fichier : les
 ; propriétés de l'installateur affichaient une version vide.
-VersionInfoVersion=2.23.2.0
+VersionInfoVersion=2.23.3.0
 AppPublisher=Jarvis
 DefaultDirName={localappdata}\Jarvis
 DefaultGroupName={#AppName}

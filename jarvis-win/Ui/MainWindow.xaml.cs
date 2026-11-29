@@ -1,4 +1,6 @@
 using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -25,7 +27,8 @@ public partial class MainWindow : Window
     public MainWindow(AppConfig config, SecretStore secrets, Voice voice, ChatService chat,
         RevisionStore revision, EntService ent, Action micToggle, Action appearanceChanged,
         Action entLogin, Func<uint, uint, bool> updateHotkey, WakeWord? wake = null,
-        Action<bool>? wakeToggled = null, McpHost? mcp = null)
+        Action<bool>? wakeToggled = null, McpHost? mcp = null,
+        Func<CancellationToken, Task<string?>>? quizListen = null)
     {
         InitializeComponent();
         _config = config;
@@ -35,7 +38,7 @@ public partial class MainWindow : Window
         _chatPage = new ChatPage(chat, micToggle, revision, ShowSettings);
         _schedulePage = new SchedulePage(ent, entLogin);
         _homeworkPage = new HomeworkPage(config, ent, entLogin);
-        _revisionPage = new RevisionPage(revision);
+        _revisionPage = new RevisionPage(revision, voice, quizListen);
         _settingsPage = new SettingsPage(config, secrets, voice, ent, entLogin, appearanceChanged,
             updateHotkey, wake, wakeToggled, mcp);
         _settingsPage.KeysChanged += RefreshProvider;
