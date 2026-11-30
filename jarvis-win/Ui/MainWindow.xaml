@@ -131,10 +131,21 @@
                 </StackPanel>
               </RadioButton>
 
+              <RadioButton x:Name="NotesNav" Style="{StaticResource NavItem}" GroupName="Nav"
+                           Checked="OnNotesNav"
+                           AutomationProperties.Name="Notes et absences"
+                           AutomationProperties.HelpText="Ctrl+4">
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="&#xE7C3;" FontFamily="{StaticResource Icons}" FontSize="14"
+                             Width="20" VerticalAlignment="Center" />
+                  <TextBlock Text="Notes et absences" Margin="9,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+              </RadioButton>
+
               <RadioButton x:Name="RevisionNav" Style="{StaticResource NavItem}" GroupName="Nav"
                            Checked="OnRevisionNav"
                            AutomationProperties.Name="Révision"
-                           AutomationProperties.HelpText="Ctrl+4">
+                           AutomationProperties.HelpText="Ctrl+5">
                 <StackPanel Orientation="Horizontal">
                   <TextBlock Text="&#xE8FD;" FontFamily="{StaticResource Icons}" FontSize="14"
                              Width="20" VerticalAlignment="Center" />
@@ -147,7 +158,7 @@
               <RadioButton x:Name="SettingsNav" Style="{StaticResource NavItem}" GroupName="Nav"
                            Checked="OnSettingsNav"
                            AutomationProperties.Name="Réglages"
-                           AutomationProperties.HelpText="Ctrl+5 ou Ctrl+virgule">
+                           AutomationProperties.HelpText="Ctrl+6 ou Ctrl+virgule">
                 <StackPanel Orientation="Horizontal">
                   <TextBlock Text="&#xE713;" FontFamily="{StaticResource Icons}" FontSize="14"
                              Width="20" VerticalAlignment="Center" />

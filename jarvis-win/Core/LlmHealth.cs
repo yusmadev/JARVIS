@@ -20,9 +20,17 @@ public static class LlmHealth
     private static readonly Dictionary<string, State> States = new(StringComparer.OrdinalIgnoreCase);
     private static readonly object Gate = new();
 
+    /// <summary>
+    /// Le nom affiché d'un fournisseur. C'est la seule table : la cascade, les
+    /// réglages et les erreurs passent tous par ici, sinon un fournisseur ajouté
+    /// s'affichait en minuscules (« cerebras ») dans la ligne d'état.
+    /// </summary>
     public static string LabelOf(string name) => name switch
     {
         "groq" => "Groq",
+        "cerebras" => "Cerebras",
+        "mistral" => "Mistral",
+        "gemini" => "Gemini",
         "openrouter" => "OpenRouter",
         "unorouter" => "UnoRouter",
         "ollama" => "Modèle local",

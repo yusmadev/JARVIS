@@ -23,6 +23,12 @@ public sealed class ToolBox(EntService ent, MoodleClient moodle, Brain brain, Ap
 
     private readonly Notion? notion = secrets is null ? null : new Notion(secrets);
 
+    /// <summary>Les outils qui posent déjà leur propre question avant d'agir.</summary>
+    private static readonly HashSet<string> SelfConfirmed = new(StringComparer.Ordinal)
+    {
+        "ecrire_fichier", "fermer_application", "executer_commande", "alimenter",
+    };
+
     private static readonly HashSet<string> ComputerNames = new(StringComparer.Ordinal)
     {
         "lancer_application", "fermer_application", "ouvrir_fichier", "chercher_fichiers",
@@ -93,7 +99,6 @@ public sealed class ToolBox(EntService ent, MoodleClient moodle, Brain brain, Ap
         return all.ToJsonString();
     }
 
-    /// <summary>Description JSON des outils, au format attendu par les API compatibles OpenAI.</summary>
     /// <summary>
     /// Description JSON des outils, au format attendu par les API compatibles
     /// OpenAI. Elle vit dans <c>Core/tools.schema.json</c> : modifiable sans
@@ -149,6 +154,33 @@ public sealed class ToolBox(EntService ent, MoodleClient moodle, Brain brain, Ap
         // trace lisible. Sans lui, un « il a fermé mes fenêtres tout seul » ne
         // laissait aucun moyen de savoir quel outil avait été appelé.
         Log.Write($"outil {name}({ArgumentNames(argumentsJson)})");
+        // Permission à trois états : l'outil est bloqué, il demande l'accord, ou
+        // il est déjà autorisé (le réglage coupe alors la confirmation interne).
+        string permission = config.Control.PermissionFor(name);
+        if (permission == ControlSettings.Block)
+        {
+            string blocked = $"L'outil « {name} » est bloqué dans les réglages (section Ordinateur).";
+            ActionLog.Record(name, argumentsJson, blocked, true);
+            return blocked;
+        }
+        bool previousAuto = ComputerTools.AutoApprove;
+        bool approved = previousAuto || permission == ControlSettings.Always;
+        ComputerTools.AutoApprove = approved;
+        // Les outils qui ne demandent rien eux-mêmes (taper, cliquer, lancer)
+        // reçoivent ici l'accord que le réglage « demander » promet : sinon la
+        // case cochée dans les réglages n'avait aucun effet sur eux.
+        if (!approved && ComputerNames.Contains(name) && !SelfConfirmed.Contains(name))
+        {
+            bool ok = ComputerTools.Confirm?.Invoke("Utiliser " + name,
+                $"Jarvis va utiliser l'outil « {name} » sur cet ordinateur.") ?? false;
+            if (!ok)
+            {
+                string refused = $"L'élève a refusé l'outil « {name} ».";
+                ActionLog.Record(name, argumentsJson, refused, true);
+                return refused;
+            }
+            ComputerTools.AutoApprove = true;
+        }
         try
         {
             using JsonDocument? args = string.IsNullOrWhiteSpace(argumentsJson)
@@ -156,7 +188,7 @@ public sealed class ToolBox(EntService ent, MoodleClient moodle, Brain brain, Ap
                 : JsonDocument.Parse(argumentsJson);
             JsonElement root = args?.RootElement ?? default;
 
-            return name switch
+            string result = name switch
             {
                 "emploi_du_temps" => await ScheduleAsync(Text(root, "date"), token),
                 "devoirs_ent" => await HomeworkAsync(Number(root, "jours", 21), token),
@@ -200,19 +232,29 @@ public sealed class ToolBox(EntService ent, MoodleClient moodle, Brain brain, Ap
                     : await mcp.CallAsync(name, argumentsJson, token),
                 _ => "Outil inconnu : " + name + ".",
             };
+            ActionLog.Record(name, argumentsJson, result, false);
+            return result;
         }
         catch (EntAuthException ex)
         {
             // Un refus d'écriture ou une panne doit remonter tel quel : dire
             // « reconnecte-toi » alors que la session est valide tromperait l'élève.
-            return ex.Message.Contains("Connecte-toi", StringComparison.OrdinalIgnoreCase) ||
+            string message = ex.Message.Contains("Connecte-toi", StringComparison.OrdinalIgnoreCase) ||
                    ex.Message.Contains("connecté", StringComparison.OrdinalIgnoreCase)
                 ? "L'ENT n'est pas connecté. Demande à l'élève de se connecter dans Réglages → Mon ENT."
                 : ex.Message;
+            ActionLog.Record(name, argumentsJson, message, true);
+            return message;
         }
         catch (Exception ex)
         {
-            return "Erreur de l'outil " + name + " : " + ex.Message;
+            string message = "Erreur de l'outil " + name + " : " + ex.Message;
+            ActionLog.Record(name, argumentsJson, message, true);
+            return message;
+        }
+        finally
+        {
+            ComputerTools.AutoApprove = previousAuto;
         }
     }
 

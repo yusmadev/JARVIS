@@ -48,6 +48,10 @@
                     Click="OnAgain" />
             <Button x:Name="KnownButton" Style="{StaticResource PrimaryButton}" Content="Compris"
                     Margin="8,0,0,0" Visibility="Collapsed" Click="OnKnown" />
+            <Button x:Name="DeleteButton" Style="{StaticResource GhostButton}" Content="Supprimer"
+                    FontFamily="{StaticResource Ui}" FontSize="11" Padding="8,3" Margin="8,0,0,0"
+                    Foreground="{DynamicResource Faint}" Click="OnDelete"
+                    AutomationProperties.Name="Supprimer la fiche" />
             <TextBlock x:Name="GradeStatus" Style="{StaticResource Caption}" Margin="12,0,0,0"
                        VerticalAlignment="Center" Text="" />
           </StackPanel>

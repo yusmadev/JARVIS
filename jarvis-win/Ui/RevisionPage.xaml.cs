@@ -52,11 +52,16 @@ public partial class RevisionPage : UserControl
         _due.Clear();
         _due.AddRange(_store.Due());
         _index = 0;
+        UpdateSubtitle();
+        ShowCurrent();
+    }
+
+    private void UpdateSubtitle()
+    {
         Subtitle.Text = _due.Count == 0
             ? "Les fiches reviennent à J+1, J+3, J+7, J+14, puis J+30."
             : $"{_due.Count} fiche{(_due.Count > 1 ? "s" : "")} à revoir aujourd'hui. "
               + "Les fiches reviennent ensuite à J+1, J+3, J+7, J+14, puis J+30.";
-        ShowCurrent();
     }
 
     /// <summary>Rendu de contrôle : une fiche d'exemple, sans toucher au fichier réel.</summary>
@@ -112,6 +117,23 @@ public partial class RevisionPage : UserControl
     private void OnKnown(object sender, RoutedEventArgs e) => Grade(known: true);
 
     private void OnAgain(object sender, RoutedEventArgs e) => Grade(known: false);
+
+    /// <summary>
+    /// Retire la fiche : sans ce bouton, <see cref="RevisionStore.Remove"/> existait
+    /// mais aucune commande ne l'appelait, et une fiche inutile restait à jamais.
+    /// </summary>
+    private void OnDelete(object sender, RoutedEventArgs e)
+    {
+        if (_index >= _due.Count)
+        {
+            return;
+        }
+        _store.Remove(Current);
+        _due.RemoveAt(_index);
+        _index = Math.Min(_index, _due.Count);
+        UpdateSubtitle();
+        ShowCurrent();
+    }
 
     private void Grade(bool known)
     {

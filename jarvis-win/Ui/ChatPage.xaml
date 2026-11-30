@@ -23,7 +23,7 @@
         <TextBlock Text="Discussion" Style="{StaticResource PageTitle}" FontSize="26" />
         <Border x:Name="TitleRule" Style="{StaticResource TitleRule}" />
         <TextBlock x:Name="Subtitle" Style="{StaticResource Caption}" Margin="0,10,0,0"
-                   Text="Pose une question, ou maintiens Ctrl + Alt + Espace pour parler." />
+                   Text="Pose une question, ou appuie sur Ctrl + Alt + Espace pour parler." />
       </StackPanel>
 
       <StackPanel Grid.Column="1" VerticalAlignment="Top" HorizontalAlignment="Right">
@@ -89,19 +89,27 @@
                     <ColumnDefinition Width="*" />
                   </Grid.ColumnDefinitions>
 
-                  <!-- Le visage de l'assistant, à côté de chacune de ses réponses :
-                       l'icône déjà dessinée de l'application, pas une nouvelle. -->
-                  <Image x:Name="Face" Width="24" Height="24"
-                         Margin="0,3,10,0" VerticalAlignment="Top"
-                         Source="/Assets/jarvis-icon.png"
-                         RenderOptions.BitmapScalingMode="HighQuality"
-                         AutomationProperties.Name="Assistant" />
+                  <!-- La marque de Jarvis, la même que dans la barre de titre :
+                       l'ancienne icône (deux barres noires) ne se lisait pas « J ». -->
+                  <Border x:Name="Face" Width="24" Height="24" CornerRadius="7"
+                          Background="{DynamicResource Chalk}" Margin="0,3,10,0"
+                          VerticalAlignment="Top" AutomationProperties.Name="Assistant">
+                    <TextBlock Text="J" FontFamily="{StaticResource UiDisplay}" FontSize="14"
+                               FontWeight="Bold" Foreground="#FFFFFF"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Border>
 
                   <Grid Grid.Column="1">
 
                   <!-- Réponse : la voix de Jarvis, en romain, sans cadre. -->
                   <StackPanel x:Name="Answer" HorizontalAlignment="Left">
                     <ui:MarkdownBlock Markdown="{Binding Text}" />
+                    <!-- Ce que Jarvis a réellement fait : les outils appelés et
+                         leur résultat, en petit sous la réponse. -->
+                    <TextBlock x:Name="ToolStrip" Text="{Binding Activity}" TextWrapping="Wrap"
+                               FontFamily="{StaticResource Ui}" FontSize="11"
+                               Foreground="{DynamicResource Faint}" Margin="0,6,0,0"
+                               AutomationProperties.Name="Actions effectuées" />
                     <!-- Les actions apparaissent au survol ou au clavier : trois
                          boutons identiques sous chaque réponse ne faisaient que
                          du bruit sur toute la lecture. -->
@@ -145,6 +153,9 @@
                   </Grid>
                 </Grid>
                 <DataTemplate.Triggers>
+                  <DataTrigger Binding="{Binding Activity}" Value="">
+                    <Setter TargetName="ToolStrip" Property="Visibility" Value="Collapsed" />
+                  </DataTrigger>
                   <DataTrigger Binding="{Binding Role}" Value="user">
                     <Setter TargetName="Answer" Property="Visibility" Value="Collapsed" />
                     <Setter TargetName="Bubble" Property="Visibility" Value="Visible" />

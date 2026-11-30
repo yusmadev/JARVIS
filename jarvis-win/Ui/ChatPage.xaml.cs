@@ -79,6 +79,8 @@ public partial class ChatPage : UserControl
 
     public string ProviderLabel() => _chat.ProviderLabel;
 
+    public bool HasProvider() => _chat.HasProvider;
+
     public void NotifyMic(bool listening)
     {
         MicGlyph.Visibility = listening ? Visibility.Collapsed : Visibility.Visible;
@@ -87,9 +89,11 @@ public partial class ChatPage : UserControl
         Motion.MicRing(MicButton, listening);
         Motion.Equalizer(MicBars, listening);
         Motion.ListeningHalo(Input.Template?.FindName("Halo", Input) as FrameworkElement, listening);
+        // C'est un appui, pas un maintien : l'ancien texte faisait relâcher la
+        // touche en croyant arrêter, puis appuyer une deuxième fois.
         Subtitle.Text = listening
             ? "J'écoute… parle, puis appuie encore sur Ctrl + Alt + Espace pour envoyer."
-            : "Pose une question, ou maintiens Ctrl + Alt + Espace pour parler.";
+            : "Pose une question, ou appuie sur Ctrl + Alt + Espace pour parler.";
     }
 
     private void SetBusy(bool busy)

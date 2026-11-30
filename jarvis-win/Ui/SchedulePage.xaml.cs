@@ -69,10 +69,17 @@ public partial class SchedulePage : UserControl
     internal void Preview(IReadOnlyList<EntDay> days)
     {
         PreviewMode = true;
+        // La semaine vient des données affichées : le libellé et les colonnes
+        // étaient calculés depuis la date du jour, d'où un tableau vide sous un
+        // en-tête annonçant une autre semaine.
+        if (days.Count > 0)
+        {
+            _week = days.Min(day => day.Date).ToDateTime(TimeOnly.MinValue);
+        }
+        UpdateWeekLabel();
         Render(days);
         TableShell.Visibility = Visibility.Visible;
         StatePanel.Visibility = Visibility.Collapsed;
-        WeekLabel.Text = "Semaine du 23 au 29 novembre 2026";
     }
 
     public async Task RefreshAsync(bool force = false)

@@ -65,9 +65,11 @@ Une **tête presque ronde sans bouche**, dessinée en vectoriel (`Ui/OrbView.cs`
   pas les réponses quand Groq ou OpenRouter suffisent.
 - **Outils réels** : le modèle reçoit la description de ses outils (emploi du
   temps, devoirs de l'ENT, échéances Moodle, cours Moodle, notes personnelles,
-  compétences) et les appelle lui-même quand la question le demande. Il ne
-  devine plus à partir de mots-clés : il lit, puis répond. Les fournisseurs
-  compatibles OpenAI (Groq, OpenRouter, UnoRouter) reçoivent les déclarations.
+  compétences) et les appelle lui-même quand la question le demande. Les
+  mots-clés ne décident que du moment où un outil est obligatoire (tableau,
+  devoir coché, données de l'école) ; le contenu vient toujours de l'outil.
+  Les fournisseurs compatibles OpenAI (Groq, OpenRouter, UnoRouter) reçoivent
+  les déclarations.
 - **Compétences** : un dossier de fichiers Markdown (`%APPDATA%\Jarvis\skills`),
   une méthode de travail par fichier (exposé, révision, explication…). Celles
   dont les mots-clés apparaissent dans la question sont ajoutées au prompt ; le
@@ -85,11 +87,12 @@ Une **tête presque ronde sans bouche**, dessinée en vectoriel (`Ui/OrbView.cs`
   chercher, lire et écrire un fichier, lire/écrire le presse-papiers, lister les
   fenêtres, prendre une capture d'écran et lire le texte affiché (OCR Windows),
   cliquer sur un libellé ou des coordonnées, taper au clavier, envoyer des
-  touches, exécuter une commande, redémarrer ou éteindre.   Fermer, écrire,
-  exécuter et l'alimentation passent par une confirmation Oui/Non à l'écran.
-  Un interrupteur **Réglages → Ordinateur** coupe tout : les outils Windows sont
-  alors retirés du modèle et refusés s'ils sont appelés quand même, et les
-  connecteurs MCP avec eux (même schéma, même refus). Les fichiers
+  touches, exécuter une commande, redémarrer ou éteindre. Le contrôle est
+  **coupé par défaut** : on l'active dans **Réglages → Ordinateur**. Lire ne
+  demande rien ; cliquer, taper, écrire, fermer, exécuter et l'alimentation
+  passent par une confirmation Oui/Non à l'écran. L'interrupteur coupe tout :
+  les outils Windows sont alors retirés du modèle et refusés s'ils sont appelés
+  quand même, et les connecteurs MCP avec eux (même schéma, même refus). Les fichiers
   sont limités au dossier utilisateur, AppData exclu. La frappe passe par le
   presse-papiers (sauvegardé puis restauré) ; un test réel dans le Bloc-notes
   vérifie le clic, la frappe et l'enregistrement.
@@ -147,6 +150,9 @@ Une **tête presque ronde sans bouche**, dessinée en vectoriel (`Ui/OrbView.cs`
   des racines de mots et les sigles (« maths » → Mathématiques, « svt » →
   Sciences Vie & Terre, « pc » → Physique-Chimie). Les devoirs cochés sont
   archivés localement : MBN les retire de sa liste, la section « Fait » les garde.
+- **Notes et absences** : les évaluations publiées par l'ENT (matière, titre,
+  date, note et détail) et les absences ou retards qu'il signale, dans un écran
+  à part plutôt que seulement par la discussion.
 - **Révision** : les fiches créées depuis une réponse (« Fiche » sous un message)
   reviennent à J+1, J+3, J+7, J+14 puis J+30.
 - **Quiz oral** : depuis Révision, Jarvis pose la question à voix haute, écoute
@@ -249,7 +255,8 @@ questions de devoirs. Le jeton est chiffré (DPAPI) et jamais affiché.
 - WebView2 Runtime est présent sur Windows 11 et sur la plupart des Windows 10 à
   jour ; l'installateur prévient s'il manque.
 - Données lues : agenda (`/agendas`), cahier de textes
-  (`/homework-assignments`). Aucune écriture dans l'ENT.
+  (`/homework-assignments`), notes (`/evaluations`) et absences (`/absences`).
+  Une seule écriture : la coche `done` d'un devoir, quand l'élève la demande.
 
 ## Brancher le compte Supabase (connexion Google)
 
@@ -376,9 +383,9 @@ Puis, dans l'application (Debug ou installeur) :
 | « Les ports 43117 à 43122 sont occupés » | autre programme sur ces ports | fermer ce programme (l'allowlist couvre déjà toute la plage) |
 | Le navigateur reste sur Supabase puis revient sans connexion | adresse de retour acceptée mais code non reçu | vérifier que le projet répond en PKCE : Jarvis n'envoie que `code_challenge` |
 
-## Pas encore porté
+## Dépôt de cours, recherche web et quiz oral
 
-Le **dépôt de cours** existe depuis la 2.23.2 et lit, depuis la 2.23.4, les
+Arrivés après la 2.23, le **dépôt de cours** (2.23.2) lit, depuis la 2.23.4, les
 fichiers texte, Markdown, Word, **PDF** (texte embarqué, flux compressés
 compris) et **photos** (OCR de Windows, aucune clé) ; l'outil `cours_cherche`
 retrouve le passage en citant le fichier, et la **page** pour un PDF. Un PDF
@@ -540,6 +547,7 @@ Ui/MainWindow.xaml         barre de titre, rail, hôte de pages
 Ui/ChatPage.xaml           discussion
 Ui/SchedulePage.xaml       emploi du temps
 Ui/HomeworkPage.xaml       cahier de textes
+Ui/NotesPage.xaml          notes et absences de l'ENT
 Ui/SettingsPage.xaml       réglages (câblage)
 Ui/Settings/               une section de réglages par fichier (clés, ENT, voix…)
 Ui/RevisionPage.xaml       fiches de révision

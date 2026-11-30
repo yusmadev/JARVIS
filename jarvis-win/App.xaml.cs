@@ -95,6 +95,12 @@ public partial class App : Application
 
 	private Mutex? _mutex;
 
+	private EventWaitHandle? _activate;
+
+	private RegisteredWaitHandle? _activateWait;
+
+	private bool _closeNoticeShown;
+
 	private bool _transcribing;
 
 	private bool _snapshotMode;
@@ -140,11 +146,20 @@ public partial class App : Application
 			}
 		}
 		_mutex = new Mutex(initiallyOwned: true, testProfile ? ("Jarvis.Desktop.SingleInstance.Test." + Environment.ProcessId) : "Jarvis.Desktop.SingleInstance", out var createdNew);
+		string activateName = testProfile
+			? "Jarvis.Desktop.Activate.Test." + Environment.ProcessId
+			: "Jarvis.Desktop.Activate";
 		if (!createdNew)
 		{
+			// Une deuxième icône ne doit pas « ne rien faire » : elle ramène au
+			// premier plan la fenêtre de l'instance déjà lancée.
+			SignalRunningInstance(activateName);
 			Shutdown();
 			return;
 		}
+		_activate = new EventWaitHandle(false, EventResetMode.AutoReset, activateName, out _);
+		_activateWait = ThreadPool.RegisterWaitForSingleObject(_activate, (_, _) =>
+			Dispatcher.BeginInvoke(new Action(ShowRunningWindow)), null, Timeout.Infinite, false);
 		// Une panne doit laisser une trace lisible : le journal, puis la bulle.
 		Log.Install();
 		DispatcherUnhandledException += (_, args) =>
@@ -155,6 +170,8 @@ public partial class App : Application
 		};
 		_config = AppConfig.Load();
 		ApplyLook(_config);
+		// « Ouvre Moodle » suit le réglage de l'élève, plus une adresse de lycée.
+		ComputerTools.MoodleUrl = () => _config.Moodle.Url;
 		_secrets = new SecretStore();
 		_voice = new Voice(_config, _secrets);
 		_ent = new EntService(_config, _secrets);
@@ -166,7 +183,21 @@ public partial class App : Application
 		_mcp = new McpHost(McpSettings.Load());
 		_ = _mcp.StartAsync();
 		ComputerTools.Confirm = (title, detail) => Dispatcher.Invoke(() =>
-			MessageBox.Show(detail, "Jarvis — " + title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes);
+		{
+			// Une demande d'accord suspend la réponse : sans signal visible,
+			// la boule continuait de « réfléchir » alors qu'elle attendait l'élève.
+			_orb?.SetState(OrbState.Thinking);
+			ShowBubble("J'ai besoin de ton accord : " + title);
+			try
+			{
+				return MessageBox.Show(detail, "Jarvis — " + title, MessageBoxButton.YesNo,
+					MessageBoxImage.Question) == MessageBoxResult.Yes;
+			}
+			finally
+			{
+				RestOrb();
+			}
+		});
 		_chat = new ChatService(_config, _secrets, _voice, _school, _brain, new ToolBox(_ent, _moodle, _brain, _config, _skills, _mcp, _secrets), _skills);
 		_ = SyncBrainAsync();
 		DispatcherTimer brainTimer = new DispatcherTimer
@@ -229,6 +260,8 @@ public partial class App : Application
 		_chat.KeyMissing += () => Dispatcher.InvokeAsync(FlashAlert);
 		_main = new MainWindow(_config, _secrets, _voice, _chat, new RevisionStore(), _ent, ToggleMic, ApplyAppearance, OpenEntLogin, UpdateHotkey, _wake, SetWakeEnabled, _mcp, ListenForQuizAsync);
 		HotkeyChanged += _main.RefreshHotkeyDisplay;
+		// Se replier sur la boule ne doit pas ressembler à un plantage ou à une sortie.
+		_main.HiddenToOrb += () => Dispatcher.BeginInvoke(new Action(ShowCloseNotice), DispatcherPriority.Background);
 		_orb = new OrbWindow(_config, OpenMain, OpenSettings, ToggleMic, Quit, SetFocus, OpenBoardHint);
 		_orb.ShowInTaskbar = testProfile;
 		_orb.SourceInitialized += (object? _, EventArgs _) =>
@@ -337,6 +370,10 @@ public partial class App : Application
 
 	private void RestOrb()
 	{
+		if (_orb is null)
+		{
+			return;
+		}
 		if (_voice.IsSpeaking)
 		{
 			_orb.SetState(OrbState.Talking);
@@ -763,6 +800,8 @@ public partial class App : Application
 			// Un démarrage interrompu (tests, mode instantané) laisse le champ vide.
 			_voice?.Dispose();
 		}
+		_activateWait?.Unregister(null);
+		_activate?.Dispose();
 		_mutex?.Dispose();
 		base.OnExit(e);
 	}
@@ -884,6 +923,51 @@ public partial class App : Application
 		return "Tableau affiché à l'écran : « " + scene.Title + " », " + scene.Elements.Count + " élément(s) en " + scene.Steps.Count + " étape(s).";
 	}
 
+
+	/// <summary>Réveille l'instance déjà lancée, depuis une seconde icône.</summary>
+	private static void SignalRunningInstance(string name)
+	{
+		for (int attempt = 0; attempt < 8; attempt++)
+		{
+			try
+			{
+				using EventWaitHandle handle = EventWaitHandle.OpenExisting(name);
+				handle.Set();
+				return;
+			}
+			catch (WaitHandleCannotBeOpenedException)
+			{
+				// L'autre instance finit juste de démarrer : on lui laisse un instant.
+				Thread.Sleep(120);
+			}
+			catch (UnauthorizedAccessException)
+			{
+				return;
+			}
+		}
+	}
+
+	/// <summary>Une seconde icône a été cliquée : la fenêtre revient au premier plan.</summary>
+	private void ShowRunningWindow()
+	{
+		if (_main is null)
+		{
+			return;
+		}
+		_main.ShowChat();
+		_main.Activate();
+	}
+
+	/// <summary>Explique une fois que se replier ne veut pas dire quitter.</summary>
+	private void ShowCloseNotice()
+	{
+		if (_closeNoticeShown)
+		{
+			return;
+		}
+		_closeNoticeShown = true;
+		ShowBubble("Jarvis reste dans la boule. Clic droit dessus, puis « Quitter » pour l'arrêter.");
+	}
 
 	[DllImport("user32.dll", SetLastError = true)]
 	private static extern bool RegisterHotKey(nint hWnd, int id, uint modifiers, uint vk);

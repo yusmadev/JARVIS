@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     private ChatPage _chatPage = null!;
     private SchedulePage _schedulePage = null!;
     private HomeworkPage _homeworkPage = null!;
+    private NotesPage _notesPage = null!;
     private RevisionPage _revisionPage = null!;
     private SettingsPage _settingsPage = null!;
     private bool _allowClose;
@@ -38,6 +39,7 @@ public partial class MainWindow : Window
         _chatPage = new ChatPage(chat, micToggle, revision, ShowSettings);
         _schedulePage = new SchedulePage(ent, entLogin);
         _homeworkPage = new HomeworkPage(config, ent, entLogin);
+        _notesPage = new NotesPage(ent, entLogin);
         _revisionPage = new RevisionPage(revision, voice, quizListen);
         _settingsPage = new SettingsPage(config, secrets, voice, ent, entLogin, appearanceChanged,
             updateHotkey, wake, wakeToggled, mcp);
@@ -140,6 +142,13 @@ public partial class MainWindow : Window
         _homeworkPage.Preview(items);
     }
 
+    internal void PreviewNotes(IReadOnlyList<EntRecord> notes, IReadOnlyList<EntRecord> absences)
+    {
+        NotesNav.IsChecked = true;
+        Host.Content = _notesPage;
+        _notesPage.Preview(notes, absences);
+    }
+
     private void OpenEntSettings()
     {
         ShowSettings();
@@ -154,6 +163,10 @@ public partial class MainWindow : Window
         if (ReferenceEquals(Host.Content, _homeworkPage))
         {
             _ = _homeworkPage.RefreshAsync();
+        }
+        if (ReferenceEquals(Host.Content, _notesPage))
+        {
+            _ = _notesPage.RefreshAsync();
         }
     }
 
@@ -174,15 +187,17 @@ public partial class MainWindow : Window
 
     public void RefreshProvider()
     {
-        string label = _chatPage.ProviderLabel();
-        ProviderText.Text = label;
-        Dot.Fill = (Brush)FindResource(label == "aucune clé d'API" || label == "hors ligne" ? "Faint" : "Ready");
+        ProviderText.Text = _chatPage.ProviderLabel();
+        // La couleur dépend de la présence d'un fournisseur configuré, pas du
+        // texte : au démarrage, le libellé n'est encore ni « Groq » ni « hors
+        // ligne », et le point restait gris alors que les clés étaient bonnes.
+        Dot.Fill = (Brush)FindResource(_chatPage.HasProvider() ? "Ready" : "Faint");
     }
 
     public void AllowClose() => _allowClose = true;
 
     /// <summary>
-    /// Raccourcis de la fenêtre : Ctrl+1…5 pour les pages, Ctrl+, pour les
+    /// Raccourcis de la fenêtre : Ctrl+1…6 pour les pages, Ctrl+, pour les
     /// réglages, Ctrl+F pour la recherche du fil. Sans eux, tout passait par
     /// la souris.
     /// </summary>
@@ -208,10 +223,14 @@ public partial class MainWindow : Window
                 e.Handled = true;
                 break;
             case Key.D4 or Key.NumPad4:
-                RevisionNav.IsChecked = true;
+                NotesNav.IsChecked = true;
                 e.Handled = true;
                 break;
             case Key.D5 or Key.NumPad5:
+                RevisionNav.IsChecked = true;
+                e.Handled = true;
+                break;
+            case Key.D6 or Key.NumPad6:
                 SettingsNav.IsChecked = true;
                 e.Handled = true;
                 break;
@@ -227,12 +246,17 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>La fenêtre vient de se replier sur la boule : l'application prévient l'élève.</summary>
+    public event Action? HiddenToOrb;
+
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
         if (!_allowClose)
         {
             e.Cancel = true;
             Hide();
+            // Se replier sans le dire laissait croire que Jarvis s'était arrêté.
+            HiddenToOrb?.Invoke();
         }
         base.OnClosing(e);
     }
@@ -331,6 +355,7 @@ public partial class MainWindow : Window
             ChatNav.IsChecked == true ? ChatNav
             : ScheduleNav.IsChecked == true ? ScheduleNav
             : HomeworkNav.IsChecked == true ? HomeworkNav
+            : NotesNav.IsChecked == true ? NotesNav
             : RevisionNav.IsChecked == true ? RevisionNav
             : SettingsNav.IsChecked == true ? SettingsNav
             : null;
@@ -374,13 +399,23 @@ public partial class MainWindow : Window
         _ = _homeworkPage.RefreshAsync();
     }
 
+    private void OnNotesNav(object sender, RoutedEventArgs e)
+    {
+        if (_notesPage is null)
+        {
+            return;
+        }
+        ShowPage(_notesPage, 3);
+        _ = _notesPage.RefreshAsync();
+    }
+
     private void OnRevisionNav(object sender, RoutedEventArgs e)
     {
         if (_revisionPage is null)
         {
             return;
         }
-        ShowPage(_revisionPage, 3);
+        ShowPage(_revisionPage, 4);
         _revisionPage.Reload();
     }
 
@@ -390,7 +425,7 @@ public partial class MainWindow : Window
         {
             return;
         }
-        ShowPage(_settingsPage, 4);
+        ShowPage(_settingsPage, 5);
         _settingsPage.Reload();
         _settingsPage.RefreshEnt();
         EntNav.Visibility = _config.Ent.StudentId.Length > 0

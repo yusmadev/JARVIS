@@ -55,6 +55,24 @@ public class HomeworkMatchTests
         Assert.Null(ToolBox.MatchHomework(Items, "   "));
     }
 
+    // ---- « J'ai fait mes devoirs » ou « je n'ai pas fait » ---------------------
+
+    [Theory]
+    [InlineData("j'ai fait le DM de maths")]
+    [InlineData("Le DM de maths est terminé")]
+    [InlineData("J'ai fini mes exercices d'histoire")]
+    public void Une_annonce_de_travail_fait_est_reconnue(string phrase) =>
+        Assert.True(ChatService.WantsHomeworkDone(phrase));
+
+    [Theory]
+    [InlineData("je n'ai pas fait le DM de maths")]
+    [InlineData("je n'ai pas encore fini mes exercices")]
+    [InlineData("je n'ai jamais rendu ce devoir")]
+    [InlineData("c'est parfait, ce devoir est intéressant")]
+    [InlineData("explique-moi ce devoir")]
+    public void Une_negation_ou_un_mot_proche_ne_coche_rien(string phrase) =>
+        Assert.False(ChatService.WantsHomeworkDone(phrase));
+
     [Fact]
     public void Une_matiere_nommee_en_entier_l_emporte_sur_un_titre_proche()
     {

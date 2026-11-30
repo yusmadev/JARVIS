@@ -43,6 +43,9 @@ public sealed class ChatService
 
     public string ProviderLabel => _llm.Describe();
 
+    /// <summary>Vrai dès qu'un fournisseur est configuré : l'indicateur en dépend.</summary>
+    public bool HasProvider => _llm.HasAnyKey;
+
     public event Action<bool>? BusyChanged;
 
     public event Action<bool>? SpeakingChanged;
@@ -162,12 +165,37 @@ public sealed class ChatService
             // Le modèle peut demander lui-même les données dont il a besoin
             // (emploi du temps, devoirs, Moodle, notes) au lieu de les deviner.
             var turns = _history.Select(message => new TurnMessage(message.Role, message.Text)).ToList();
-                        string provider = "";
+            string provider = "";
             bool action = WantsComputer(text) && _config.Control.Enabled;
             bool board = WantsBoard(text);
-            bool explain = WantsExplanation(text);
             bool homework = _config.Ent.StudentId.Length > 0 && WantsHomeworkDone(text);
-            if (_tools is not null && (action || board || explain || homework || SchoolContext.Wants(text) ||
+
+            // « Oublie ça » : le journal se purge sur demande, sans passer par le
+            // modèle — sinon il répondrait qu'il a oublié sans rien effacer.
+            if (_brain is not null && WantsForget(text))
+            {
+                bool everything = HasWord(text, "tout", "toute", "mémoire", "memoire",
+                    "journal", "conversation", "conversations");
+                int removed = await _brain.ForgetAsync(everything ? null : text);
+                string done = removed == 0
+                    ? "Je n'ai rien trouvé à oublier : le journal ne contenait pas ça."
+                    : $"C'est oublié : {removed} échange{(removed > 1 ? "s" : "")} " +
+                      $"retiré{(removed > 1 ? "s" : "")} du journal.";
+                Reply(done, speak);
+                _history.Add(new ChatMessage("assistant", done));
+                return;
+            }
+
+            // La trace des outils, montrée sous la réponse : l'élève voit ce que
+            // Jarvis a réellement fait au lieu de deviner si la coche est passée.
+            var toolLog = new List<string>();
+            async Task<string> RunTool(ToolCall call)
+            {
+                string outcome = await _tools!.RunAsync(call.Name, call.Arguments);
+                toolLog.Add(call.Name + " → " + FirstLine(outcome));
+                return outcome;
+            }
+            if (_tools is not null && (action || board || homework || SchoolContext.Wants(text) ||
                  WantsNotes(text) || WantsWeb(text) || text.Contains('?') || text.Length > 30))
             {
                 // Une action demandée ou une donnée scolaire impose un outil :
@@ -178,7 +206,7 @@ public sealed class ChatService
                 bool required = action || SchoolContext.Wants(text) || board || homework;
                 bool drawn = false;
                 bool marked = false;
-                bool visual = board || explain;
+                bool visual = board;
                 if (homework)
                 {
                     // « J'ai fait le DM de maths » : sans consigne, le modèle
@@ -225,7 +253,7 @@ public sealed class ChatService
                     turns.Add(TurnMessage.AssistantCalls(turn.Calls));
                     foreach (ToolCall call in turn.Calls)
                     {
-                        string result = await _tools.RunAsync(call.Name, call.Arguments);
+                        string result = await RunTool(call);
                         turns.Add(TurnMessage.ToolResult(call, result));
                         drawn |= call.Name == "tableau";
                         marked |= call.Name == "devoir_fait";
@@ -248,7 +276,7 @@ public sealed class ChatService
                         turns.Add(TurnMessage.AssistantCalls(retry.Calls));
                         foreach (ToolCall call in retry.Calls)
                         {
-                            string result = await _tools.RunAsync(call.Name, call.Arguments);
+                            string result = await RunTool(call);
                             turns.Add(TurnMessage.ToolResult(call, result));
                             marked |= call.Name == "devoir_fait";
                         }
@@ -268,7 +296,7 @@ public sealed class ChatService
                         turns.Add(TurnMessage.AssistantCalls(retry.Calls));
                         foreach (ToolCall call in retry.Calls)
                         {
-                            string result = await _tools.RunAsync(call.Name, call.Arguments);
+                            string result = await RunTool(call);
                             turns.Add(TurnMessage.ToolResult(call, result));
                         }
                         provider = retry.Provider;
@@ -349,6 +377,7 @@ public sealed class ChatService
             {
                 OnUi(() => reply!.Text = answer);
             }
+            ApplyActivity(reply, toolLog);
             _history.Add(new ChatMessage("assistant", answer));
             if (_brain is not null)
             {
@@ -392,6 +421,36 @@ public sealed class ChatService
         }
     }
 
+    /// <summary>La première ligne d'un résultat d'outil, courte, pour la trace.</summary>
+    internal static string FirstLine(string text)
+    {
+        string flat = text.Replace('\r', ' ').Replace('\n', ' ').Trim();
+        return flat.Length <= 90 ? flat : flat[..90] + "…";
+    }
+
+    /// <summary>Pose la trace des outils sur la réponse qu'elle accompagne.</summary>
+    private void ApplyActivity(ChatMessage? reply, IReadOnlyList<string> tools)
+    {
+        if (tools.Count == 0)
+        {
+            return;
+        }
+        string trace = string.Join(" · ", tools.Take(4)) +
+                       (tools.Count > 4 ? " (+ " + (tools.Count - 4) + ")" : "");
+        if (reply is not null)
+        {
+            OnUi(() => reply.Activity = trace);
+            return;
+        }
+        OnUi(() =>
+        {
+            if (Messages.Count > 0)
+            {
+                Messages[^1].Activity = trace;
+            }
+        });
+    }
+
     public void PostSystem(string text) => Append("assistant", text);
 
     /// <summary>Une question dite à voix haute, recopiée dans le fil.</summary>
@@ -416,32 +475,23 @@ public sealed class ChatService
     /// une actualité. Sans cela, une question courte partait sans l'outil et le
     /// modèle inventait la réponse au lieu d'aller la chercher.
     /// </summary>
-    private static bool WantsWeb(string text)
-    {
-        string plain = text.ToLowerInvariant();
-        string[] words =
-        [
-            "internet", "sur le web", "sur internet", "recherche", "cherche sur",
-            "actualité", "actualite", "dernière nouvelle", "derniere nouvelle",
-            "prix", "wikipédia", "wikipedia", "source", "en ligne",
-        ];
-        return words.Any(word => plain.Contains(word, StringComparison.Ordinal));
-    }
+    private static bool WantsWeb(string text) => HasWord(text,
+        "internet", "sur le web", "sur internet", "recherche", "cherche sur",
+        "actualité", "actualite", "dernière nouvelle", "derniere nouvelle",
+        "prix", "wikipédia", "wikipedia", "source", "en ligne");
 
-    /// <summary>L'élève demande une action sur l'ordinateur.</summary>
-    private static bool WantsComputer(string text)
-    {
-        string plain = text.ToLowerInvariant();
-        string[] words =
-        [
-            "ouvre", "ouvrir", "lance", "lancer", "ferme", "fermer", "tape", "taper",
-            "clique", "cliquer", "souris", "écran", "ecran", "capture", "fichier", "dossier",
-            "cherche", "presse-papiers", "presse papier", "commande", "redémarre", "redemarre",
-            "éteins", "eteins", "fenêtre", "fenetre", "application", "logiciel", "clavier",
-            "volume", "exécute", "execute", "installe", "désinstalle", "desinstalle",
-        ];
-        return words.Any(word => plain.Contains(word, StringComparison.Ordinal));
-    }
+    /// <summary>
+    /// L'élève demande une action sur l'ordinateur. Les mots trop courants
+    /// (« cherche », « écran », « volume ») sont écartés : une question de cours
+    /// les emploie sans vouloir toucher à la machine.
+    /// </summary>
+    internal static bool WantsComputer(string text) => HasWord(text,
+        "ouvre", "ouvrir", "lance", "lancer", "ferme", "fermer", "tape", "taper",
+        "clique", "cliquer", "souris", "capture d'écran", "capture d'ecran",
+        "fichier", "fichiers", "dossier", "dossiers", "presse-papiers", "presse papier",
+        "commande", "redémarre", "redemarre", "éteins", "eteins", "fenêtre", "fenetre",
+        "application", "logiciel", "clavier", "exécute", "execute", "installe",
+        "désinstalle", "desinstalle");
 
     /// <summary>L'élève demande explicitement un dessin, un schéma ou le tableau.</summary>
     internal static bool WantsBoard(string text)
@@ -456,71 +506,110 @@ public sealed class ChatService
             // Une notion qui se comprend mieux dessinée : sans ces mots, le
             // modèle répondait en texte et le tableau ne s'ouvrait jamais.
             "théorème", "theoreme", "pythagore", "thalès", "thales", "triangle",
-            "cercle", "angle", "angles", "vecteur", "vecteurs", "fonction",
-            "fonctions", "dérivée", "derivee", "dérivées", "derivees", "géométrie",
+            "cercle", "angle", "angles", "vecteur", "vecteurs",
+            "dérivée", "derivee", "dérivées", "derivees", "géométrie",
             "geometrie", "proportion", "proportions", "force", "forces",
             "graphiquement", "représentation", "representation",
             // Les autres matières : frise, croquis, carte mentale, schéma
             // légendé. Sans ces mots, le tableau restait réservé aux maths.
             "frise", "chronologie", "chronologique", "timeline", "carte mentale",
-            "croquis", "légende", "legende", "organigramme", "arbre", "cycle",
+            "croquis", "légende", "legende", "organigramme", "cycle",
             "post-it", "postit", "flowchart",
         ];
         return words.Any(word => plain.Contains(word, StringComparison.Ordinal));
     }
 
+    /// <summary>Les mots qui parlent d'un travail à rendre.</summary>
+    private static readonly HashSet<string> WorkWords = new(StringComparer.Ordinal)
+    {
+        "devoir", "devoirs", "exercice", "exercices", "dm", "dns", "controle", "controles",
+        "interro", "interrogation", "interrogations",
+    };
+
+    /// <summary>Les mots qui disent que le travail est fait.</summary>
+    private static readonly HashSet<string> DoneWords = new(StringComparer.Ordinal)
+    {
+        "fait", "faite", "faits", "faites", "fini", "finie", "finis", "finies",
+        "termine", "terminee", "termines", "terminees", "rendu", "rendue", "rendus",
+        "rendues", "coche", "cochee", "coches", "cochees",
+    };
+
+    /// <summary>Une de ces négations juste avant le verbe inverse le sens.</summary>
+    private static readonly HashSet<string> Negations = new(StringComparer.Ordinal)
+    {
+        "pas", "jamais", "rien", "aucun", "aucune",
+    };
+
     /// <summary>
     /// « J'ai fait le devoir de maths », « le DM est terminé » : l'élève annonce
     /// du travail fait, à reporter dans le cahier de textes de l'ENT.
+    /// La comparaison se fait mot à mot, jamais sur des sous-chaînes :
+    /// « parfait » et « satisfait » ne contiennent pas le mot « fait », et une
+    /// négation placée juste avant le verbe (« je n'ai pas fait », « pas encore
+    /// fini ») ne déclenche plus de coche dans Mon Bureau Numérique.
     /// </summary>
     internal static bool WantsHomeworkDone(string text)
     {
-        string plain = text.ToLowerInvariant();
-        bool aboutWork = plain.Contains("devoir", StringComparison.Ordinal) ||
-                         plain.Contains("exercice", StringComparison.Ordinal) ||
-                         plain.Contains(" dm ", StringComparison.Ordinal) ||
-                         plain.StartsWith("dm ", StringComparison.Ordinal) ||
-                         plain.Contains(" dns ", StringComparison.Ordinal) ||
-                         plain.Contains("controle", StringComparison.Ordinal) ||
-                         plain.Contains("contrôle", StringComparison.Ordinal);
-        bool done = plain.Contains("fait", StringComparison.Ordinal) ||
-                    plain.Contains("fini", StringComparison.Ordinal) ||
-                    plain.Contains("finie", StringComparison.Ordinal) ||
-                    plain.Contains("terminé", StringComparison.Ordinal) ||
-                    plain.Contains("termine", StringComparison.Ordinal) ||
-                    plain.Contains("rendu", StringComparison.Ordinal) ||
-                    plain.Contains("coché", StringComparison.Ordinal) ||
-                    plain.Contains("coche", StringComparison.Ordinal);
-        return aboutWork && done;
+        string[] words = Regex.Split(TextFold.Fold(text.ToLowerInvariant()), "[^a-z0-9]+");
+        if (!words.Any(WorkWords.Contains))
+        {
+            return false;
+        }
+        for (int index = 0; index < words.Length; index++)
+        {
+            if (DoneWords.Contains(words[index]) && !NegatedBefore(words, index))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
-    /// <summary>Une notion qui se comprend mieux montrée que racontée.</summary>
-    internal static bool WantsExplanation(string text)
+    /// <summary>Vrai si une négation précède le mot de trois places au plus.</summary>
+    private static bool NegatedBefore(string[] words, int index)
     {
-        string plain = text.ToLowerInvariant();
-        string[] words =
-        [
-            "explique", "expliquer", "explication", "démontre", "demontre", "démonstration",
-            "demonstration", "comment", "pourquoi", "théorème", "theoreme", "démontrer",
-            "geometrie", "géométrie", "fonction", "fonctions", "derivee", "dérivée",
-            "vecteur", "vecteurs", "force", "forces", "proportion", "proportions", "thalès",
-            "thales", "pythagore", "triangle", "cercle", "angle", "angles", "graphiquement",
-            "étapes", "etapes",
-        ];
-        return words.Any(word => plain.Contains(word, StringComparison.Ordinal));
+        for (int back = 1; back <= 3 && index - back >= 0; back++)
+        {
+            if (Negations.Contains(words[index - back]))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     /// <summary>La question peut porter sur les notes ou l'historique.</summary>
-    private static bool WantsNotes(string text)
+    internal static bool WantsNotes(string text) => HasWord(text,
+        "note", "notes", "journal", "souvenir", "souvenirs", "rappelle",
+        "mémoire", "memoire", "hier");
+
+    /// <summary>
+    /// Vrai si le texte contient le mot en entier. Une sous-chaîne matchait
+    /// « note » dans « notebook », « cherche » dans « chercheur », et une
+    /// question de cours déclenchait alors les outils Windows.
+    /// </summary>
+    private static bool HasWord(string text, params string[] words)
     {
         string plain = text.ToLowerInvariant();
-        return plain.Contains("note", StringComparison.Ordinal) ||
-               plain.Contains("journal", StringComparison.Ordinal) ||
-               plain.Contains("souvenir", StringComparison.Ordinal) ||
-               plain.Contains("rappelle", StringComparison.Ordinal) ||
-               plain.Contains("mémoire", StringComparison.Ordinal) ||
-               plain.Contains("memoire", StringComparison.Ordinal) ||
-               plain.Contains("hier", StringComparison.Ordinal);
+        return words.Any(word => Regex.IsMatch(plain, $@"\b{Regex.Escape(word)}\b",
+            RegexOptions.CultureInvariant));
+    }
+
+    /// <summary>« Oublie ça », « efface la mémoire » : la demande de purge.</summary>
+    internal static bool WantsForget(string text)
+    {
+        string plain = TextFold.Fold(text);
+        if (plain.Contains("n'oublie pas", StringComparison.Ordinal) ||
+            plain.Contains("ne pas oublier", StringComparison.Ordinal))
+        {
+            return false;
+        }
+        // « Supprime tout le texte » est une commande comme une autre : pour
+        // vider la mémoire, il faut le mot « oublie » ou viser le journal.
+        return Regex.IsMatch(plain, @"\boublie\w*\b", RegexOptions.CultureInvariant) ||
+               Regex.IsMatch(plain,
+                   @"\b(efface|supprime)\w*\s+(le\s+|la\s+|l')?(memoire|journal)\b",
+                   RegexOptions.CultureInvariant);
     }
 
     private void Append(string role, string text) => OnUi(() => Messages.Add(new ChatMessage(role, text)));

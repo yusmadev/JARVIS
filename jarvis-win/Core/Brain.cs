@@ -163,6 +163,84 @@ public sealed class Brain(EntService ent, MoodleClient moodle)
         }
     }
 
+    /// <summary>
+    /// Efface le journal des échanges. Sans précision (<paramref name="about"/>
+    /// nul), tout le journal disparaît ; avec une phrase, seuls les échanges qui
+    /// en parlent sont retirés ; si la phrase ne dit rien d'exploitable (« oublie
+    /// ça »), c'est le dernier échange qui part. Les notes de l'ENT et de Moodle
+    /// restent : elles sont réécrites à la prochaine synchronisation.
+    /// </summary>
+    public async Task<int> ForgetAsync(string? about = null, CancellationToken token = default)
+    {
+        try
+        {
+            string path = Path.Combine(Root, "Mémoire", "Journal.md");
+            if (!File.Exists(path))
+            {
+                return 0;
+            }
+            string content = await File.ReadAllTextAsync(path, token);
+            string kept = FilterJournal(content, about);
+            if (kept == content)
+            {
+                return 0;
+            }
+            await File.WriteAllTextAsync(path, kept, token);
+            return CountEntries(content) - CountEntries(kept);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>
+    /// Le journal sans les échanges à oublier. Séparé du disque pour être
+    /// vérifiable : une suppression de mémoire ne doit jamais emporter autre
+    /// chose que ce que l'élève a demandé.
+    /// </summary>
+    internal static string FilterJournal(string content, string? about)
+    {
+        if (about is null)
+        {
+            return "";
+        }
+        // Les mots de la demande elle-même ne désignent pas un souvenir.
+        string[] stop =
+        [
+            "oublie", "oublier", "efface", "effacer", "supprime", "supprimer",
+            "le", "la", "les", "de", "du", "des", "ce", "cette", "ca", "tout",
+            "memoire", "journal", "conversation", "conversations", "echange",
+            "echanges", "souvenir", "souvenirs",
+        ];
+        string[] words = Regex.Split(TextFold.Fold(about), "[^a-z0-9]+")
+            .Where(word => word.Length >= 3 && !stop.Contains(word))
+            .Distinct()
+            .ToArray();
+        List<string> blocks = Blocks(content);
+        if (words.Length == 0)
+        {
+            if (blocks.Count == 0)
+            {
+                return content;
+            }
+            blocks.RemoveAt(blocks.Count - 1);
+            return string.Concat(blocks);
+        }
+        return string.Concat(blocks.Where(block =>
+        {
+            string plain = TextFold.Fold(block);
+            return !words.Any(word => plain.Contains(word, StringComparison.Ordinal));
+        }));
+    }
+
+    /// <summary>Le journal découpé en échanges : chacun commence par « ## ».</summary>
+    private static List<string> Blocks(string content) =>
+        Regex.Split(content, @"(?m)(?=^## )").Where(block => block.Length > 0).ToList();
+
+    private static int CountEntries(string content) =>
+        Regex.Matches(content, @"(?m)^## ").Count;
+
     /// <summary>Les passages des notes qui parlent de la question posée.</summary>
     public string Recall(string question)
     {

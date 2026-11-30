@@ -4,7 +4,6 @@ using System.Text.Json.Serialization;
 
 namespace Jarvis.Core;
 
-/// <summary>Réglages de l'application, dans %APPDATA%\Jarvis\config.json.</summary>
 /// <summary>Un devoir coché, gardé pour l'afficher dans « Fait ».</summary>
 public sealed class HomeworkArchiveItem
 {
@@ -16,6 +15,7 @@ public sealed class HomeworkArchiveItem
     public DateTimeOffset MarkedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
+/// <summary>Réglages de l'application, dans %APPDATA%\Jarvis\config.json.</summary>
 public sealed class AppConfig
 {
     public string StudentName { get; set; } = "";
@@ -126,13 +126,17 @@ public sealed class AppConfig
             // Avant la version 1, les réglages étaient normalisés un à un, sans numéro.
             Voice.NormalizeEngine();
             Llm.NormalizeModels();
-            // Les profils enregistrés avant le retrait de Gemini ne doivent plus
-            // le proposer : la cascade ne garde que les fournisseurs pris en charge.
+            // Les profils enregistrés avant la numérotation ne doivent garder que
+            // les fournisseurs pris en charge : la liste est la même que celle de
+            // LlmClient et des réglages, Gemini compris. Un filtre plus court
+            // retirait de la cascade un fournisseur que l'interface proposait
+            // encore, si bien qu'un profil neuf et un profil migré ne tentaient
+            // pas les mêmes services.
             Llm.Order = Llm.Order
-                .Where(name => name is "groq" or "openrouter" or "unorouter" or "ollama")
+                .Where(name => name is "groq" or "cerebras" or "mistral" or "gemini"
+                    or "openrouter" or "unorouter" or "ollama")
                 .Distinct()
                 .ToList();
-            Llm.Models.Remove("gemini");
             Wake.Normalize();
             SchemaVersion = 1;
         }
@@ -300,8 +304,87 @@ public sealed class PersonaSettings
 /// <summary>Le contrôle de l'ordinateur (souris, clavier, fichiers, commandes).</summary>
 public sealed class ControlSettings
 {
-    /// <summary>Interrupteur général : false coupe tous les outils Windows.</summary>
-    public bool Enabled { get; set; } = true;
+    /// <summary>
+    /// Interrupteur général : false coupe tous les outils Windows. Coupé par
+    /// défaut : un assistant scolaire n'a pas à pouvoir cliquer et taper sur la
+    /// machine tant que l'élève ne l'a pas demandé dans les réglages.
+    /// </summary>
+    public bool Enabled { get; set; }
+
+    public const string Always = "toujours";
+    public const string Ask = "demander";
+    public const string Block = "bloquer";
+
+    /// <summary>
+    /// Le choix de l'élève par outil : « toujours », « demander » ou « bloquer ».
+    /// Vide : le défaut du risque de l'outil (lire sans demander, écrire en
+    /// demandant, destructif en demandant). Un seul interrupteur global ne
+    /// laissait que deux réponses — tout ou rien — au moment où les agents
+    /// grand public proposent trois états par outil.
+    /// </summary>
+    public Dictionary<string, string> Permissions { get; set; } = new();
+
+    /// <summary>Les outils qui ne font que lire : accord tacite par défaut.</summary>
+    private static readonly HashSet<string> Reads = new(StringComparer.Ordinal)
+    {
+        "ouvrir_fichier", "chercher_fichiers", "lire_fichier", "presse_papiers", "fenetres",
+        "capture_ecran",
+    };
+
+    /// <summary>
+    /// Les outils qui agissent sur la machine sans la détruire. Les clics en
+    /// font partie : cliquer sur un bouton n'est pas une lecture, et un clic
+    /// auto-approuvé pouvait valider n'importe quoi à l'écran.
+    /// </summary>
+    private static readonly HashSet<string> Writes = new(StringComparer.Ordinal)
+    {
+        "lancer_application", "ecrire_fichier", "taper_texte", "appuyer_touches",
+        "cliquer_texte", "cliquer",
+    };
+
+    /// <summary>Les outils qui peuvent perdre du travail ou couper la machine.</summary>
+    private static readonly HashSet<string> Destructives = new(StringComparer.Ordinal)
+    {
+        "fermer_application", "executer_commande", "alimenter",
+    };
+
+    /// <summary>Le risque d'un outil, qui donne son défaut de permission.</summary>
+    public static string RiskOf(string tool) =>
+        Destructives.Contains(tool) ? "destructif"
+        : Writes.Contains(tool) ? "ecriture"
+        : Reads.Contains(tool) ? "lecture"
+        : "lecture";
+
+    /// <summary>La permission effective d'un outil : le choix de l'élève, sinon le défaut.</summary>
+    public string PermissionFor(string tool) =>
+        Permissions.TryGetValue(tool, out string? chosen) && chosen is Always or Ask or Block
+            ? chosen
+            : RiskOf(tool) == "lecture" ? Always : Ask;
+
+    /// <summary>Règle d'un coup tous les outils d'une classe de risque.</summary>
+    public void SetClass(string risk, string permission)
+    {
+        IEnumerable<string> tools = risk switch
+        {
+            "lecture" => Reads,
+            "ecriture" => Writes,
+            "destructif" => Destructives,
+            _ => Array.Empty<string>(),
+        };
+        foreach (string tool in tools)
+        {
+            Permissions[tool] = permission;
+        }
+    }
+
+    /// <summary>Vrai si aucun outil de cette classe n'est réglé sur « demander » ou « bloquer ».</summary>
+    public bool ClassIsAlways(string risk) => risk switch
+    {
+        "lecture" => Reads.All(tool => PermissionFor(tool) == Always),
+        "ecriture" => Writes.All(tool => PermissionFor(tool) == Always),
+        "destructif" => Destructives.All(tool => PermissionFor(tool) == Always),
+        _ => false,
+    };
 }
 
 public sealed class VoiceSettings

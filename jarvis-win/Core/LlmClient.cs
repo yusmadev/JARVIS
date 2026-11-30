@@ -55,15 +55,30 @@ public sealed class ChatMessage : INotifyPropertyChanged
         }
     }
 
+    private string _activity = "";
+
+    /// <summary>
+    /// La trace des outils appelés pour cette réponse : « devoir_fait → … ».
+    /// Vide quand la réponse n'a demandé aucun outil, et absente des fils
+    /// restaurés — c'est une trace de session, pas un contenu de discussion.
+    /// </summary>
+    public string Activity
+    {
+        get => _activity;
+        set
+        {
+            if (_activity == value)
+            {
+                return;
+            }
+            _activity = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Activity)));
+        }
+    }
+
     public DateTime SentAt { get; init; } = DateTime.Now;
 
     public event PropertyChangedEventHandler? PropertyChanged;
-}
-
-public enum LlmProvider
-{
-    Groq,
-    OpenRouter,
 }
 
 public sealed class LlmException(string message, TimeSpan? retryAfter = null) : Exception(message)
@@ -98,7 +113,14 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
         Timeout = TimeSpan.FromSeconds(90),
     };
 
-    public string ProviderLabel { get; private set; } = "hors ligne";
+    /// <summary>
+    /// Le fournisseur qui a répondu en dernier. Nul tant qu'aucune réponse n'est
+    /// arrivée : l'indicateur affiche alors le premier fournisseur configuré
+    /// plutôt qu'un « hors ligne » qui faisait croire à une panne au démarrage.
+    /// </summary>
+    private string? _answered;
+
+    public string ProviderLabel => _answered ?? "hors ligne";
 
     /// <summary>Dernier refus rencontré en demandant un appel d'outil (diagnostic).</summary>
     public string LastToolError { get; private set; } = "";
@@ -151,7 +173,33 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
         return ready;
     }
 
-    public string Describe() => config.Llm.Order.Any(secrets.Has) ? ProviderLabel : "aucune clé d'API";
+    /// <summary>
+    /// Le libellé de l'indicateur : aucune clé, le dernier fournisseur qui a
+    /// répondu, ou à défaut le premier fournisseur réellement configuré. Sans
+    /// cette dernière étape, un élève qui venait de coller sa clé voyait
+    /// « hors ligne » et un point gris jusqu'à son premier message.
+    /// </summary>
+    public string Describe()
+    {
+        if (!HasAnyKey)
+        {
+            return "aucune clé d'API";
+        }
+        if (_answered is not null)
+        {
+            return _answered;
+        }
+        foreach (string name in config.Llm.Order)
+        {
+            // Une vraie clé d'abord : le modèle local n'est qu'un secours, et
+            // sans Ollama lancé le point serait vert pour rien.
+            if (name != "ollama" && secrets.Has(name) && LlmHealth.Ready(name))
+            {
+                return LlmHealth.LabelOf(name) + " · prêt";
+            }
+        }
+        return config.Llm.Order.Contains("ollama") ? "Modèle local · prêt" : ProviderLabel;
+    }
 
     public async Task<string> CompleteAsync(IReadOnlyList<ChatMessage> history, string systemPrompt,
         CancellationToken token = default)
@@ -162,11 +210,14 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
             try
             {
                 string text = await CompleteProviderAsync(name, key, history, systemPrompt, token);
-                ProviderLabel = Label(name);
+                _answered = Label(name);
                 LlmHealth.Ok(name);
                 return text.Trim();
             }
-            catch (Exception ex) when (ex is LlmException or HttpRequestException or JsonException or TaskCanceledException)
+            // IOException : le flux se coupe en cours de lecture. Même filtre que
+            // StreamAsync, sinon le fournisseur suivant n'était pas essayé.
+            catch (Exception ex) when (ex is LlmException or HttpRequestException or JsonException
+                or TaskCanceledException or IOException)
             {
                 if (token.IsCancellationRequested)
                 {
@@ -203,7 +254,7 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
             try
             {
                 await StreamProviderAsync(name, key, turns, systemPrompt, Push, token);
-                ProviderLabel = Label(name);
+                _answered = Label(name);
                 LlmHealth.Ok(name);
                 return received.ToString().Trim();
             }
@@ -217,7 +268,7 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
                 if (received.Length > 0)
                 {
                     // La réponse a déjà commencé : on la garde, elle est utile.
-                    ProviderLabel = Label(name);
+                    _answered = Label(name);
                     LlmHealth.Ok(name);
                     return received.ToString().Trim();
                 }
@@ -231,7 +282,7 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
                     try
                     {
                         await StreamProviderAsync(name, key, turns, systemPrompt, Push, token);
-                        ProviderLabel = Label(name);
+                        _answered = Label(name);
                         LlmHealth.Ok(name);
                         return received.ToString().Trim();
                     }
@@ -244,7 +295,7 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
                         }
                         if (received.Length > 0)
                         {
-                            ProviderLabel = Label(name);
+                            _answered = Label(name);
                             LlmHealth.Ok(name);
                             return received.ToString().Trim();
                         }
@@ -477,18 +528,18 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
             {
                 IReadOnlyList<ToolCall> calls = await ToolRoundProviderAsync(name, url, key,
                     turns, systemPrompt, requireTool, token);
-                ProviderLabel = Label(name);
+                _answered = Label(name);
                 LlmHealth.Ok(name);
                 return new ToolTurn(name, calls);
             }
             catch (Exception ex) when (ex is LlmException or HttpRequestException or JsonException
-                or TaskCanceledException)
+                or TaskCanceledException or IOException)
             {
                 if (token.IsCancellationRequested)
                 {
                     throw;
                 }
-                LastToolError = Label(name) + " : " + ex.Message;
+                LastToolError = LlmHealth.LabelOf(name) + " : " + ex.Message;
                 LlmHealth.Fail(name, ex.Message, (ex as LlmException)?.RetryAfter);
             }
         }
@@ -598,17 +649,7 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
         return new { role = turn.Role, content = turn.Content };
     }
 
-    private static string Label(string provider) => provider switch
-    {
-        "groq" => "Groq",
-        "cerebras" => "Cerebras",
-        "mistral" => "Mistral",
-        "gemini" => "Gemini",
-        "openrouter" => "OpenRouter",
-        "unorouter" => "UnoRouter",
-        "ollama" => "Modèle local",
-        _ => provider,
-    };
+    private static string Label(string provider) => LlmHealth.LabelOf(provider);
 
     public string ModelFor(string provider) =>
         config.Llm.Models.TryGetValue(provider, out string? model) && !string.IsNullOrWhiteSpace(model)

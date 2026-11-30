@@ -203,7 +203,7 @@ public partial class App
 			// Vérifie la porte du tableau sans appeler aucun modèle.
 			string phrase = string.Join(' ', args.Skip(2));
 			File.WriteAllText(args[1],
-				$"« {phrase} » → tableau {ChatService.WantsBoard(phrase)}, explication {ChatService.WantsExplanation(phrase)}\n");
+				$"« {phrase} » → tableau {ChatService.WantsBoard(phrase)}\n");
 			Application.Current.Shutdown();
 		});
 		Command("--ent-login", 0, _ =>
@@ -495,7 +495,7 @@ public partial class App
 	{
 		StringBuilder report = new StringBuilder();
 		report.AppendLine("question : " + question);
-		report.AppendLine($"porte outils : école={SchoolContext.Wants(question)}, tableau={ChatService.WantsBoard(question)}, explication={ChatService.WantsExplanation(question)}");
+		report.AppendLine($"porte outils : école={SchoolContext.Wants(question)}, tableau={ChatService.WantsBoard(question)}");
 		AppConfig config = AppConfig.Load();
 		LlmClient client = new LlmClient(config, new SecretStore());
 		try
@@ -1288,6 +1288,7 @@ public partial class App
 		bool settingsKeys = path.Contains("settings-cles", StringComparison.OrdinalIgnoreCase);
 		bool settingsMoodle = path.Contains("settings-moodle", StringComparison.OrdinalIgnoreCase);
 		bool homework = path.EndsWith("-homework.png", StringComparison.OrdinalIgnoreCase);
+		bool notesPreview = path.EndsWith("-notes.png", StringComparison.OrdinalIgnoreCase);
 		bool revision = path.EndsWith("-revision.png", StringComparison.OrdinalIgnoreCase);
 		bool chatPreview = path.EndsWith("-chat.png", StringComparison.OrdinalIgnoreCase);
 		bool markdownPreview = path.EndsWith("-md.png", StringComparison.OrdinalIgnoreCase);
@@ -1328,6 +1329,18 @@ public partial class App
 			else if (homework)
 			{
 				window.PreviewHomework(SampleHomework());
+			}
+			else if (notesPreview)
+			{
+				window.PreviewNotes(
+					[
+						new EntRecord("Mathématiques", "Contrôle — dérivées", "2026-11-18", "14/20 · moyenne de la classe 11,2"),
+						new EntRecord("Histoire-Géographie", "DM — la Révolution française", "2026-11-10", "16/20"),
+						new EntRecord("Anglais", "Oral — présentation", "2026-10-06", "13/20"),
+					],
+					[
+						new EntRecord("Mathématiques", "Absence", "2026-11-17", "Séance de 8 h, justifiée"),
+					]);
 			}
 			else if (revision)
 			{

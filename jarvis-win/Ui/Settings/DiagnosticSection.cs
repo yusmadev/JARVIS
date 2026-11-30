@@ -51,6 +51,10 @@ internal sealed class DiagnosticSection(SettingsPage page, SettingsContext conte
         report.AppendLine($"Mot d'activation : {(context.Config.Wake.Enabled ? "activé" : "désactivé")}, " +
                           $"module {(WakeWord.Installed ? "installé" : "absent")}");
         report.AppendLine("Données : " + AppConfig.Folder);
+        // Le chemin seulement : les arguments des outils peuvent contenir des
+        // chemins et du texte tapé, et ce rapport se colle dans un message public.
+        report.AppendLine("Actions des outils : " + Path.Combine(AppConfig.Folder, "actions.jsonl") +
+                          " (à relire avant de le partager)");
         report.Append(LastEntError());
 
         try

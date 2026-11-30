@@ -21,6 +21,20 @@ public static class ComputerTools
     /// <summary>Demande une confirmation ; renvoie false si personne ne répond.</summary>
     public static Func<string, string, bool>? Confirm { get; set; }
 
+    /// <summary>
+    /// Vrai quand l'élève a réglé cet outil sur « toujours autoriser » : la
+    /// confirmation est alors sautée. Posé par <see cref="ToolBox"/> autour de
+    /// l'appel, pour que chacun des outils n'ait pas à connaître les réglages.
+    /// </summary>
+    public static bool AutoApprove { get; set; }
+
+    /// <summary>Une confirmation peut-elle être demandée, ou est-elle déjà accordée ?</summary>
+    private static bool CanConfirm => AutoApprove || Confirm is not null;
+
+    /// <summary>L'accord de l'élève, sauf si cet outil est réglé sur « toujours ».</summary>
+    private static bool Ask(string title, string detail) =>
+        AutoApprove || (Confirm is not null && Confirm(title, detail));
+
     private static readonly string Profile =
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
@@ -47,9 +61,15 @@ public static class ComputerTools
         ["paint"] = "mspaint.exe",
         ["photos"] = "ms-photos:",
         ["mail"] = "outlook.exe",
-        ["moodle"] = "https://",
         ["ent"] = "https://www.monbureaunumerique.fr",
     };
+
+    /// <summary>
+    /// L'adresse du Moodle de l'établissement, réglée par l'élève. Elle était
+    /// écrite en dur : « ouvre Moodle » ouvrait le Moodle d'un lycée précis
+    /// chez tout le monde.
+    /// </summary>
+    public static Func<string>? MoodleUrl { get; set; }
 
     // ---------- Applications et fichiers ----------
 
@@ -60,7 +80,20 @@ public static class ComputerTools
         {
             return "Précise l'application à lancer.";
         }
-        string target = Apps.TryGetValue(key, out string? mapped) ? mapped : key;
+        string target;
+        if (key.Equals("moodle", StringComparison.OrdinalIgnoreCase))
+        {
+            string url = MoodleUrl?.Invoke()?.Trim() ?? "";
+            if (url.Length == 0)
+            {
+                return "L'adresse du Moodle n'est pas encore réglée : Réglages → Moodle.";
+            }
+            target = url;
+        }
+        else
+        {
+            target = Apps.TryGetValue(key, out string? mapped) ? mapped : key;
+        }
         try
         {
             Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
@@ -79,11 +112,11 @@ public static class ComputerTools
         {
             return "Précise l'application à fermer.";
         }
-        if (Confirm is null)
+        if (!CanConfirm)
         {
             return "Action bloquée : la confirmation n'est pas disponible.";
         }
-        if (!Confirm("Fermer " + key,
+        if (!Ask("Fermer " + key,
                 "Jarvis va fermer toutes les fenêtres de « " + key + " ». Les documents non enregistrés peuvent être perdus."))
         {
             return "L'élève a refusé la fermeture.";
@@ -230,11 +263,11 @@ public static class ComputerTools
         {
             return OutsideProfile;
         }
-        if (Confirm is null)
+        if (!CanConfirm)
         {
             return "Action bloquée : la confirmation n'est pas disponible.";
         }
-        if (!Confirm("Écrire un fichier",
+        if (!Ask("Écrire un fichier",
                 "Jarvis va écrire " + content.Length + " caractères dans :\n" + full))
         {
             return "L'élève a refusé l'écriture.";
@@ -246,8 +279,16 @@ public static class ComputerTools
             {
                 Directory.CreateDirectory(dir);
             }
+            // Une écriture peut être annulée : l'ancien contenu reste à côté.
+            string backup = "";
+            if (File.Exists(full))
+            {
+                backup = full + ".jarvis-avant";
+                File.Copy(full, backup, overwrite: true);
+            }
             File.WriteAllText(full, content);
-            return "Écrit : " + full;
+            return "Écrit : " + full +
+                   (backup.Length > 0 ? " (ancienne version gardée dans " + backup + ")" : "");
         }
         catch (Exception ex)
         {
@@ -564,11 +605,11 @@ public static class ComputerTools
 
     public static async Task<string> CommandAsync(string command, CancellationToken token)
     {
-        if (Confirm is null)
+        if (!CanConfirm)
         {
             return "Action bloquée : la confirmation n'est pas disponible.";
         }
-        if (!Confirm("Exécuter une commande",
+        if (!Ask("Exécuter une commande",
                 "Jarvis va exécuter dans une invite de commandes :\n" + command))
         {
             return "L'élève a refusé la commande.";
@@ -627,11 +668,11 @@ public static class ComputerTools
             Process.Start(new ProcessStartInfo("shutdown.exe", "/a") { CreateNoWindow = true, UseShellExecute = false });
             return "Extinction annulée.";
         }
-        if (Confirm is null)
+        if (!CanConfirm)
         {
             return "Action bloquée : la confirmation n'est pas disponible.";
         }
-        if (!Confirm(restart ? "Redémarrer" : "Éteindre",
+        if (!Ask(restart ? "Redémarrer" : "Éteindre",
                 restart ? "L'ordinateur va redémarrer dans 30 secondes." : "L'ordinateur va s'éteindre dans 30 secondes."))
         {
             return "L'élève a refusé.";

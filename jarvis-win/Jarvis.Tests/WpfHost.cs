@@ -27,8 +27,17 @@ internal static class WpfHost
             try
             {
                 dispatcher = Dispatcher.CurrentDispatcher;
-                var application = new App();
-                application.InitializeComponent();
+                var application = new Application
+                {
+                    // Comme App.xaml : sans cela, la première fenêtre fermée par
+                    // un test arrête l'application et tous les suivants échouent
+                    // sur « L'objet Application est en cours de fermeture ».
+                    ShutdownMode = ShutdownMode.OnExplicitShutdown,
+                };
+                application.Resources.MergedDictionaries.Add(new ResourceDictionary
+                {
+                    Source = new Uri("pack://application:,,,/Jarvis;component/Ui/Theme.xaml", UriKind.Absolute),
+                });
             }
             catch (Exception ex)
             {
