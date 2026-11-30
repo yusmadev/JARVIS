@@ -28,7 +28,7 @@ DEFAULTS: dict[str, Any] = {
         "city": "",
     },
     "ent": {"username": ""},
-    "moodle": {"host": "https://"},
+    "moodle": {"host": ""},
     "ui": {
         "orb_size": 108,
         "bottom_margin": 24,

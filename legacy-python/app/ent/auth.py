@@ -389,8 +389,7 @@ class EntAuth:
             return
         names = [
             str(self.cfg.get("identity.school_name") or ""),
-            "",
-            "",
+            str(self.cfg.get("identity.city") or ""),
         ]
         for target in dict.fromkeys(name for name in names if name):
             if self._try_school(target):
