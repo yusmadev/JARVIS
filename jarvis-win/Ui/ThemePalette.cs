@@ -7,10 +7,10 @@ using Microsoft.Win32;
 namespace Jarvis.Ui;
 
 /// <summary>
-/// Le thème suit Windows : clair ou sombre, décidé par le réglage système et
-/// relu quand il change. Les couleurs vivent dans Theme.Light.xaml et
-/// Theme.Dark.xaml ; on remplace le dictionnaire de jetons, et les écrans qui
-/// les lisent en DynamicResource suivent sans redémarrer.
+/// Le thème suit Windows par défaut, ou le choix de l'élève (« Clair »,
+/// « Sombre »). Les couleurs vivent dans Theme.Light.xaml et Theme.Dark.xaml ;
+/// on remplace le dictionnaire de jetons, et les écrans qui les lisent en
+/// DynamicResource suivent sans redémarrer.
 /// </summary>
 internal static class ThemePalette
 {
@@ -25,14 +25,34 @@ internal static class ThemePalette
     /// <summary>Prévient les écrans construits en code qu'il faut se redessiner.</summary>
     public static event Action? Changed;
 
+    /// <summary>« system », « light » ou « dark » : ce que l'élève a choisi.</summary>
+    public static string Mode { get; private set; } = "system";
+
     /// <summary>Nom lisible du thème, pour les réglages.</summary>
-    public static string Label => IsDark ? "Sombre (comme Windows)" : "Clair (comme Windows)";
+    public static string Label => Mode switch
+    {
+        "dark" => "Toujours sombre",
+        "light" => "Toujours clair",
+        _ => "Comme Windows",
+    };
 
     public static void Apply(AppConfig config)
     {
-        Apply(ReadWindowsDark(), notify: false);
+        Mode = config.Ui.ThemeMode is "light" or "dark" ? config.Ui.ThemeMode : "system";
+        Apply(DarkNow(), notify: false);
         WatchWindows();
     }
+
+    /// <summary>
+    /// Le thème à poser maintenant : le choix explicite, ou Windows en mode
+    /// automatique. Le réglage système reste relu à chaque bascule.
+    /// </summary>
+    private static bool DarkNow() => Mode switch
+    {
+        "dark" => true,
+        "light" => false,
+        _ => ReadWindowsDark(),
+    };
 
     /// <summary>Pose un thème précis ; les rendus de contrôle s'en servent.</summary>
     public static void Apply(bool dark, bool notify = true)
@@ -138,6 +158,11 @@ internal static class ThemePalette
             }
             Application? app = Application.Current;
             if (app is null)
+            {
+                return;
+            }
+            // Un thème imposé ne bouge pas quand Windows change.
+            if (Mode != "system")
             {
                 return;
             }

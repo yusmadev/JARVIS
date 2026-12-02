@@ -170,6 +170,18 @@ public partial class MainWindow : Window
         _settingsPage.Show("Services");
     }
 
+    internal void PreviewSettingsPlugins()
+    {
+        ShowSettings();
+        _settingsPage.ScrollToPlugins();
+    }
+
+    internal void PreviewSettingsCloud()
+    {
+        ShowSettings();
+        _settingsPage.ScrollToCloud();
+    }
+
     internal void PreviewSettingsAvance()
     {
         ShowSettings();

@@ -91,7 +91,7 @@
                            AutomationProperties.Name="Discussion"
                            AutomationProperties.HelpText="Ctrl+1">
                 <StackPanel Orientation="Horizontal">
-                  <TextBlock Text="&#xE8BD;" FontFamily="{StaticResource Icons}" FontSize="14"
+                  <TextBlock Text="&#xE8BD;" FontFamily="{StaticResource Icons}" TextAlignment="Center" FontSize="14"
                              Width="20" VerticalAlignment="Center" />
                   <TextBlock Text="Discussion" Margin="9,0,0,0" VerticalAlignment="Center" />
                 </StackPanel>
@@ -102,7 +102,7 @@
                            AutomationProperties.Name="Emploi du temps"
                            AutomationProperties.HelpText="Ctrl+2">
                 <StackPanel Orientation="Horizontal">
-                  <TextBlock Text="&#xE787;" FontFamily="{StaticResource Icons}" FontSize="14"
+                  <TextBlock Text="&#xE787;" FontFamily="{StaticResource Icons}" TextAlignment="Center" FontSize="14"
                              Width="20" VerticalAlignment="Center" />
                   <TextBlock Text="Emploi du temps" Margin="9,0,0,0" VerticalAlignment="Center" />
                 </StackPanel>
@@ -113,7 +113,7 @@
                            AutomationProperties.Name="Cahier de textes"
                            AutomationProperties.HelpText="Ctrl+3">
                 <StackPanel Orientation="Horizontal">
-                  <TextBlock Text="&#xE8A5;" FontFamily="{StaticResource Icons}" FontSize="14"
+                  <TextBlock Text="&#xE8A5;" FontFamily="{StaticResource Icons}" TextAlignment="Center" FontSize="14"
                              Width="20" VerticalAlignment="Center" />
                   <TextBlock Text="Cahier de textes" Margin="9,0,0,0" VerticalAlignment="Center" />
                 </StackPanel>
@@ -124,7 +124,7 @@
                            AutomationProperties.Name="Notes et absences"
                            AutomationProperties.HelpText="Ctrl+4">
                 <StackPanel Orientation="Horizontal">
-                  <TextBlock Text="&#xE9D5;" FontFamily="{StaticResource Icons}" FontSize="14"
+                  <TextBlock Text="&#xE9D5;" FontFamily="{StaticResource Icons}" TextAlignment="Center" FontSize="14"
                              Width="20" VerticalAlignment="Center" />
                   <TextBlock Text="Notes et absences" Margin="9,0,0,0" VerticalAlignment="Center" />
                 </StackPanel>
@@ -135,7 +135,7 @@
                            AutomationProperties.Name="Révision"
                            AutomationProperties.HelpText="Ctrl+5">
                 <StackPanel Orientation="Horizontal">
-                  <TextBlock Text="&#xE736;" FontFamily="{StaticResource Icons}" FontSize="14"
+                  <TextBlock Text="&#xE736;" FontFamily="{StaticResource Icons}" TextAlignment="Center" FontSize="14"
                              Width="20" VerticalAlignment="Center" />
                   <TextBlock Text="Révision" Margin="9,0,0,0" VerticalAlignment="Center" />
                 </StackPanel>
@@ -148,7 +148,7 @@
                            AutomationProperties.Name="Réglages"
                            AutomationProperties.HelpText="Ctrl+6 ou Ctrl+virgule">
                 <StackPanel Orientation="Horizontal">
-                  <TextBlock Text="&#xE713;" FontFamily="{StaticResource Icons}" FontSize="14"
+                  <TextBlock Text="&#xE713;" FontFamily="{StaticResource Icons}" TextAlignment="Center" FontSize="14"
                              Width="20" VerticalAlignment="Center" />
                   <TextBlock Text="Réglages" Margin="9,0,0,0" VerticalAlignment="Center" />
                 </StackPanel>

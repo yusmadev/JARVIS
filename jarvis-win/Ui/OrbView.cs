@@ -28,6 +28,13 @@ public sealed class OrbView : FrameworkElement
     /// <summary>La boule occupe 84 % de la place : le reste porte les anneaux.</summary>
     public const double VisibleRatio = 0.84;
 
+    /// <summary>
+    /// Part du cadre que la boule remplit (1 = 84 %). Les icônes passent
+    /// au-dessus de 1 pour que le logo occupe la case de la barre des tâches
+    /// comme les autres, au lieu de flotter dans une marge transparente.
+    /// </summary>
+    public static double Fill { get; set; } = 1.0;
+
     private static readonly Color EyeInk = Color.FromRgb(0x10, 0x16, 0x26);
     private static readonly Random Rng = new();
     private static ImageBrush? _grain;
@@ -285,7 +292,7 @@ public sealed class OrbView : FrameworkElement
         // 0,42 et non 0,44 : l'anneau du minuteur atteint 1,18 fois le rayon,
         // et à 0,44 il sortait des limites de l'élément — l'ombre portée le
         // rognait sur quatre côtés.
-        double radius = diameter * 0.42;
+        double radius = diameter * 0.42 * Fill;
         double t = _stateTime;
 
         // Repos : une respiration lente, 3 px sur 4 s. Réflexion : le même

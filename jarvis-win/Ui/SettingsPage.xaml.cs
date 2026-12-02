@@ -24,7 +24,13 @@ public partial class SettingsPage : UserControl
     private readonly HotkeySection _hotkey;
     private readonly DiagnosticSection _diagnostic;
     private readonly AccountSection _account;
+    private readonly AppearanceSection _appearance;
+    private readonly PluginsSection _plugins;
     private bool _switching;
+    private string _pane = "Profil";
+
+    /// <summary>L'ordre du menu, pour savoir dans quel sens glisse une section.</summary>
+    private static readonly string[] Panes = ["Profil", "Voix", "Micro", "École", "Services", "Avancé"];
 
     public SettingsPage(AppConfig config, SecretStore secrets, Voice voice, EntService ent,
         Action entLogin, Action appearanceChanged, Func<uint, uint, bool> updateHotkey,
@@ -54,9 +60,13 @@ public partial class SettingsPage : UserControl
         _keys.Bind();
         _moodle.Bind();
         _voice.Bind();
-        new AppearanceSection(this, _context).Bind();
+        _appearance = new AppearanceSection(this, _context);
+        _appearance.Bind();
         new ComputerSection(this, _context).Bind();
         new MemorySection(this, _context).Bind();
+        new CloudSection(this, _context).Bind();
+        _plugins = new PluginsSection(this, _context);
+        _plugins.Bind();
         new CoursesSection(this, _context).Bind();
         _wake.Bind();
         _diagnostic.Bind();
@@ -104,6 +114,20 @@ public partial class SettingsPage : UserControl
 
     private void OnNavAvance(object sender, RoutedEventArgs e) => Show("Avancé");
 
+    // ---- Thème et plug-ins, relayés aux sections --------------------------
+
+    private void OnThemeSystem(object sender, RoutedEventArgs e) => _appearance?.Mode("system");
+
+    private void OnThemeLight(object sender, RoutedEventArgs e) => _appearance?.Mode("light");
+
+    private void OnThemeDark(object sender, RoutedEventArgs e) => _appearance?.Mode("dark");
+
+    private void OnPluginsAll(object sender, RoutedEventArgs e) => _plugins?.Show("all");
+
+    private void OnPluginsConnectors(object sender, RoutedEventArgs e) => _plugins?.Show("connectors");
+
+    private void OnPluginsSkills(object sender, RoutedEventArgs e) => _plugins?.Show("skills");
+
     /// <summary>Affiche une section et ramène la lecture en haut de celle-ci.</summary>
     internal void Show(string pane)
     {
@@ -114,12 +138,36 @@ public partial class SettingsPage : UserControl
             return;
         }
 
+        bool changed = pane != _pane;
+        int direction = Math.Sign(Array.IndexOf(Panes, pane) - Array.IndexOf(Panes, _pane));
+        _pane = pane;
+
         PaneProfil.Visibility = pane == "Profil" ? Visibility.Visible : Visibility.Collapsed;
         PaneVoix.Visibility = pane == "Voix" ? Visibility.Visible : Visibility.Collapsed;
         PaneMicro.Visibility = pane == "Micro" ? Visibility.Visible : Visibility.Collapsed;
         PaneEcole.Visibility = pane == "École" ? Visibility.Visible : Visibility.Collapsed;
         PaneServices.Visibility = pane == "Services" ? Visibility.Visible : Visibility.Collapsed;
         PaneAvance.Visibility = pane == "Avancé" ? Visibility.Visible : Visibility.Collapsed;
+
+        // Le panneau arrive du côté où l'on va, et son trait de titre se
+        // redessine : le changement de section ne « saute » plus d'un coup.
+        if (changed)
+        {
+            FrameworkElement? shown = pane switch
+            {
+                "Profil" => PaneProfil,
+                "Voix" => PaneVoix,
+                "Micro" => PaneMicro,
+                "École" => PaneEcole,
+                "Services" => PaneServices,
+                _ => PaneAvance,
+            };
+            if (shown is not null)
+            {
+                Motion.PageIn(shown, direction == 0 ? 1 : direction);
+            }
+            Motion.DrawRule(FindName("TitleRule" + (pane == "Profil" ? "" : Suffix(pane))) as Border);
+        }
 
         // Le menu suit la section, sans rappeler les gestionnaires en boucle.
         if (!_switching)
@@ -136,6 +184,16 @@ public partial class SettingsPage : UserControl
         PageScroll.ScrollToTop();
     }
 
+    /// <summary>« Voix » → « Voix », « École » → « Ecole », « Avancé » → « Avance ».</summary>
+    private static string Suffix(string pane) => pane switch
+    {
+        "Voix" => "Voix",
+        "Micro" => "Micro",
+        "École" => "Ecole",
+        "Services" => "Services",
+        _ => "Avance",
+    };
+
     internal void ScrollToBottom()
     {
         Show("Avancé");
@@ -143,6 +201,32 @@ public partial class SettingsPage : UserControl
     }
 
     internal void ScrollToKeys() => Jump("Avancé", UnoRouterField, 420);
+
+    internal void ScrollToPlugins() => ScrollTo(PluginsHost);
+
+    internal void ScrollToCloud() => ScrollTo(CloudPush);
+
+    /// <summary>
+    /// Amène un contrôle à l'écran. Le panneau vient d'être rendu visible : sa
+    /// hauteur n'est connue qu'au tour de mise en page suivant, d'où l'attente
+    /// courte avant de calculer la position.
+    /// </summary>
+    private void ScrollTo(FrameworkElement target)
+    {
+        Show("Avancé");
+        var timer = new System.Windows.Threading.DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(120),
+        };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            PageScroll.UpdateLayout();
+            Point position = target.TranslatePoint(new Point(0, 0), PageScroll);
+            PageScroll.ScrollToVerticalOffset(PageScroll.VerticalOffset + position.Y - 150);
+        };
+        timer.Start();
+    }
 
     // Les raccourcis laissent le titre de la section au-dessus du contrôle :
     // on arrive dans un panneau, pas sur une page coupée en haut.

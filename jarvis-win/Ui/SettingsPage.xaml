@@ -25,6 +25,40 @@
       <Setter Property="Padding" Value="12,10" />
       <Setter Property="Margin" Value="0,12,0,0" />
     </Style>
+    <!-- Segments « Windows / Clair / Sombre » : même langage que les filtres
+         du cahier de textes, en carré arrondi 12. -->
+    <Style x:Key="SegTab" TargetType="RadioButton">
+      <Setter Property="Background" Value="{DynamicResource Surface}" />
+      <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+      <Setter Property="FontFamily" Value="{StaticResource Ui}" />
+      <Setter Property="FontSize" Value="12.5" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Padding" Value="13,0" />
+      <Setter Property="MinHeight" Value="34" />
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="Shell" Background="{TemplateBinding Background}"
+                    BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                    CornerRadius="12" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Shell" Property="BorderBrush" Value="{DynamicResource Accent}" />
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Shell" Property="Background" Value="{DynamicResource AccentGradient}" />
+                <Setter TargetName="Shell" Property="BorderBrush" Value="Transparent" />
+                <Setter Property="Foreground" Value="{DynamicResource OnAccent}" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
   </UserControl.Resources>
 
   <Grid>
@@ -530,10 +564,20 @@
             </Grid.ColumnDefinitions>
             <StackPanel>
               <TextBlock Text="Thème" Style="{StaticResource RowTitle}" />
-              <TextBlock Style="{StaticResource RowDetail}" Text="Jarvis suit le thème clair ou sombre de Windows." />
+              <TextBlock Style="{StaticResource RowDetail}"
+                         Text="Comme Windows, ou clair et sombre à la main." />
+              <TextBlock x:Name="ThemeValue" Style="{StaticResource Caption}" Margin="0,3,0,0"
+                         Text="Comme Windows" />
             </StackPanel>
-            <TextBlock x:Name="ThemeValue" Grid.Column="1" Style="{StaticResource SetValue}"
-                       Text="Clair (comme Windows)" MinWidth="140" />
+            <StackPanel x:Name="ThemeChoices" Grid.Column="1" Orientation="Horizontal"
+                        VerticalAlignment="Center">
+              <RadioButton x:Name="ThemeSystem" Style="{StaticResource SegTab}" GroupName="ThemeMode"
+                           Content="Windows" Checked="OnThemeSystem" />
+              <RadioButton x:Name="ThemeLight" Style="{StaticResource SegTab}" GroupName="ThemeMode"
+                           Content="Clair" Margin="6,0,0,0" Checked="OnThemeLight" />
+              <RadioButton x:Name="ThemeDark" Style="{StaticResource SegTab}" GroupName="ThemeMode"
+                           Content="Sombre" Margin="6,0,0,0" Checked="OnThemeDark" />
+            </StackPanel>
           </Grid>
           <Grid Style="{StaticResource SetRow}">
             <Grid.ColumnDefinitions>
@@ -667,18 +711,83 @@
           </DockPanel>
           <StackPanel x:Name="CourseList" Margin="0,8,0,0" />
 
-          <TextBlock Text="Compétences et connecteurs" Style="{StaticResource SectionTitle}" Margin="0,24,0,4" />
-          <TextBlock Style="{StaticResource Caption}"
-                     Text="Une compétence est une méthode de travail que Jarvis relit avant de répondre. Un connecteur MCP ajoute des outils venus d'ailleurs." />
-          <TextBlock x:Name="SkillsPath" Style="{StaticResource Caption}" Margin="0,6,0,0" />
-          <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-            <Button x:Name="SkillsOpen" Style="{StaticResource SecondaryButton}" Content="Ouvrir les compétences" />
-            <Button x:Name="McpOpen" Style="{StaticResource SecondaryButton}" Content="Configurer les connecteurs"
-                    Margin="8,0,0,0" />
-            <Button x:Name="McpTest" Style="{StaticResource SecondaryButton}" Content="Tester" Margin="8,0,0,0" />
-          </StackPanel>
-          <TextBlock x:Name="ConnectorStatus" Style="{StaticResource Caption}" Margin="0,8,0,0"
-                     MaxWidth="520" />
+          <Border Style="{StaticResource Card}" Padding="16" Margin="0,24,0,0">
+            <StackPanel>
+              <TextBlock Text="Sauvegarde en ligne" Style="{StaticResource SectionTitle}" />
+              <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,0"
+                         Text="Ton profil et tes réglages partent dans ton projet Supabase. Aucune clé d'API ne monte : elles restent dans le coffre local." />
+              <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                <Button x:Name="CloudPush" Style="{StaticResource SecondaryButton}" Content="Envoyer" />
+                <Button x:Name="CloudPull" Style="{StaticResource SecondaryButton}" Content="Restaurer"
+                        Margin="8,0,0,0" />
+                <Button x:Name="CloudOpen" Style="{StaticResource QuietButton}" Content="Ouvrir Supabase"
+                        Margin="8,0,0,0" />
+              </StackPanel>
+              <TextBlock x:Name="CloudStatus" Style="{StaticResource Caption}" Margin="0,8,0,0"
+                         TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource Card}" Padding="0" Margin="0,16,0,0">
+            <StackPanel>
+              <DockPanel Margin="16,15,16,0" LastChildFill="False">
+                <StackPanel>
+                  <TextBlock Text="Compétences et connecteurs" Style="{StaticResource SectionTitle}" />
+                  <TextBlock x:Name="PluginsCount" Style="{StaticResource Caption}" Margin="0,2,0,0" />
+                </StackPanel>
+                <Button x:Name="McpTest" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}"
+                        Content="Tester" VerticalAlignment="Center" />
+              </DockPanel>
+
+              <Grid Margin="16,12,16,0">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Grid>
+                  <TextBox x:Name="PluginsSearch" Style="{StaticResource PillField}"
+                           AutomationProperties.Name="Rechercher une compétence ou un connecteur" />
+                  <TextBlock Text="Rechercher une compétence ou un connecteur…"
+                             Margin="16,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                             FontSize="13">
+                    <TextBlock.Style>
+                      <Style TargetType="TextBlock">
+                        <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+                        <Setter Property="Visibility" Value="Collapsed" />
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding Text, ElementName=PluginsSearch}" Value="">
+                            <Setter Property="Visibility" Value="Visible" />
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </TextBlock.Style>
+                  </TextBlock>
+                </Grid>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="10,0,0,0">
+                  <RadioButton x:Name="PluginsAll" Style="{StaticResource SegTab}" GroupName="Plugins"
+                               Content="Tous" IsChecked="True" Checked="OnPluginsAll" />
+                  <RadioButton x:Name="PluginsConnectors" Style="{StaticResource SegTab}" GroupName="Plugins"
+                               Content="Connecteurs" Margin="6,0,0,0" Checked="OnPluginsConnectors" />
+                  <RadioButton x:Name="PluginsSkills" Style="{StaticResource SegTab}" GroupName="Plugins"
+                               Content="Compétences" Margin="6,0,0,0" Checked="OnPluginsSkills" />
+                </StackPanel>
+              </Grid>
+
+              <StackPanel x:Name="PluginsHost" Margin="10,10,10,4" />
+
+              <DockPanel Margin="16,4,16,14">
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                  <Button x:Name="SkillsOpen" Style="{StaticResource QuietButton}" Content="Ouvrir les compétences" />
+                  <Button x:Name="McpOpen" Style="{StaticResource QuietButton}" Content="Configurer"
+                          Margin="6,0,0,0" />
+                </StackPanel>
+                <TextBlock x:Name="SkillsPath" Style="{StaticResource Caption}" Margin="12,0,0,0"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+              </DockPanel>
+              <TextBlock x:Name="ConnectorStatus" Style="{StaticResource Caption}" Margin="16,0,16,14"
+                         MaxWidth="560" TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
 
           <Border Style="{StaticResource Hairline}" Margin="0,24,0,0" />
           <TextBlock Text="Diagnostic" Style="{StaticResource SectionTitle}" Margin="0,22,0,4" />

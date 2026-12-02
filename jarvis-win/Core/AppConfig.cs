@@ -31,6 +31,7 @@ public sealed class AppConfig
     public ControlSettings Control { get; set; } = new();
     public HotkeySettings Hotkey { get; set; } = new();
     public WakeSettings Wake { get; set; } = new();
+    public CloudSettings Cloud { get; set; } = new();
 
     /// <summary>Identifiants des devoirs cochés « fait » sur cet ordinateur.</summary>
     public List<string> HomeworkDone { get; set; } = [];
@@ -578,6 +579,12 @@ public sealed class UiSettings
     /// <summary>« craie », « foret », « sepia » ou « nuit ». Appliqué au démarrage.</summary>
     public string Theme { get; set; } = "craie";
 
+    /// <summary>
+    /// « system » suit Windows, « light » et « dark » imposent un thème. Le
+    /// réglage est relu à chaque démarrage et à chaque changement à chaud.
+    /// </summary>
+    public string ThemeMode { get; set; } = "system";
+
     /// <summary>Coupé : plus de rebond de la boule, de clignements ni de transitions.</summary>
     public bool ReduceMotion { get; set; }
 
@@ -594,6 +601,10 @@ public sealed class UiSettings
         if (double.IsNaN(TextScale) || TextScale < 0.85 || TextScale > 1.3)
         {
             TextScale = 1.0;
+        }
+        if (ThemeMode is not ("system" or "light" or "dark"))
+        {
+            ThemeMode = "system";
         }
     }
 }
