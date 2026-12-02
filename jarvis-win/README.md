@@ -423,7 +423,7 @@ par une clé Groq. Moodle, les rappels de devoirs et le contrôle du PC sont por
   supprime son moteur `_internal` et son entrée « Jarvis 1.0.0 » restée dans la
   liste des applications ;
 - la version installée se lit dans les propriétés de
-  `%LOCALAPPDATA%\Jarvis\Jarvis.exe` (2.26.0 pour cette version) ;
+  `%LOCALAPPDATA%\Jarvis\Jarvis.exe` (2.27.0 pour cette version) ;
 - les licences des deux polices embarquées (Outfit, Inter) sont copiées dans
   `%LOCALAPPDATA%\Jarvis\licences`, avec `THIRD_PARTY_NOTICES.md`.
 
