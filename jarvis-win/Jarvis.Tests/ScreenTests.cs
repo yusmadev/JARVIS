@@ -65,6 +65,28 @@ public sealed class ScreenTests
         });
     }
 
+    [Fact]
+    public void SansAnimationLaFicheSeRetourneQuandMeme()
+    {
+        WpfHost.Run(() =>
+        {
+            bool wasReduced = Motion.ForceReduce;
+            try
+            {
+                // Animations coupées : le contenu doit changer tout de suite,
+                // sinon « Afficher la réponse » ne montrerait jamais la réponse.
+                Motion.ForceReduce = true;
+                bool swapped = false;
+                Motion.Flip(new System.Windows.Controls.Border(), () => swapped = true);
+                Assert.True(swapped);
+            }
+            finally
+            {
+                Motion.ForceReduce = wasReduced;
+            }
+        });
+    }
+
     /// <summary>
     /// Les cartes sont posées dans l'arbre logique : la page n'est pas dans une
     /// fenêtre, donc son gabarit visuel n'est pas encore appliqué.

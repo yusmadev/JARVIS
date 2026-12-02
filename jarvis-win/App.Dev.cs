@@ -1372,6 +1372,23 @@ public partial class App
 		Application.Current.Shutdown();
 	}
 
+	/// <summary>
+	/// La fenêtre de connexion à Mon Bureau Numérique, seule. Le navigateur
+	/// embarque la vraie page du lycée : hors ligne, on voit son cadre et son
+	/// état de chargement, ce qui est justement ce que la capture documente.
+	/// </summary>
+	private static async void CaptureEntLogin(string path)
+	{
+		AppConfig config = AppConfig.Load();
+		App.ApplyLook(config);
+		EntLoginWindow window = new EntLoginWindow(new EntAuth(config, new SecretStore()));
+		window.Show();
+		await Task.Delay(4000);
+		SavePng(window, path);
+		window.Close();
+		Application.Current.Shutdown();
+	}
+
 	/// <summary>Fenêtre « Présentation de Jarvis » (Réglages → Avancé).</summary>
 	private static async void CapturePresentation(string path)
 	{
@@ -1484,6 +1501,11 @@ public partial class App
 			CapturePresentation(path);
 			return;
 		}
+		if (fileName.StartsWith("ent-", StringComparison.OrdinalIgnoreCase))
+		{
+			CaptureEntLogin(path);
+			return;
+		}
 		if (fileName.StartsWith("bubble", StringComparison.OrdinalIgnoreCase) || fileName.StartsWith("rappel", StringComparison.OrdinalIgnoreCase))
 		{
 			App.ApplyLook(AppConfig.Load());
@@ -1519,9 +1541,15 @@ public partial class App
 			App.ApplyLook(appConfig);
 			// 152 DIP reproduit la fenêtre des captures d'origine : image de
 			// 228 px à 150 %, corps de 152 px, centre en (114, 114).
-			appConfig.Ui.OrbSize = double.TryParse(Environment.GetEnvironmentVariable("JARVIS_ORB_SIZE"), out double orbSize) && orbSize > 32 ? orbSize : 120.0;
+			// Culture invariante : « 165.7 » était lu 1657 sur un système français,
+			// et la capture ne montrait pas l'angle demandé.
+			appConfig.Ui.OrbSize = double.TryParse(Environment.GetEnvironmentVariable("JARVIS_ORB_SIZE"),
+				System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture,
+				out double orbSize) && orbSize > 32 ? orbSize : 120.0;
 			OrbView.Still = Environment.GetEnvironmentVariable("JARVIS_ORB_STILL") == "1";
-			OrbView.StillAngle = double.TryParse(Environment.GetEnvironmentVariable("JARVIS_ORB_ANGLE"), out double orbAngle) ? orbAngle : 0;
+			OrbView.StillAngle = double.TryParse(Environment.GetEnvironmentVariable("JARVIS_ORB_ANGLE"),
+				System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture,
+				out double orbAngle) ? orbAngle : 0;
 			OrbWindow preview = new OrbWindow(appConfig, () =>
 			{
 			}, () =>
@@ -1566,7 +1594,8 @@ public partial class App
 		// aurait sur un écran à ce pourcentage, sans toucher au réglage Windows.
 		if (double.TryParse((Environment.GetEnvironmentVariable("JARVIS_UI_SCALE") ?? "")
 				.Replace(',', '.'), System.Globalization.NumberStyles.Float,
-				System.Globalization.CultureInfo.InvariantCulture, out double uiScale) && uiScale > 1)
+				System.Globalization.CultureInfo.InvariantCulture, out double uiScale) && uiScale >= 1)
+		// 1 = la fenêtre telle qu'elle serait sur un écran à 100 %.
 		{
 			window.FitToWorkArea(uiScale);
 		}
@@ -1587,6 +1616,8 @@ public partial class App
 		bool homework = path.EndsWith("-homework.png", StringComparison.OrdinalIgnoreCase);
 		bool notesPreview = path.EndsWith("-notes.png", StringComparison.OrdinalIgnoreCase);
 		bool revision = path.EndsWith("-revision.png", StringComparison.OrdinalIgnoreCase);
+		bool quizPreview = path.Contains("-quiz", StringComparison.OrdinalIgnoreCase);
+		bool loadingPreview = path.Contains("-attente", StringComparison.OrdinalIgnoreCase);
 		bool chatPreview = path.EndsWith("-chat.png", StringComparison.OrdinalIgnoreCase);
 		bool markdownPreview = path.EndsWith("-md.png", StringComparison.OrdinalIgnoreCase);
 		((DispatcherObject)window).Dispatcher.BeginInvoke((Delegate)(Func<Task>)(async () =>
@@ -1662,6 +1693,14 @@ public partial class App
 			else if (revision)
 			{
 				window.PreviewRevision();
+			}
+			else if (quizPreview)
+			{
+				window.PreviewQuiz();
+			}
+			else if (loadingPreview)
+			{
+				window.PreviewLoading();
 			}
 			else if (markdownPreview)
 			{

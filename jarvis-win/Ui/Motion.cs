@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 
@@ -478,6 +479,156 @@ internal static class Motion
                 KeyTime.FromPercent((double)index / (steps.Length - 1))));
         }
         translate.BeginAnimation(TranslateTransform.XProperty, shake);
+    }
+
+    /// <summary>
+    /// Une animation par contrôle, branchée une fois pour toutes : les curseurs
+    /// et les cases n'ont pas de page attitrée, un gestionnaire de classe les
+    /// attrape où qu'ils apparaissent.
+    /// </summary>
+    public static void Install()
+    {
+        if (_installed)
+        {
+            return;
+        }
+        _installed = true;
+        EventManager.RegisterClassHandler(typeof(Slider), FrameworkElement.LoadedEvent,
+            new RoutedEventHandler((sender, _) => WireSlider((Slider)sender)));
+        EventManager.RegisterClassHandler(typeof(CheckBox), FrameworkElement.LoadedEvent,
+            new RoutedEventHandler((sender, _) => WireCheck((CheckBox)sender)));
+    }
+
+    private static bool _installed;
+
+    /// <summary>
+    /// Le curseur : la poignée grossit un peu au survol et davantage pendant
+    /// qu'on la tient. Assez pour sentir qu'elle répond, pas au point de sauter
+    /// sous le doigt.
+    /// </summary>
+    private static void WireSlider(Slider slider)
+    {
+        if (slider.Template?.FindName("PART_Track", slider) is not Track track || track.Thumb is null)
+        {
+            return;
+        }
+
+        Thumb thumb = track.Thumb;
+        thumb.RenderTransformOrigin = new Point(0.5, 0.5);
+        var scale = new ScaleTransform(1, 1);
+        thumb.RenderTransform = scale;
+
+        slider.MouseEnter += (_, _) => ScaleTo(scale, 1.12);
+        slider.MouseLeave += (_, _) => ScaleTo(scale, thumb.IsDragging ? 1.25 : 1);
+        thumb.DragStarted += (_, _) => ScaleTo(scale, 1.25);
+        thumb.DragCompleted += (_, _) => ScaleTo(scale, slider.IsMouseOver ? 1.12 : 1);
+    }
+
+    /// <summary>La coche se pose d'un petit rebond au lieu d'apparaître d'un coup.</summary>
+    private static void WireCheck(CheckBox box)
+    {
+        box.Checked += (_, _) =>
+        {
+            if (box.Template?.FindName("Tick", box) is FrameworkElement tick)
+            {
+                PopIn(tick);
+            }
+        };
+    }
+
+    private static void ScaleTo(ScaleTransform scale, double value)
+    {
+        if (!Enabled)
+        {
+            scale.ScaleX = scale.ScaleY = value;
+            return;
+        }
+        var grow = new DoubleAnimation(value, TimeSpan.FromSeconds(0.14)) { EasingFunction = Ease };
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty, grow.Clone());
+    }
+
+    private static void PopIn(FrameworkElement element)
+    {
+        if (!Enabled)
+        {
+            return;
+        }
+        element.RenderTransformOrigin = new Point(0.5, 0.5);
+        var scale = element.RenderTransform as ScaleTransform;
+        if (scale is null || scale.IsFrozen)
+        {
+            scale = new ScaleTransform(1, 1);
+            element.RenderTransform = scale;
+        }
+
+        var grow = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromSeconds(0.28) };
+        grow.KeyFrames.Add(new EasingDoubleKeyFrame(0.4, KeyTime.FromPercent(0)));
+        grow.KeyFrames.Add(new EasingDoubleKeyFrame(1.12, KeyTime.FromPercent(0.6), Ease));
+        grow.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromPercent(1), Ease));
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty, grow.Clone());
+    }
+
+    /// <summary>
+    /// Le squelette respire : les barres passent de 45 % à 100 % d'opacité,
+    /// décalées d'une ligne à l'autre, comme une vague qui descend.
+    /// </summary>
+    public static void Skeleton(Panel host, bool running)
+    {
+        for (int index = 0; index < host.Children.Count; index++)
+        {
+            if (host.Children[index] is not FrameworkElement row)
+            {
+                continue;
+            }
+
+            row.BeginAnimation(UIElement.OpacityProperty, null);
+            row.Opacity = 1;
+            if (!running || !Enabled)
+            {
+                continue;
+            }
+
+            row.BeginAnimation(UIElement.OpacityProperty,
+                new DoubleAnimation(0.45, 1, TimeSpan.FromSeconds(0.9))
+                {
+                    AutoReverse = true,
+                    RepeatBehavior = RepeatBehavior.Forever,
+                    BeginTime = TimeSpan.FromSeconds(0.12 * index),
+                    EasingFunction = Ease,
+                });
+        }
+    }
+
+    /// <summary>
+    /// La fiche se retourne : elle se réduit en largeur jusqu'à la tranche, le
+    /// contenu change, puis elle se rouvre. Le changement a lieu exactement au
+    /// milieu, quand on ne voit plus rien.
+    /// </summary>
+    public static void Flip(FrameworkElement element, Action atMiddle)
+    {
+        if (!Enabled)
+        {
+            atMiddle();
+            return;
+        }
+
+        element.RenderTransformOrigin = new Point(0.5, 0.5);
+        var scale = new ScaleTransform(1, 1);
+        element.RenderTransform = scale;
+
+        var shrink = new DoubleAnimation(1, 0.04, TimeSpan.FromSeconds(0.12))
+        {
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn },
+        };
+        shrink.Completed += (_, _) =>
+        {
+            atMiddle();
+            scale.BeginAnimation(ScaleTransform.ScaleXProperty,
+                new DoubleAnimation(0.04, 1, TimeSpan.FromSeconds(0.2)) { EasingFunction = Ease });
+        };
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, shrink);
     }
 
     /// <summary>La pastille de navigation glisse d'un onglet à l'autre.</summary>

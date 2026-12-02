@@ -34,6 +34,8 @@ public partial class NotesPage : UserControl
         StateButton.Visibility = Visibility.Collapsed;
         Lists.Visibility = Visibility.Collapsed;
         StateText.Text = "Chargement de tes notes…";
+        StateText.Visibility = Visibility.Collapsed;
+        Loading.Show();
         _stateAction = null;
 
         try
@@ -54,6 +56,7 @@ public partial class NotesPage : UserControl
             }
             Render(notes, absences);
             Lists.Visibility = Visibility.Visible;
+            Loading.Hide();
             StatePanel.Visibility = Visibility.Collapsed;
         }
         catch (EntAuthException ex)
@@ -114,6 +117,8 @@ public partial class NotesPage : UserControl
 
     private void ShowState(string message, string? action, Action? callback)
     {
+        Loading.Hide();
+        StateText.Visibility = Visibility.Visible;
         StateText.Text = message;
         StatePanel.Visibility = Visibility.Visible;
         Lists.Visibility = Visibility.Collapsed;

@@ -199,6 +199,7 @@
 
       <StackPanel x:Name="StatePanel" VerticalAlignment="Center" HorizontalAlignment="Center"
                   MaxWidth="440">
+        <ui:Skeleton x:Name="Loading" Width="420" Margin="0,0,0,18" Visibility="Collapsed" />
         <TextBlock x:Name="StateText" Style="{StaticResource Caption}" TextAlignment="Center"
                    FontSize="14" />
         <Button x:Name="StateButton" Style="{StaticResource PrimaryButton}" Content="Se connecter"

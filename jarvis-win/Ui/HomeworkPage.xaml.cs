@@ -63,6 +63,17 @@ public partial class HomeworkPage : UserControl
         StatePanel.Visibility = Visibility.Collapsed;
     }
 
+    /// <summary>Rendu de contrôle : la page au moment où elle attend l'ENT.</summary>
+    internal void PreviewLoading()
+    {
+        PreviewMode = true;
+        ListScroll.Visibility = Visibility.Collapsed;
+        StatePanel.Visibility = Visibility.Visible;
+        StateButton.Visibility = Visibility.Collapsed;
+        StateText.Visibility = Visibility.Collapsed;
+        Loading.Show();
+    }
+
     public async Task RefreshAsync(bool force = false)
     {
         if (PreviewMode)
@@ -73,6 +84,9 @@ public partial class HomeworkPage : UserControl
         StateButton.Visibility = Visibility.Collapsed;
         ListScroll.Visibility = Visibility.Collapsed;
         StateText.Text = "Chargement du cahier de textes…";
+        // Le squelette occupe la place : le texte « Chargement… » disparaît.
+        StateText.Visibility = Visibility.Collapsed;
+        Loading.Show();
         _stateAction = null;
 
         try
@@ -111,6 +125,7 @@ public partial class HomeworkPage : UserControl
 
             Render();
             ListScroll.Visibility = Visibility.Visible;
+            Loading.Hide();
             StatePanel.Visibility = Visibility.Collapsed;
         }
         catch (EntAuthException ex)
@@ -126,6 +141,8 @@ public partial class HomeworkPage : UserControl
 
     private void ShowState(string message, string? action, Action? callback)
     {
+        Loading.Hide();
+        StateText.Visibility = Visibility.Visible;
         StateText.Text = message;
         StatePanel.Visibility = Visibility.Visible;
         ListScroll.Visibility = Visibility.Collapsed;

@@ -119,6 +119,8 @@ public partial class SchedulePage : UserControl
         StateButton.Visibility = Visibility.Collapsed;
         TableShell.Visibility = Visibility.Collapsed;
         StateText.Text = "Chargement de ton emploi du temps…";
+        StateText.Visibility = Visibility.Collapsed;
+        Loading.Show();
         _stateAction = null;
 
         try
@@ -143,6 +145,7 @@ public partial class SchedulePage : UserControl
 
             Render(days);
             TableShell.Visibility = Visibility.Visible;
+            Loading.Hide();
             StatePanel.Visibility = Visibility.Collapsed;
         }
         catch (EntAuthException ex)
@@ -158,6 +161,8 @@ public partial class SchedulePage : UserControl
 
     private void ShowState(string message, string? action, Action? callback)
     {
+        Loading.Hide();
+        StateText.Visibility = Visibility.Visible;
         StateText.Text = message;
         StatePanel.Visibility = Visibility.Visible;
         TableShell.Visibility = Visibility.Collapsed;

@@ -125,6 +125,8 @@ public partial class App : Application
 	protected override void OnStartup(StartupEventArgs e)
 	{
 		base.OnStartup(e);
+		// Curseurs et cases réagissent partout de la même façon.
+		Jarvis.Ui.Motion.Install();
 		// Les menus contextuels s'ouvrent en 0,15 s, sauf animations réduites
 		// (Motion.Fade coupe tout quand le réglage l'exige).
 		EventManager.RegisterClassHandler(typeof(ContextMenu), ContextMenu.OpenedEvent,

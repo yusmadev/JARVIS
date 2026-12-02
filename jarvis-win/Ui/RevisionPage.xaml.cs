@@ -110,13 +110,16 @@ public partial class RevisionPage : UserControl
 
     private void OnReveal(object sender, RoutedEventArgs e)
     {
-        AnswerBox.Visibility = Visibility.Visible;
-        // La réponse se déplie sous la question.
-        Motion.SlideIn(AnswerBox, 12);
-        RevealButton.Visibility = Visibility.Collapsed;
-        AgainButton.Visibility = Visibility.Visible;
-        KnownButton.Visibility = Visibility.Visible;
-        GradeStatus.Text = "";
+        // La fiche se retourne : la question laisse la place à la réponse au
+        // milieu du geste, quand la carte est réduite à sa tranche.
+        Motion.Flip(CardPanel, () =>
+        {
+            AnswerBox.Visibility = Visibility.Visible;
+            RevealButton.Visibility = Visibility.Collapsed;
+            AgainButton.Visibility = Visibility.Visible;
+            KnownButton.Visibility = Visibility.Visible;
+            GradeStatus.Text = "";
+        });
     }
 
     private void OnKnown(object sender, RoutedEventArgs e) => Grade(known: true);
@@ -204,9 +207,32 @@ public partial class RevisionPage : UserControl
 
     // ---- Quiz oral ------------------------------------------------------
 
-    private void StartQuiz()
+    private void StartQuiz() => ShowQuiz(new OralQuiz(_store));
+
+    /// <summary>
+    /// Rendu de contrôle du quiz : une fiche d'exemple, dans un dossier
+    /// jetable — le vrai revision.json n'est pas touché.
+    /// </summary>
+    internal void PreviewQuiz(string folder)
     {
-        _quiz = new OralQuiz(_store);
+        // Dossier jetable : la capture ne doit pas accumuler les fiches d'un
+        // rendu à l'autre.
+        string file = System.IO.Path.Combine(folder, "revision.json");
+        if (System.IO.File.Exists(file))
+        {
+            System.IO.File.Delete(file);
+        }
+        RevisionStore temp = new(folder);
+        temp.Add("Pourquoi |x| est-elle continue mais pas dérivable en 0 ?",
+            "La courbe ne se coupe pas en 0, mais la pente vaut -1 à gauche et +1 à "
+                + "droite : il n'y a pas de tangente unique.",
+            "Maths");
+        ShowQuiz(new OralQuiz(temp));
+    }
+
+    private void ShowQuiz(OralQuiz quiz)
+    {
+        _quiz = quiz;
         if (!_quiz.HasCards)
         {
             QuizStatus.Text = "Aucune fiche à réviser : ajoute une fiche ci-dessous, "

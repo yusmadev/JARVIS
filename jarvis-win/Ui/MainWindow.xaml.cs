@@ -190,6 +190,22 @@ public partial class MainWindow : Window
         _revisionPage.PreviewSample();
     }
 
+    internal void PreviewQuiz()
+    {
+        RevisionNav.IsChecked = true;
+        Host.Content = _revisionPage;
+        _revisionPage.PreviewQuiz(System.IO.Path.Combine(
+            System.IO.Path.GetTempPath(), "jarvis-preview", "quiz"));
+    }
+
+    /// <summary>Le squelette d'attente, tel qu'il s'affiche pendant l'appel à l'ENT.</summary>
+    internal void PreviewLoading()
+    {
+        HomeworkNav.IsChecked = true;
+        Host.Content = _homeworkPage;
+        _homeworkPage.PreviewLoading();
+    }
+
     internal void PreviewHomework(IReadOnlyList<EntHomework> items)
     {
         HomeworkNav.IsChecked = true;
