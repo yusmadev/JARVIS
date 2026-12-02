@@ -12,12 +12,13 @@ Relevé du 27 novembre 2026. Les quotas changent souvent : vérifie la page
 | **OpenRouter** | modèles `:free` : 20 req/min, 50 req/jour (1 000/jour après 10 $ de crédits achetés) | Déjà pris en charge (`openrouter`). Le catalogue gratuit change souvent ; Jarvis sait retomber sur un autre modèle. |
 | **Cloudflare Workers AI** | 10 000 « neurons »/jour, 300 req/min | Gratuit sur le plan Workers. Il faudrait ajouter le fournisseur (endpoint compatible OpenAI). Attention : les modèles lourds demandent le plan payant. |
 | **Mistral (mode Free)** | allocation mensuelle, limites par modèle dans la console | Sans carte bancaire. Endpoint compatible OpenAI (`https://api.mistral.ai/v1`) : ajout possible comme fournisseur. Les prompts peuvent servir à l'entraînement sauf opt-out. |
-| **Google AI Studio (Gemini)** | palier gratuit par modèle et par projet, quotas affichés dans AI Studio | Pas de carte bancaire, mais le contenu gratuit peut améliorer les produits Google. Jarvis a retiré Gemini de sa cascade : il faudrait le réintégrer. |
-| **Cerebras** | essai gratuit de 30 jours (5 req/min, 1 M tokens/jour) | Ce n'est pas un palier gratuit durable : à réserver aux tests. |
+| **Google AI Studio (Gemini)** | palier gratuit par modèle et par projet, quotas affichés dans AI Studio | **Inutilisable ici** : les conditions de l'API réservent le palier gratuit aux applications qui ne servent pas d'utilisateurs dans l'EEE (donc pas la France), exigent 18 ans et interdisent une application destinée aux moins de 18 ans. Le contenu gratuit peut aussi servir à entraîner Google. Retiré de la cascade. |
+| **Cerebras** | plus de palier gratuit depuis juillet 2026 : essai de 5 $ valable 30 jours, **carte bancaire obligatoire** | Retiré de la cascade. Une clé déjà saisie ne sert qu'à un compte payant. |
 | **Ollama (local)** | illimité, aucune clé | Déjà pris en charge (`ollama`). Le plus sûr pour la vie privée ; qualité dépend du modèle et de la machine. |
 
-Ordre conseillé pour Jarvis : **Groq → OpenRouter → Ollama**. Cloudflare et
-Mistral sont les deux ajouts les plus utiles si tu veux une troisième clé.
+Ordre par défaut de Jarvis : **OpenRouter → Groq → Mistral → UnoRouter → Ollama**.
+OpenRouter vient en tête parce qu'il s'obtient en un clic depuis la fenêtre de
+premier lancement, sans recopier de clé.
 
 ## Voix
 

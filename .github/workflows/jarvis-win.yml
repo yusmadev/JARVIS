@@ -1,8 +1,8 @@
 name: jarvis-win
 
-# Le projet WPF n'avait aucune intégration continue : 63 tests qui ne
-# tournaient que si quelqu'un y pensait. Ils tournent maintenant à chaque
-# poussée qui touche le dossier.
+# Le projet WPF n'avait aucune intégration continue : les tests ne tournaient
+# que si quelqu'un y pensait. Ils tournent maintenant à chaque poussée qui touche
+# le dossier. Pas de nombre écrit ici : il vieillit mal.
 
 on:
   push:
