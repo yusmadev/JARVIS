@@ -16,7 +16,6 @@ internal sealed class EntSection(SettingsPage page, SettingsContext context)
     public void Bind()
     {
         page.EntConnect.Click += (_, _) => context.EntLogin();
-        page.EntQuickConnect.Click += (_, _) => context.EntLogin();
         page.EntDisconnect.Click += (_, _) =>
         {
             context.Ent.Disconnect();
@@ -44,14 +43,12 @@ internal sealed class EntSection(SettingsPage page, SettingsContext context)
 
         if (!context.Ent.Connected)
         {
-            page.EntQuickConnect.Content = "Se connecter à l'ENT · ÉduConnect";
             page.EntStatus.Text = "Pas encore connecté : l'emploi du temps et le cahier de textes en ont besoin.";
-            page.EntConnect.Content = "Se connecter";
+            page.EntConnect.Content = "Se connecter à l'ENT";
             page.EntDisconnect.Visibility = Visibility.Collapsed;
             return;
         }
 
-        page.EntQuickConnect.Content = "ENT connecté · ouvrir l'ENT";
         EntProfile? profile = context.Ent.Profile;
         if (profile is null)
         {

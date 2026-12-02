@@ -31,7 +31,7 @@
                    Foreground="{DynamicResource Faint}" Margin="12,2,0,0" VerticalAlignment="Center" />
       </StackPanel>
       <Button HorizontalAlignment="Right" Style="{StaticResource GhostButton}" Content="&#xE8BB;"
-              Width="36" Height="26" Padding="0" FontSize="9" Margin="0,0,10,0"
+              Width="38" Height="32" Padding="0" FontSize="9" Margin="0,0,10,0"
               VerticalAlignment="Center" ToolTip="Fermer"
               AutomationProperties.Name="Fermer" Click="OnClose" />
     </Grid>

@@ -29,7 +29,8 @@ public static class Markdown
     private static Brush Line => Find<Brush>("Line") ?? Brushes.LightGray;
     private static Brush Surface => Find<Brush>("Surface") ?? Brushes.WhiteSmoke;
     private static Brush Marge => Find<Brush>("Marge") ?? Brushes.IndianRed;
-    private static FontFamily Display => Find<FontFamily>("UiDisplay") ?? new FontFamily("Cambria");
+    // Les réponses de Jarvis sont en Inter ; seuls les titres passent en Outfit.
+    private static FontFamily Display => Find<FontFamily>("Display") ?? new FontFamily("Segoe UI Variable");
     private static FontFamily Interface => Find<FontFamily>("Ui") ?? new FontFamily("Segoe UI");
 
     // ---------- Rendu ----------

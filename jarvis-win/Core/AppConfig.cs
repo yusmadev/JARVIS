@@ -105,11 +105,34 @@ public sealed class AppConfig
                 return config;
             }
         }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        catch (JsonException)
         {
-            // Configuration illisible : on repart des valeurs par défaut sans bloquer le démarrage.
+            // Fichier corrompu : on l'écarte au lieu de l'écraser à la prochaine
+            // sauvegarde, sinon le profil de l'élève (prénom, classe, ton,
+            // devoirs archivés) disparaît sans trace et sans recours.
+            Quarantine();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Fichier verrouillé ou inaccessible : on repart des valeurs par
+            // défaut sans bloquer le démarrage, sans toucher au fichier.
         }
         return new AppConfig();
+    }
+
+    /// <summary>Range un profil illisible à côté, pour qu'il reste récupérable.</summary>
+    private static void Quarantine()
+    {
+        try
+        {
+            string kept = FilePath + ".illisible";
+            File.Move(FilePath, kept, overwrite: true);
+            Log.Error("configuration illisible, gardée dans " + kept, null);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Rien de plus à faire : le fichier restera tel quel.
+        }
     }
 
     /// <summary>
@@ -140,6 +163,18 @@ public sealed class AppConfig
             Wake.Normalize();
             SchemaVersion = 1;
         }
+        if (SchemaVersion < 2)
+        {
+            // Cerebras n'accorde plus de palier gratuit (essai de 5 $, carte
+            // bancaire obligatoire) et les conditions de l'API Gemini
+            // réservent le palier gratuit aux applications qui ne servent pas
+            // d'utilisateurs dans l'EEE, donc pas la France. Les deux quittent
+            // la cascade ; les clés déjà saisies restent dans le coffre.
+            Llm.Order = Llm.Order
+                .Where(name => name is not ("cerebras" or "gemini"))
+                .ToList();
+            SchemaVersion = 2;
+        }
     }
 
     public void Save()
@@ -166,12 +201,12 @@ public sealed class AppConfig
 public sealed class LlmSettings
 {
     /// <summary>
-    /// L'ordre d'essai. Chaque offre gratuite a son quota : en enchaîner
-    /// plusieurs, c'est tenir toute la journée quand un fournisseur dit
-    /// « plus de jetons ». Le modèle local ferme la marche, sans quota.
+    /// L'ordre d'essai. OpenRouter d'abord : c'est le seul fournisseur qu'un
+    /// élève obtient en un clic, sans recopier de clé. Groq et Mistral sont les
+    /// deux secours gratuits ; le modèle local ferme la marche, sans quota.
     /// </summary>
     public List<string> Order { get; set; } =
-        ["groq", "cerebras", "mistral", "gemini", "openrouter", "unorouter", "ollama"];
+        ["openrouter", "groq", "mistral", "unorouter", "ollama"];
 
     public Dictionary<string, string> Models { get; set; } = new()
     {
@@ -236,7 +271,7 @@ public sealed class LlmSettings
         }
         // Les trois secours arrivés ensuite se glissent juste avant le modèle
         // local, pour ne pas changer l'ordre déjà choisi par l'élève.
-        string[] later = ["cerebras", "mistral", "gemini"];
+        string[] later = ["mistral"];
         int insertAt = Order.IndexOf("ollama");
         foreach (string name in later)
         {
@@ -417,7 +452,8 @@ public sealed class VoiceSettings
             VoiceName = "";
         }
         NeuralChosen = true;
-        if (Engine is not (VoiceEngines.Neural or VoiceEngines.Windows or VoiceEngines.ElevenLabs))
+        if (Engine is not (VoiceEngines.Neural or VoiceEngines.Windows or VoiceEngines.ElevenLabs
+            or VoiceEngines.Kokoro))
         {
             Engine = VoiceEngines.Neural;
             VoiceName = "";

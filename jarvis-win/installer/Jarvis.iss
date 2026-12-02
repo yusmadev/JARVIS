@@ -2,8 +2,12 @@
 ; Compiler avec Inno Setup 6 : ISCC.exe installer\Jarvis.iss
 
 #define AppName "Jarvis"
-#define AppVersion "2.24.0"
 #define AppExe "Jarvis.exe"
+; La version n'est écrite qu'une fois, dans Jarvis.csproj : elle est relue dans
+; l'exe publié. Deux numéros tenus à la main finissaient par diverger, et
+; l'installateur annonçait alors une version que le programme n'avait pas.
+; Compiler l'installateur exige donc un publish à jour (build.ps1).
+#define AppVersion GetFileVersion("..\publish\" + AppExe)
 
 [Setup]
 AppId={{8F3C1B42-6F0B-4C57-9A1E-6B7D2C4E9A11}
@@ -11,7 +15,7 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 ; Sans VersionInfoVersion, Setup.exe n'a aucun numéro de fichier : les
 ; propriétés de l'installateur affichaient une version vide.
-VersionInfoVersion=2.24.0.0
+VersionInfoVersion={#AppVersion}
 AppPublisher=Jarvis
 DefaultDirName={localappdata}\Jarvis
 DefaultGroupName={#AppName}
@@ -42,6 +46,13 @@ Name: "autostart"; Description: "Lancer Jarvis à l'ouverture de session"; Group
 [Files]
 Source: "..\publish\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
+; Les deux polices embarquées sont sous SIL OFL : leur texte doit accompagner
+; l'application, comme les autres composants tiers.
+Source: "..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\Assets\Fonts\OFL-*.txt"; DestDir: "{app}\licences"; Flags: ignoreversion
+; La voix de Kokoro est un fichier à part, pas un morceau de l'exe : sans
+; cette ligne, le moteur local retombait sans le dire sur la voix Windows.
+Source: "..\publish\voices\*.npy"; DestDir: "{app}\voices"; Flags: ignoreversion
 
 [InstallDelete]
 ; L'ancienne version Python (PyInstaller) installée dans le même dossier laisse

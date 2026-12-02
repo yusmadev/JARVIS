@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using Jarvis.Core;
 
@@ -112,6 +113,27 @@ public partial class OrbWindow : Window
         // premier glisser, donc une boule cliquable s'annonçait en flèche.
         Root.Cursor = Cursors.Hand;
 
+        // Fond de 150 ms à l'apparition et à la disparition, coupé si les
+        // animations du système sont désactivées.
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsVisible)
+            {
+                return;
+            }
+            BeginAnimation(OpacityProperty, null);
+            if (!Motion.Enabled)
+            {
+                Opacity = 1;
+                return;
+            }
+            BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1,
+                TimeSpan.FromMilliseconds(150))
+            {
+                EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+            });
+        };
+
         Root.MouseLeftButtonDown += OnMouseDown;
         Root.MouseMove += OnMouseMove;
         Root.MouseLeftButtonUp += OnMouseUp;
@@ -184,6 +206,31 @@ public partial class OrbWindow : Window
     private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y,
         int width, int height, uint flags);
 
+    /// <summary>La boule s'efface en 150 ms, puis disparaît.</summary>
+    public new void Hide()
+    {
+        if (!IsVisible)
+        {
+            return;
+        }
+        if (!Motion.Enabled)
+        {
+            base.Hide();
+            return;
+        }
+        var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(150))
+        {
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseIn },
+        };
+        fade.Completed += (_, _) =>
+        {
+            BeginAnimation(OpacityProperty, null);
+            Opacity = 1;
+            base.Hide();
+        };
+        BeginAnimation(OpacityProperty, fade);
+    }
+
     public void ApplyLook()
     {
         // 48 px minimum : à 40, les yeux font moins de quatre pixels de large
@@ -196,12 +243,40 @@ public partial class OrbWindow : Window
         Orb.InvalidateVisual();
     }
 
-    public void SetState(OrbState state) => Orb.State = state;
+    public void SetState(OrbState state)
+    {
+        // Une panne secoue la boule : on voit que quelque chose ne répond pas.
+        if (state == OrbState.Alert && Orb.State != OrbState.Alert)
+        {
+            Motion.Shake(Root);
+        }
+        // Le réveil fait rebondir la boule une fois.
+        if (state == OrbState.Listening && Orb.State == OrbState.Idle)
+        {
+            Motion.Bounce(Root);
+        }
+        Orb.State = state;
+    }
 
     public void SetProgress(double progress)
     {
+        // Fin du minuteur : la boule rebondit pour signaler que c'est fini.
+        if (Orb.Progress > 0.01 && progress <= 0.001)
+        {
+            Motion.Bounce(Root);
+        }
         Orb.Progress = progress;
         Orb.InvalidateVisual();
+
+        // Le temps restant, en clair, dans la pastille sous la boule.
+        if (progress < 0)
+        {
+            TimerPill.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var remaining = TimeSpan.FromSeconds(Math.Max(0, progress) * 25 * 60);
+        TimerText.Text = $"{(int)remaining.TotalMinutes}:{remaining.Seconds:00}";
+        TimerPill.Visibility = Visibility.Visible;
     }
 
     public Rect ScreenBounds => new(Left, Top, ActualWidth, ActualHeight);
@@ -330,6 +405,8 @@ public partial class OrbWindow : Window
         // fenêtre.
         _moved |= Math.Abs((screen.X - _grabOffset.X) / GetDpiScaleX()) > 4 ||
                   Math.Abs((screen.Y - _grabOffset.Y) / GetDpiScaleY()) > 4;
+        // La boule s'incline d'au plus 5° dans le sens du glisser.
+        Motion.Tilt(Root, Math.Clamp((x - _dragStartLeft) / 3, -5, 5));
     }
 
     private double GetDpiScaleX() => GetDpiScale();
@@ -444,6 +521,8 @@ public partial class OrbWindow : Window
         _dragging = false;
         Root.ReleaseMouseCapture();
         Root.Cursor = Cursors.Hand;
+        // Elle se redresse quand on la lâche.
+        Motion.Tilt(Root, 0);
         if (_moved)
         {
             PlaceWithinWorkArea(Left, Top);

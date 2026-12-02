@@ -31,6 +31,8 @@ internal sealed class KeysSection(SettingsPage page, SettingsContext context)
         page.UnoRouterField.Password = context.Secrets.Get("unorouter");
         page.SaveKeys.Click += (_, _) => Save();
         page.OpenRouterLogin.Click += async (_, _) => await SignInAsync();
+        page.LocalPull.Click += async (_, _) => await PullLocalAsync();
+        _ = RefreshLocalAsync();
         page.KeysStatus.Text = "Colle une clé ci-dessus et choisis Enregistrer les clés.";
         UpdateHints();
         RefreshHealth();
@@ -47,20 +49,20 @@ internal sealed class KeysSection(SettingsPage page, SettingsContext context)
     public void UpdateHints()
     {
         page.GroqHint.Text = string.IsNullOrWhiteSpace(context.Secrets.Get("groq"))
-            ? "Colle ici ta clé Groq."
+            ? "Colle ici ta clé Groq — la seule vraiment utile : elle couvre le texte et la dictée."
             : "Clé Groq déjà chiffrée — colle une nouvelle clé uniquement pour la remplacer.";
         page.OpenRouterHint.Text = string.IsNullOrWhiteSpace(context.Secrets.Get("openrouter"))
             ? "Colle ici ta clé OpenRouter."
             : "Clé OpenRouter déjà chiffrée — colle une nouvelle clé uniquement pour la remplacer.";
         page.CerebrasHint.Text = string.IsNullOrWhiteSpace(context.Secrets.Get("cerebras"))
-            ? "Colle ici ta clé Cerebras (quota mensuel gratuit)."
-            : "Clé Cerebras déjà chiffrée — colle une nouvelle clé uniquement pour la remplacer.";
+            ? "Cerebras n'offre plus de palier gratuit (essai payant, carte bancaire). Inutile pour Jarvis."
+            : "Clé Cerebras déjà chiffrée — Cerebras n'a plus d'offre gratuite, cette clé ne sert qu'à un compte payant.";
         page.MistralHint.Text = string.IsNullOrWhiteSpace(context.Secrets.Get("mistral"))
             ? "Colle ici ta clé Mistral (offre gratuite)."
             : "Clé Mistral déjà chiffrée — colle une nouvelle clé uniquement pour la remplacer.";
         page.GeminiHint.Text = string.IsNullOrWhiteSpace(context.Secrets.Get("gemini"))
-            ? "Colle ici ta clé Gemini (offre gratuite AI Studio)."
-            : "Clé Gemini déjà chiffrée — colle une nouvelle clé uniquement pour la remplacer.";
+            ? "Gemini : le palier gratuit est interdit pour une application distribuée en France (conditions Google). Clé payante uniquement."
+            : "Clé Gemini déjà chiffrée — le palier gratuit reste interdit en France, seul un compte payant est utilisable.";
         page.BraveHint.Text = string.IsNullOrWhiteSpace(context.Secrets.Get("brave"))
             ? "Colle ici ta clé Brave Search : 2 000 recherches par mois, gratuites. Sans clé, la recherche web passe par Wikipédia."
             : "Clé Brave déjà chiffrée — colle une nouvelle clé uniquement pour la remplacer.";
@@ -83,6 +85,60 @@ internal sealed class KeysSection(SettingsPage page, SettingsContext context)
                 : $"{status.Label} (pause {Math.Ceiling(status.Wait.TotalMinutes)} min)");
         }
         page.ProviderHealth.Text = "Fournisseurs : " + string.Join(" · ", parts) + ".";
+    }
+
+    /// <summary>
+    /// Le modèle local : Ollama absent, lancé sans modèle, ou prêt. C'est le
+    /// seul chemin qui demande zéro clé, alors il doit dire la vérité.
+    /// </summary>
+    private async Task RefreshLocalAsync()
+    {
+        bool running = await Ollama.ProbeAsync();
+        // La sonde part avant l'affichage : la page peut avoir été fermée (tests).
+        if (!page.IsLoaded)
+        {
+            return;
+        }
+        if (!running)
+        {
+            page.LocalStatus.Text = "Ollama ne répond pas : installe-le depuis ollama.com, puis rouvre cette page.";
+            page.LocalPull.IsEnabled = false;
+            return;
+        }
+        string model = context.Config.Llm.Models.TryGetValue("ollama", out string? name)
+            ? name
+            : "qwen2.5:0.5b";
+        bool present = await Ollama.HasModelAsync(model);
+        page.LocalPull.IsEnabled = !present;
+        page.LocalPull.Content = present ? "Modèle installé" : "Installer le modèle local";
+        page.LocalStatus.Text = present
+            ? "Modèle local prêt : Jarvis répond sans aucune clé."
+            : "Ollama tourne : télécharge le modèle une fois, puis plus aucune clé n'est nécessaire.";
+    }
+
+    private async Task PullLocalAsync()
+    {
+        string model = context.Config.Llm.Models.TryGetValue("ollama", out string? name)
+            ? name
+            : "qwen2.5:0.5b";
+        page.LocalPull.IsEnabled = false;
+        page.LocalStatus.Text = "Téléchargement du modèle local…";
+        var progress = new Progress<string>(text => page.LocalStatus.Text = text);
+        try
+        {
+            await Ollama.PullAsync(model, progress);
+            page.LocalStatus.Text = "Modèle local prêt : Jarvis répond sans aucune clé.";
+            page.LocalPull.Content = "Modèle installé";
+            context.RaiseKeysChanged();
+        }
+        catch (Exception ex)
+        {
+            page.LocalStatus.Text = "Téléchargement impossible : " + ex.Message;
+        }
+        finally
+        {
+            page.LocalPull.IsEnabled = true;
+        }
     }
 
     private void Save()

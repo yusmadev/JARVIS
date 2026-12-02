@@ -285,6 +285,201 @@ internal static class Motion
         }
     }
 
+    /// <summary>Les cartes arrivent en cascade : 10 px de montée, 40 ms d'écart.</summary>
+    public static void CardsIn(IEnumerable<FrameworkElement> cards)
+    {
+        if (!Enabled)
+        {
+            return;
+        }
+
+        int index = 0;
+        foreach (FrameworkElement card in cards)
+        {
+            if (index >= 8)
+            {
+                break;
+            }
+            var translate = new TranslateTransform(0, 10);
+            card.RenderTransform = translate;
+            card.Opacity = 0;
+            TimeSpan delay = TimeSpan.FromMilliseconds(40 * index);
+            TimeSpan duration = TimeSpan.FromSeconds(0.26);
+            card.BeginAnimation(UIElement.OpacityProperty,
+                new DoubleAnimation(0, 1, duration) { BeginTime = delay, EasingFunction = Ease });
+            translate.BeginAnimation(TranslateTransform.YProperty,
+                new DoubleAnimation(10, 0, duration) { BeginTime = delay, EasingFunction = Ease });
+            index++;
+        }
+    }
+
+    /// <summary>Même cascade, pour les listes construites par un ItemsControl.</summary>
+    public static void CardsIn(ItemsControl list)
+    {
+        if (!Enabled)
+        {
+            return;
+        }
+
+        // Les conteneurs n'existent qu'après la passe de mise en page.
+        list.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() =>
+        {
+            var cards = new List<FrameworkElement>();
+            for (int index = 0; index < list.Items.Count && index < 8; index++)
+            {
+                if (list.ItemContainerGenerator.ContainerFromIndex(index) is FrameworkElement card)
+                {
+                    cards.Add(card);
+                    Hover(card);
+                }
+            }
+            CardsIn(cards);
+        }));
+    }
+
+    /// <summary>Une carte cliquable monte de 2 px au survol.</summary>
+    public static void Hover(FrameworkElement card)
+    {
+        var translate = card.RenderTransform as TranslateTransform;
+        if (translate is null || translate.IsFrozen)
+        {
+            translate = new TranslateTransform();
+            card.RenderTransform = translate;
+        }
+
+        card.MouseEnter += (_, _) =>
+        {
+            if (!Enabled)
+            {
+                return;
+            }
+            translate.BeginAnimation(TranslateTransform.YProperty,
+                new DoubleAnimation(translate.Y, -2, TimeSpan.FromSeconds(0.15)) { EasingFunction = Ease });
+        };
+        card.MouseLeave += (_, _) =>
+        {
+            translate.BeginAnimation(TranslateTransform.YProperty,
+                new DoubleAnimation(translate.Y, 0, TimeSpan.FromSeconds(0.15)) { EasingFunction = Ease });
+        };
+    }
+
+    /// <summary>La bulle grandit depuis la boule : 0,6 → 1 en 0,4 s.</summary>
+    public static void Grow(FrameworkElement element)
+    {
+        if (!Enabled)
+        {
+            return;
+        }
+
+        element.RenderTransformOrigin = new Point(0.5, 0.5);
+        var scale = new ScaleTransform(0.6, 0.6);
+        element.RenderTransform = scale;
+        element.Opacity = 0;
+        TimeSpan duration = TimeSpan.FromSeconds(0.4);
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty,
+            new DoubleAnimation(0.6, 1, duration) { EasingFunction = Ease });
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty,
+            new DoubleAnimation(0.6, 1, duration) { EasingFunction = Ease });
+        element.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(0, 1, TimeSpan.FromSeconds(0.2)));
+    }
+
+    /// <summary>Un panneau entre en glissant (rappel, grille, bandeau).</summary>
+    public static void SlideIn(FrameworkElement element, double from = 30, bool horizontal = false)
+    {
+        if (!Enabled)
+        {
+            return;
+        }
+
+        var translate = new TranslateTransform(horizontal ? from : 0, horizontal ? 0 : from);
+        element.RenderTransform = translate;
+        TimeSpan duration = TimeSpan.FromSeconds(0.35);
+        if (horizontal)
+        {
+            translate.BeginAnimation(TranslateTransform.XProperty,
+                new DoubleAnimation(from, 0, duration) { EasingFunction = Ease });
+        }
+        else
+        {
+            translate.BeginAnimation(TranslateTransform.YProperty,
+                new DoubleAnimation(from, 0, duration) { EasingFunction = Ease });
+        }
+    }
+
+    /// <summary>Fondu simple, pour un changement de thème ou de contenu.</summary>
+    public static void Fade(FrameworkElement element, double seconds = 0.25)
+    {
+        element.BeginAnimation(UIElement.OpacityProperty, null);
+        if (!Enabled)
+        {
+            element.Opacity = 1;
+            return;
+        }
+        element.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(0.35, 1, TimeSpan.FromSeconds(seconds)) { EasingFunction = Ease });
+    }
+
+    /// <summary>La boule s'incline un peu pendant qu'on la glisse.</summary>
+    public static void Tilt(FrameworkElement element, double angle)
+    {
+        element.RenderTransformOrigin = new Point(0.5, 0.5);
+        var rotate = element.RenderTransform as RotateTransform;
+        if (rotate is null || rotate.IsFrozen)
+        {
+            rotate = new RotateTransform();
+            element.RenderTransform = rotate;
+        }
+        rotate.BeginAnimation(RotateTransform.AngleProperty, null);
+        if (!Enabled)
+        {
+            rotate.Angle = 0;
+            return;
+        }
+        rotate.BeginAnimation(RotateTransform.AngleProperty,
+            new DoubleAnimation(angle, TimeSpan.FromSeconds(0.2)) { EasingFunction = Ease });
+    }
+
+    /// <summary>Le rebond de la boule : réveil, fin de minuteur.</summary>
+    public static void Bounce(FrameworkElement element)
+    {
+        if (!Enabled)
+        {
+            return;
+        }
+
+        element.RenderTransformOrigin = new Point(0.5, 0.5);
+        var scale = new ScaleTransform(1, 1);
+        element.RenderTransform = scale;
+        var jump = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromSeconds(0.55) };
+        jump.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromPercent(0)));
+        jump.KeyFrames.Add(new EasingDoubleKeyFrame(0.7, KeyTime.FromPercent(0.18)));
+        jump.KeyFrames.Add(new EasingDoubleKeyFrame(1.18, KeyTime.FromPercent(0.55), Ease));
+        jump.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromPercent(1), Ease));
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, jump);
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty, jump.Clone());
+    }
+
+    /// <summary>La secousse d'erreur : ±7 px en 0,5 s.</summary>
+    public static void Shake(FrameworkElement element)
+    {
+        if (!Enabled)
+        {
+            return;
+        }
+
+        var translate = new TranslateTransform();
+        element.RenderTransform = translate;
+        var shake = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromSeconds(0.5) };
+        double[] steps = [0, -7, 7, -5, 5, 0];
+        for (int index = 0; index < steps.Length; index++)
+        {
+            shake.KeyFrames.Add(new LinearDoubleKeyFrame(steps[index],
+                KeyTime.FromPercent((double)index / (steps.Length - 1))));
+        }
+        translate.BeginAnimation(TranslateTransform.XProperty, shake);
+    }
+
     /// <summary>La pastille de navigation glisse d'un onglet à l'autre.</summary>
     public static void SlideTo(FrameworkElement indicator, double top, bool animate)
     {

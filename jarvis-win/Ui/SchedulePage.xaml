@@ -5,50 +5,62 @@
              FontFamily="{StaticResource Ui}"
              Background="Transparent">
 
-  <Grid Margin="34,26,34,20">
+  <Grid Margin="32,26,32,20" MaxWidth="980" HorizontalAlignment="Stretch">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
       <RowDefinition Height="*" />
     </Grid.RowDefinitions>
 
     <Grid>
-      <StackPanel>
+      <StackPanel Margin="0,0,150,0">
         <TextBlock Text="Emploi du temps" Style="{StaticResource PageTitle}" />
         <Border x:Name="TitleRule" Style="{StaticResource TitleRule}" />
         <TextBlock x:Name="WeekLabel" Style="{StaticResource Caption}" Margin="0,10,0,0" Text="" />
       </StackPanel>
 
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top"
+                  Margin="0,6,0,0">
         <Button x:Name="PrevButton" Style="{StaticResource GhostButton}" Content="&#xE76B;"
-                Width="32" Height="30" Padding="0" FontSize="10" ToolTip="Semaine précédente"
+                Width="34" Height="34" Padding="0" FontSize="10" ToolTip="Semaine précédente"
                 AutomationProperties.Name="Semaine précédente" Click="OnPrevious" />
-        <Button x:Name="ThisWeekButton" Style="{StaticResource GhostButton}" FontFamily="{StaticResource Ui}"
-                FontSize="12" Padding="11,6" Margin="3,0"
-                Content="Cette semaine" Click="OnThisWeek" />
+        <Button x:Name="ThisWeekButton" Style="{StaticResource SecondaryButton}" FontSize="12.5"
+                MinHeight="34" Padding="12,0" Margin="6,0" Content="Cette semaine"
+                Click="OnThisWeek" />
         <Button x:Name="NextButton" Style="{StaticResource GhostButton}" Content="&#xE76C;"
-                Width="32" Height="30" Padding="0" FontSize="10" ToolTip="Semaine suivante"
+                Width="34" Height="34" Padding="0" FontSize="10" ToolTip="Semaine suivante"
                 AutomationProperties.Name="Semaine suivante" Click="OnNext" />
         <Button x:Name="RefreshButton" Style="{StaticResource GhostButton}" Content="&#xE72C;"
-                Width="32" Height="30" Padding="0" FontSize="11" Margin="8,0,0,0"
+                Width="34" Height="34" Padding="0" FontSize="12" Margin="6,0,0,0"
                 ToolTip="Actualiser" AutomationProperties.Name="Actualiser" Click="OnRefresh" />
       </StackPanel>
     </Grid>
 
     <Grid Grid.Row="1" Margin="0,16,0,0">
-      <!-- L'en-tête reste hors du défilement : la grille ne perd jamais ses jours. -->
-      <Border x:Name="TableShell" BorderBrush="{DynamicResource Line}" BorderThickness="1"
-              CornerRadius="8" Background="{DynamicResource Bg}" Margin="0,0,2,2"
-              Visibility="Collapsed" ClipToBounds="True">
+      <!-- Un seul cadre : l'en-tête des jours ne défile pas, le corps oui. -->
+      <Border x:Name="TableShell" Style="{StaticResource Card}" Padding="0" ClipToBounds="True"
+              Visibility="Collapsed">
         <Grid>
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
           </Grid.RowDefinitions>
-          <Grid x:Name="HeaderGrid" HorizontalAlignment="Left" />
+          <!-- 8 DIP à droite : la dernière colonne ne touche pas la barre de défilement. -->
+          <Grid x:Name="HeaderGrid" HorizontalAlignment="Left" Margin="0,0,8,0" />
+          <!-- Un seul ScrollViewer : la semaine entière défile d'un bloc. -->
           <ScrollViewer x:Name="TableScroll" ui:SmoothScroll.Enabled="True" Grid.Row="1"
                         VerticalScrollBarVisibility="Auto"
                         HorizontalScrollBarVisibility="Disabled">
-            <Grid x:Name="TableGrid" Margin="0,0,0,2" />
+            <Grid Margin="0,0,8,0">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+              </Grid.RowDefinitions>
+              <Grid x:Name="AllDayGrid" />
+              <!-- Fond de page : la colonne des heures ne forme plus un bloc
+                   blanc plein au milieu du tableau. -->
+              <Grid x:Name="TableGrid" Grid.Row="1" Margin="0,0,0,4"
+                    Background="{DynamicResource Bg}" />
+            </Grid>
           </ScrollViewer>
         </Grid>
       </Border>

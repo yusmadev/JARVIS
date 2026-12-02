@@ -1,8 +1,11 @@
 # Jarvis — application native Windows
 
 Réécriture native de Jarvis : **C# / .NET 10 / WPF**. Aucun Python, aucun
-empaquetage PyInstaller. Un `Jarvis.exe` autonome de 82 Mo, et un installateur
-`Jarvis-Setup.exe` de 76 Mo qui tient dans un dossier propre.
+empaquetage PyInstaller. Un `Jarvis.exe` autonome d'environ 153 Mo, et un
+installateur `Jarvis-Setup.exe` d'environ 147 Mo qui tient dans un dossier propre.
+Ces deux tailles sont mesurées après `build.ps1` : elles bougent de quelques
+mégaoctets d'un SDK .NET à l'autre, et `Get-ChildItem publish` donne le chiffre
+exact de votre build.
 
 L'ancienne version Python est archivée dans `../legacy-python/` : elle n'est
 plus maintenue et sert seulement de référence historique.
@@ -106,7 +109,8 @@ Une **tête presque ronde sans bouche**, dessinée en vectoriel (`Ui/OrbView.cs`
   répondre, donc il ne repart pas de zéro à chaque session. Le dossier s'ouvre
   comme coffre dans Obsidian (Réglages → Cerveau → Ouvrir le dossier).
 - **Voix** : voix naturelles gratuites (Denise, Henri, Éloïse, Rémy,
-  Vivienne), Windows hors ligne, ou ElevenLabs (clé d'API).
+  Vivienne), Windows hors ligne, ElevenLabs (clé d'API), ou Kokoro (hors ligne,
+  modèle de 156 Mo téléchargé une fois, sans clé ni compte).
   La réponse est lue phrase par phrase au fil de sa génération (flux du modèle),
   au lieu d'attendre la fin : la première phrase s'entend bien plus tôt.
   Les voix naturelles passent par le service de lecture d'Edge : gratuites, sans
@@ -181,34 +185,36 @@ Une **tête presque ronde sans bouche**, dessinée en vectoriel (`Ui/OrbView.cs`
   transparente et laisse passer les clics ; elle s'éteint seule après deux
   secondes.
 - **Tableau blanc plein écran, toutes matières** : l'outil `tableau` fait
-  **dessiner** Jarvis, pas écrire des cartes. Le modèle décrit une scène —
-  points, segments, droites, flèches, cercles, rectangles, polygones et aires,
-  angles, textes, courbes, **post-its** — puis des étapes ; chaque étape porte
-  une phrase et les éléments qui apparaissent à ce moment. Le tableau trace
-  chaque élément quand sa phrase est prononcée, le crayon (halo bleu) désigne
-  celui dont Jarvis parle, et « Rejouer » recommence l'explication. Le type
-  **`carre`** construit un carré sur un segment, du côté opposé à un point de
-  référence : le carré de l'hypoténuse est donc toujours collé à l'hypoténuse,
-  plus jamais posé à côté. Les post-its (`note`) servent aux idées, acteurs,
-  dates et définitions, pour l'histoire, la géo, les SVT, le français et les
-  langues autant que pour les maths. Zone de dessin 1000 × 600, texte
-  mathématique (`x^2`, `H_2O`), courbes avec axes. Échap referme ; le menu de la
-  boule l'ouvre aussi. L'ancien format « lignes + fonctions » reste lu.
+  **dessiner** Jarvis. Le modèle décrit un document — points, segments,
+  droites, flèches, cercles, rectangles, polygones, aires, angles, textes,
+  courbes, post-its, images — puis des étapes ; chaque étape porte une phrase,
+  ce qui apparaît et ce qui s'efface. Le tableau se construit quand Jarvis
+  parle, un halo désigne l'élément commenté, et « Rejouer » recommence. Le type
+  `carre` construit un carré sur son côté, du côté opposé au point de
+  référence : le carré de l'hypoténuse est collé à l'hypoténuse, jamais posé à
+  côté, et les libellés `a^2`, `b^2`, `c^2` sont centrés (ou déduits du nom
+  `carre_ab`). Zone de dessin 1000 × 600, texte mathématique (`x^2`), courbes
+  avec axes, images avec crédit.
 
-  Depuis 2.23.0, le tableau se manipule comme un vrai tableau blanc :
-  **stylo, surligneur, gomme et annuler** (couche d'encre au-dessus de la
-  figure), **zoom à la molette et déplacement** (bouton Main ou bouton du
-  milieu), **déplacement des post-its et des formes** (mode Déplacer),
-  **insertion d'images** (fichier local ou `src` http(s) fourni par le modèle,
-  avec crédit), **modèles** (frise, carte mentale, organigramme) et **export
-  PNG**. Le bouton Partager ouvre une session sur le réseau local : le premier
-  héberge sur le port 47811, les autres rejoignent son adresse ; scènes, traits
-  et déplacements sont synchronisés. La session n'est ni chiffrée ni
-  authentifiée par un code : l'hôte affiche six chiffres que les autres saisissent,
-  ce qui empêche un inconnu du réseau de dessiner — mais la session n'est pas
-  chiffrée pour autant : à réserver au réseau de la classe. Les libellés
-  d'aires (`a^2`, `b^2`, `c^2`) sont automatiquement centrés dans les carrés,
-  et ajoutés si le modèle les oublie.
+  Le tableau est un **document** (`Core/BoardModel.cs`), pas un effet
+  d'affichage : il se valide (`BoardValidator` — un identifiant en double, une
+  forme hors zone ou vide est signalée au modèle, pas corrigée au hasard), se
+  recadre (`BoardLayout`), s'enregistre en `.board` (`BoardStore`, un fichier
+  par tableau dans `%APPDATA%\Jarvis\tableaux`, hors du dossier d'installation
+  pour survivre à une désinstallation) et se relit tel quel.
+
+  Il se manipule comme un vrai tableau : stylo, surligneur, gomme, déplacement
+  des formes, zoom à la molette, Main pour se déplacer, **annuler/rétablir sur
+  le document entier** (Ctrl+Z / Ctrl+Y), insertion d'images, modèles (frise,
+  carte mentale, organigramme), export PNG, et enregistrement automatique
+  d'un tableau modifié à la fermeture. Le rendu (`Ui/BoardRenderer.cs`) ne fait que peindre ; les gestes
+  vivent dans `Ui/BoardSurface.cs` et la fenêtre ne fait que décider.
+
+  **Partager** ouvre une session sur le réseau local (port 47811) : l'hôte
+  affiche six chiffres, l'élève clique sur **Rejoindre**, saisit l'adresse et
+  le code ; il suit ensuite le document à chaque modification. Rien ne part
+  avant que le code soit présenté, et la session n'est pas chiffrée : à
+  réserver au réseau de la classe.
 - **Réglages** : prénom et classe, clés d'API, connexion ENT, voix, apparence,
   raccourci global du micro, interrupteur du contrôle de l'ordinateur,
   compétences et connecteurs MCP, diagnostic (rapport à copier, journal à ouvrir).
@@ -274,15 +280,21 @@ l'activation de Google. Compter vingt minutes.
    - **Project URL**, de la forme `https://abcdefghijkl.supabase.co` ;
    - la clé **`anon` `public`** (pas la clé `service_role`, qui ne doit jamais
      entrer dans l'application).
-3. Coller ces deux valeurs dans `Core/SupabaseProject.cs` :
+3. Coller ces deux valeurs dans `Core/SupabaseProject.cs`, dans les deux
+   constantes prévues pour ça :
 
 ```csharp
 public static class SupabaseProject
 {
-    public const string Url = "https://abcdefghijkl.supabase.co";
-    public const string AnonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6...";
+    private const string BuiltUrl = "https://abcdefghijkl.supabase.co";
+
+    private const string BuiltAnonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6...";
 }
 ```
+
+Ne pas ajouter de propriétés `Url` ni `AnonKey` : elles existent déjà plus bas et
+lisent ces constantes (ou les variables d'environnement `JARVIS_SUPABASE_URL` et
+`JARVIS_SUPABASE_ANON_KEY`). Les redéclarer casse la compilation.
 
 Ces deux valeurs sont publiques par conception (elles partent dans l'exe) :
 elles identifient le projet, pas un compte. Aucune clé secrète n'est embarquée.
@@ -411,7 +423,12 @@ par une clé Groq. Moodle, les rappels de devoirs et le contrôle du PC sont por
   supprime son moteur `_internal` et son entrée « Jarvis 1.0.0 » restée dans la
   liste des applications ;
 - la version installée se lit dans les propriétés de
-  `%LOCALAPPDATA%\Jarvis\Jarvis.exe`.
+  `%LOCALAPPDATA%\Jarvis\Jarvis.exe` (2.26.0 pour cette version) ;
+- les licences des deux polices embarquées (Outfit, Inter) sont copiées dans
+  `%LOCALAPPDATA%\Jarvis\licences`, avec `THIRD_PARTY_NOTICES.md`.
+
+L'installateur est compilé depuis `installer/Jarvis.iss` ; sa version est relue
+dans l'exe publié.
 
 Les paliers gratuits relevés (LLM, dictée, voix, images) sont détaillés dans
 [`docs/fournisseurs-gratuits.md`](../docs/fournisseurs-gratuits.md).
@@ -467,6 +484,10 @@ Prérequis : SDK .NET 10 (le dépôt utilise un SDK local dans `../.dotnet/`).
 & "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe" installer\Jarvis.iss
 ```
 
+La version de l'installateur est relue dans l'exe publié : monter `<Version>`
+dans `Jarvis.csproj`, reconstruire, puis compiler l'installateur suffit. Aucun
+autre numéro de version n'est à tenir à jour.
+
 Sans SDK installé sur la machine, le SDK local du dépôt suffit :
 
 ```powershell
@@ -488,9 +509,14 @@ dotnet publish Jarvis.csproj -c Release -r win-x64 --self-contained false -o pub
 
 ## Tests
 
-Les tests couvrent la logique qui ne dépend ni de l'écran ni du réseau : calcul
-d'une expression, nettoyage du texte lu à voix haute, rapprochement d'un devoir
-avec une phrase, échelle de révision, et le schéma des outils.
+Les tests couvrent la logique qui ne dépend pas de l'écran : calcul d'une
+expression, nettoyage du texte lu à voix haute, rapprochement d'un devoir avec
+une phrase, échelle de révision, et le schéma des outils. Le tableau a
+ses propres tests : le format `.board` fait l'aller-retour sans rien perdre, le
+validateur signale les identifiants en double et les formes vides, la mise en
+page ramène tout dans la zone, un carré est bien construit sur son côté, et le
+partage se teste sur la boucle locale : un pair sans le code ne reçoit rien, un
+code faux ne donne pas le document, et le bon code transmet le document entier.
 
 Les réglages y passent aussi, hors écran : `Jarvis.Tests/SettingsPageTests.cs`
 construit la vraie page sur un fil STA, avec une configuration et des secrets
@@ -501,7 +527,7 @@ c'est qu'afficher ou recharger les réglages n'a rien écrit.
 ..\.dotnet\dotnet.exe test Jarvis.Tests\Jarvis.Tests.csproj
 ```
 
-Les vérifications visuelles (`--snapshot`, `--board-check`, `--ui-test`…) restent
+Les vérifications visuelles (`--snapshot`, `--board-check`, `--board-json`…) restent
 à part : elles pilotent une vraie fenêtre et ne tournent pas en intégration
 continue.
 
@@ -529,8 +555,13 @@ Core/SecretStore.cs        clés d'API et jetons ENT chiffrés (DPAPI)
 Core/LlmClient.cs          Groq / OpenRouter / UnoRouter / modèle local
 Core/ChatService.cs        historique, prompt système, réponse vocale
 Core/ToolBox.cs            outils que le modèle appelle (schéma : tools.schema.json)
-Core/Board.cs              scène du tableau blanc (éléments, étapes)
-Core/BoardReader.cs        lecture de la scène décrite par le modèle, recadrage
+Core/BoardModel.cs         document du tableau (formes typées, étapes, encre)
+Core/BoardJson.cs          lecture et écriture du format .board
+Core/BoardBuilder.cs       JSON de l'outil → document validé
+Core/BoardValidator.cs     défauts du tableau (identifiants, géométrie, étapes)
+Core/BoardLayout.cs        cadrage des formes dans la zone
+Core/BoardStore.cs         tableaux enregistrés (%APPDATA%\Jarvis\tableaux)
+Core/BoardShare.cs         partage en réseau local (document complet par envoi)
 Core/Skills.cs             compétences Markdown (%APPDATA%\Jarvis\skills)
 Core/Mcp.cs                connecteurs MCP (serveurs stdio, JSON-RPC)
 Core/Voice.cs              Windows (WinRT, repli SAPI) / ElevenLabs
@@ -556,6 +587,10 @@ Ui/ReminderWindow.xaml     rappel des devoirs
 Core/RevisionStore.cs      fiches et échéances (J+1…J+30)
 Ui/EntLoginWindow.xaml     connexion WebView2
 Ui/Theme.xaml              palette et styles
+Ui/BoardWindow.cs          fenêtre du tableau (outils, lecture, fichiers)
+Ui/BoardSurface.cs         gestes : encre, déplacement, zoom, sélection
+Ui/BoardRenderer.cs        peinture d'un document (aucun état)
+Ui/BoardTemplates.cs       modèles de départ (frise, carte, organigramme)
 installer/Jarvis.iss       installateur Inno Setup
 Assets/jarvis.ico          icône (générée par tools/make-icon.ps1)
 Jarvis.Tests/              tests xunit (dotnet test)
@@ -571,6 +606,9 @@ Jarvis.Tests/              tests xunit (dotnet test)
 ./Jarvis.exe --snapshot design/ui-empty.png     # état vide
 ./Jarvis.exe --snapshot design/ui-revision.png  # révision (fiche de démo)
 ./Jarvis.exe --motion-check design/motion.txt   # rejoue toutes les animations et note « ok »
+./Jarvis.exe --board-check design/ui-board.png  # rendu PNG du tableau (Thalès)
+./Jarvis.exe --board-json figure.json out.png   # JSON de l'outil → tableau, avec contrôle
+./Jarvis.exe --share-check share.txt            # partage hôte/élève sur la boucle locale
 ./Jarvis.exe --ent-login                        # ouvre la connexion ENT directement
 ./Jarvis.exe --ent-check rapport.txt            # résumé des vraies données ENT
 ./Jarvis.exe --ent-search "Lycée ..." ent.txt   # ENT (SSO, code EMS) d'un établissement

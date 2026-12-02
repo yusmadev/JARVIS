@@ -3,126 +3,162 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              FontFamily="{StaticResource Ui}"
              Background="Transparent">
-  <Grid Margin="34,26,34,20">
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="*" />
-    </Grid.RowDefinitions>
+  <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto"
+                HorizontalScrollBarVisibility="Disabled">
+    <Grid Margin="32,26,32,28" MaxWidth="980" HorizontalAlignment="Stretch">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
 
-    <StackPanel>
-      <TextBlock Text="Révision" Style="{StaticResource PageTitle}" />
-      <Border x:Name="TitleRule" Style="{StaticResource TitleRule}" />
-      <TextBlock x:Name="Subtitle" Style="{StaticResource Caption}" Margin="0,10,0,0"
-                 Text="Les fiches reviennent à J+1, J+3, J+7, J+14, puis J+30." />
-      <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-        <Button x:Name="QuizButton" Style="{StaticResource QuietButton}" Content="Quiz oral" />
-        <TextBlock x:Name="QuizStatus" Style="{StaticResource Caption}" Margin="12,0,0,0"
-                   MaxWidth="380" VerticalAlignment="Center" TextWrapping="Wrap" Text="" />
-      </StackPanel>
-    </StackPanel>
-
-    <Grid Grid.Row="1" Margin="0,18,0,0">
-      <!-- Carte en cours -->
-      <Border x:Name="CardPanel" Background="{DynamicResource Surface}" CornerRadius="14"
-              BorderBrush="{DynamicResource Line}" BorderThickness="1" Padding="22,18"
-              VerticalAlignment="Top" Visibility="Collapsed">
-        <StackPanel>
-          <Grid>
-            <TextBlock x:Name="Counter" Style="{StaticResource Caption}" FontSize="12" />
-            <TextBlock x:Name="Subject" Style="{StaticResource Caption}" FontSize="12"
-                       HorizontalAlignment="Right" Foreground="{DynamicResource Marge}" />
-          </Grid>
-          <TextBlock x:Name="Question" FontFamily="{StaticResource UiDisplay}" FontSize="21"
-                     LineHeight="30" TextWrapping="Wrap" Foreground="{DynamicResource Ink}"
-                     Margin="0,12,0,0" />
-          <Border x:Name="AnswerBox" Visibility="Collapsed" Margin="0,14,0,0"
-                  BorderBrush="{DynamicResource Line}" BorderThickness="1,1,0,0" Padding="0,14,0,0">
-            <TextBlock x:Name="Answer" FontSize="15" LineHeight="23" TextWrapping="Wrap"
-                       Foreground="{DynamicResource Ink}" />
-          </Border>
-          <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
-            <Button x:Name="RevealButton" Style="{StaticResource QuietButton}"
-                    Content="Afficher la réponse" Click="OnReveal" />
-            <Button x:Name="AgainButton" Style="{StaticResource QuietButton}" Content="À revoir"
-                    Foreground="{DynamicResource Marge}" Margin="8,0,0,0" Visibility="Collapsed"
-                    Click="OnAgain" />
-            <Button x:Name="KnownButton" Style="{StaticResource PrimaryButton}" Content="Compris"
-                    Margin="8,0,0,0" Visibility="Collapsed" Click="OnKnown" />
-            <Button x:Name="DeleteButton" Style="{StaticResource GhostButton}" Content="Supprimer"
-                    FontFamily="{StaticResource Ui}" FontSize="11" Padding="8,3" Margin="8,0,0,0"
-                    Foreground="{DynamicResource Faint}" Click="OnDelete"
-                    AutomationProperties.Name="Supprimer la fiche" />
-            <TextBlock x:Name="GradeStatus" Style="{StaticResource Caption}" Margin="12,0,0,0"
-                       VerticalAlignment="Center" Text="" />
-          </StackPanel>
-        </StackPanel>
-      </Border>
-
-      <!-- Quiz oral : Jarvis pose la question, écoute, corrige -->
-      <Border x:Name="QuizPanel" Background="{DynamicResource Surface}" CornerRadius="14"
-              BorderBrush="{DynamicResource Line}" BorderThickness="1" Padding="22,18"
-              VerticalAlignment="Top" Visibility="Collapsed">
-        <StackPanel>
-          <Grid>
-            <TextBlock x:Name="QuizCounter" Style="{StaticResource Caption}" FontSize="12" />
-            <TextBlock x:Name="QuizSubject" Style="{StaticResource Caption}" FontSize="12"
-                       HorizontalAlignment="Right" Foreground="{DynamicResource Marge}" />
-          </Grid>
-          <TextBlock x:Name="QuizQuestion" FontFamily="{StaticResource UiDisplay}" FontSize="21"
-                     LineHeight="30" TextWrapping="Wrap" Foreground="{DynamicResource Ink}"
-                     Margin="0,12,0,0" />
-          <TextBlock x:Name="QuizFeedback" FontSize="15" LineHeight="23" TextWrapping="Wrap"
-                     Foreground="{DynamicResource Ink}" Margin="0,12,0,0" Visibility="Collapsed" />
-          <TextBox x:Name="QuizAnswer" Style="{StaticResource Field}" Margin="0,14,0,0"
-                   AutomationProperties.Name="Réponse au quiz" />
-          <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-            <Button x:Name="QuizSpeak" Style="{StaticResource QuietButton}" Content="Écouter" />
-            <Button x:Name="QuizVoice" Style="{StaticResource QuietButton}" Content="Répondre à voix haute"
-                    Margin="8,0,0,0" />
-            <Button x:Name="QuizSubmit" Style="{StaticResource PrimaryButton}" Content="Valider"
-                    Margin="8,0,0,0" />
-            <Button x:Name="QuizSkip" Style="{StaticResource QuietButton}" Content="Je ne sais pas"
-                    Margin="8,0,0,0" />
-            <Button x:Name="QuizNext" Style="{StaticResource PrimaryButton}" Content="Question suivante"
-                    Margin="8,0,0,0" Visibility="Collapsed" />
-            <Button x:Name="QuizStop" Style="{StaticResource QuietButton}" Content="Arrêter"
-                    Margin="8,0,0,0" />
-          </StackPanel>
-        </StackPanel>
-      </Border>
-
-      <StackPanel x:Name="EmptyPanel" VerticalAlignment="Center" HorizontalAlignment="Center"
-                  MaxWidth="380" Visibility="Collapsed">
-        <TextBlock Text="Rien à réviser aujourd'hui." FontFamily="{StaticResource UiDisplay}"
-                   FontSize="22" Foreground="{DynamicResource Ink}" HorizontalAlignment="Center" />
-        <TextBlock Style="{StaticResource Caption}" TextAlignment="Center" Margin="0,8,0,0"
-                   Text="Demande une explication dans la discussion, puis appuie sur « Fiche » sous la réponse." />
+      <StackPanel>
+        <TextBlock Text="Révision" Style="{StaticResource PageTitle}" />
+        <Border x:Name="TitleRule" Style="{StaticResource TitleRule}" />
+        <TextBlock x:Name="Subtitle" Style="{StaticResource Caption}" Margin="0,10,0,0"
+                   Text="Une fiche à la fois, à revoir après 1, 3, 7, 14 puis 30 jours." />
+        <TextBlock x:Name="QuizStatus" Style="{StaticResource Caption}" Margin="0,4,0,0"
+                   MaxWidth="620" HorizontalAlignment="Left" Text="" />
       </StackPanel>
 
-      <!-- Nouvelle fiche -->
-      <Border VerticalAlignment="Bottom" Background="{DynamicResource Bg}"
-              BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,14,0,0"
-              x:Name="AddPanel">
-        <StackPanel>
-          <TextBlock Text="Nouvelle fiche" Style="{StaticResource SectionTitle}" />
-          <Grid>
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="12" />
-              <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <TextBox x:Name="NewQuestion" Style="{StaticResource Field}"
-                     AutomationProperties.Name="Question de la fiche" />
-            <TextBox x:Name="NewAnswer" Grid.Column="2" Style="{StaticResource Field}"
-                     AutomationProperties.Name="Réponse de la fiche" />
-          </Grid>
-          <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-            <Button Style="{StaticResource PrimaryButton}" Content="Ajouter la fiche" Click="OnAdd" />
-            <TextBlock x:Name="AddStatus" Style="{StaticResource Caption}" Margin="12,0,0,0"
-                       VerticalAlignment="Center" Text="Question à gauche, réponse à droite." />
+      <StackPanel Grid.Row="1" Margin="0,18,0,0">
+        <!-- Carte en cours -->
+        <Border x:Name="CardPanel" Style="{StaticResource Card}" Padding="22,20"
+                VerticalAlignment="Top" Visibility="Collapsed">
+          <StackPanel>
+            <Grid>
+              <Border x:Name="SubjectChip" Background="{DynamicResource AccentSoft}"
+                      CornerRadius="6" Padding="8,2" HorizontalAlignment="Left">
+                <TextBlock x:Name="Subject" FontSize="12" FontWeight="SemiBold"
+                           Foreground="{DynamicResource Accent}" />
+              </Border>
+              <TextBlock x:Name="Counter" Style="{StaticResource Caption}" FontSize="12"
+                         HorizontalAlignment="Right" VerticalAlignment="Center" />
+            </Grid>
+            <TextBlock x:Name="Question" FontFamily="{StaticResource Display}" FontSize="21"
+                       FontWeight="SemiBold" LineHeight="29" TextWrapping="Wrap"
+                       Foreground="{DynamicResource Ink}" Margin="0,14,0,0" />
+            <Border x:Name="AnswerBox" Visibility="Collapsed" Margin="0,16,0,0"
+                    BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0" Padding="16,0,0,0">
+              <TextBlock x:Name="Answer" FontFamily="{StaticResource Ui}" FontSize="14.5"
+                         LineHeight="22" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
+            </Border>
+
+            <Grid Margin="0,20,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <StackPanel Grid.Column="0" Orientation="Horizontal">
+                <Button x:Name="RevealButton" Style="{StaticResource PrimaryButton}"
+                        Content="Afficher la réponse" Click="OnReveal" />
+                <Button x:Name="AgainButton" Style="{StaticResource SecondaryButton}" Content="À revoir"
+                        Margin="8,0,0,0" Visibility="Collapsed" Click="OnAgain" />
+                <Button x:Name="KnownButton" Style="{StaticResource PrimaryButton}" Content="Compris"
+                        Margin="8,0,0,0" Visibility="Collapsed" Click="OnKnown" />
+                <!-- Le quiz oral est une action de la fiche, pas un bouton isolé. -->
+                <Button x:Name="QuizButton" Style="{StaticResource SecondaryButton}" Content="Quiz oral"
+                        Margin="8,0,0,0" />
+              </StackPanel>
+              <Button x:Name="DeleteButton" Grid.Column="2" Style="{StaticResource DestructiveButton}"
+                      Content="Supprimer" Margin="28,0,0,0" Click="OnDelete"
+                      AutomationProperties.Name="Supprimer la fiche" />
+            </Grid>
+
+            <!-- Après un verdict : le délai en clair, puis la fiche suivante. -->
+            <StackPanel x:Name="NextPanel" Orientation="Horizontal" Visibility="Collapsed"
+                        Margin="0,16,0,0">
+              <TextBlock x:Name="GradeStatus" Style="{StaticResource Caption}"
+                         VerticalAlignment="Center" Text="" />
+              <Button x:Name="NextButton" Style="{StaticResource SecondaryButton}"
+                      Content="Fiche suivante" Margin="14,0,0,0" Click="OnNextCard" />
+            </StackPanel>
           </StackPanel>
+        </Border>
+
+        <!-- Quiz oral : Jarvis pose la question, écoute, corrige -->
+        <Border x:Name="QuizPanel" Style="{StaticResource Card}" Padding="22,20"
+                VerticalAlignment="Top" Visibility="Collapsed">
+          <StackPanel>
+            <Grid>
+              <TextBlock x:Name="QuizCounter" Style="{StaticResource Caption}" FontSize="12" />
+              <TextBlock x:Name="QuizSubject" Style="{StaticResource Caption}" FontSize="12"
+                         HorizontalAlignment="Right" Foreground="{DynamicResource Accent}" />
+            </Grid>
+            <TextBlock x:Name="QuizQuestion" FontFamily="{StaticResource Display}" FontSize="21"
+                       FontWeight="SemiBold" LineHeight="29" TextWrapping="Wrap"
+                       Foreground="{DynamicResource Ink}" Margin="0,12,0,0" />
+            <TextBlock x:Name="QuizFeedback" FontFamily="{StaticResource Ui}" FontSize="14.5"
+                       LineHeight="22" TextWrapping="Wrap" Foreground="{DynamicResource Ink}"
+                       Margin="0,12,0,0" Visibility="Collapsed" />
+            <TextBox x:Name="QuizAnswer" Style="{StaticResource Field}" Margin="0,14,0,0"
+                     AutomationProperties.Name="Réponse au quiz" />
+            <WrapPanel Margin="0,14,0,0">
+              <Button x:Name="QuizSpeak" Style="{StaticResource SecondaryButton}" Content="Écouter" />
+              <Button x:Name="QuizVoice" Style="{StaticResource SecondaryButton}"
+                      Content="Répondre à voix haute" Margin="8,0,0,0" />
+              <Button x:Name="QuizSubmit" Style="{StaticResource PrimaryButton}" Content="Valider"
+                      Margin="8,0,0,0" />
+              <Button x:Name="QuizSkip" Style="{StaticResource SecondaryButton}"
+                      Content="Je ne sais pas" Margin="8,0,0,0" />
+              <Button x:Name="QuizNext" Style="{StaticResource PrimaryButton}"
+                      Content="Question suivante" Margin="8,0,0,0" Visibility="Collapsed" />
+              <Button x:Name="QuizStop" Style="{StaticResource DestructiveButton}" Content="Arrêter"
+                      Margin="8,0,0,0" />
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+
+        <StackPanel x:Name="EmptyPanel" VerticalAlignment="Center" HorizontalAlignment="Center"
+                    MaxWidth="420" Margin="0,40,0,0" Visibility="Collapsed">
+          <TextBlock Text="Rien à réviser aujourd'hui." FontFamily="{StaticResource Display}"
+                     FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"
+                     HorizontalAlignment="Center" />
+          <TextBlock Style="{StaticResource Caption}" TextAlignment="Center" Margin="0,8,0,0"
+                     Text="Demande une explication dans la discussion, puis « Créer une fiche » sous la réponse." />
         </StackPanel>
-      </Border>
+
+        <!-- Nouvelle fiche : juste sous la carte, pas au bas de la page. -->
+        <Border x:Name="AddPanel" Style="{StaticResource Card}" Padding="20" Margin="0,16,0,0">
+          <StackPanel>
+            <TextBlock Text="Nouvelle fiche" Style="{StaticResource SectionTitle}" Margin="0,0,0,12" />
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="14" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <StackPanel>
+                <TextBlock Text="Question" Style="{StaticResource FieldLabel}" />
+                <Grid>
+                  <TextBox x:Name="NewQuestion" Style="{StaticResource Field}"
+                           AutomationProperties.Name="Question de la fiche"
+                           TextChanged="OnQuestionChanged" />
+                  <TextBlock x:Name="NewQuestionHint" Text="Ex. : Que dit le théorème de Thalès ?"
+                             FontSize="14" Foreground="{DynamicResource Muted}" Margin="13,0,0,0"
+                             VerticalAlignment="Center" IsHitTestVisible="False" />
+                </Grid>
+              </StackPanel>
+              <StackPanel Grid.Column="2">
+                <TextBlock Text="Réponse" Style="{StaticResource FieldLabel}" />
+                <Grid>
+                  <TextBox x:Name="NewAnswer" Style="{StaticResource Field}"
+                           AutomationProperties.Name="Réponse de la fiche"
+                           TextChanged="OnAnswerChanged" />
+                  <TextBlock x:Name="NewAnswerHint" Text="Ex. : Les rapports des côtés sont égaux…"
+                             FontSize="14" Foreground="{DynamicResource Muted}" Margin="13,0,0,0"
+                             VerticalAlignment="Center" IsHitTestVisible="False" />
+                </Grid>
+              </StackPanel>
+            </Grid>
+            <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+              <Button Style="{StaticResource PrimaryButton}" Content="Ajouter la fiche" Click="OnAdd" />
+              <TextBlock x:Name="AddStatus" Style="{StaticResource Caption}" Margin="14,0,0,0"
+                         VerticalAlignment="Center" Text="" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </StackPanel>
     </Grid>
-  </Grid>
+  </ScrollViewer>
 </UserControl>

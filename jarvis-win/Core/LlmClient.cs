@@ -128,7 +128,20 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
     /// <summary>Début de la dernière réponse d'outil, pour comprendre un refus (diagnostic).</summary>
     public string LastToolRaw { get; private set; } = "";
 
-    public bool HasAnyKey => config.Llm.Order.Any(secrets.Has) || config.Llm.Order.Contains("ollama");
+    /// <summary>
+    /// Une clé, ou un Ollama réellement en écoute. Compter « ollama » dans la
+    /// liste ne suffisait pas : Ollama éteint, l'indicateur annonçait quand même
+    /// un fournisseur prêt.
+    /// </summary>
+    public bool HasAnyKey
+    {
+        get
+        {
+            Ollama.Kick();
+            return config.Llm.Order.Any(secrets.Has) ||
+                   (config.Llm.Order.Contains("ollama") && Ollama.Running);
+        }
+    }
 
     /// <summary>Le modèle local n'a pas de clé : il suffit qu'il tourne.</summary>
     private string KeyFor(string name) => name == "ollama" ? "local" : secrets.Get(name);
@@ -141,6 +154,40 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
     /// ceux qui viennent d'échouer. Si tout le monde est en quarantaine, on
     /// retente celui dont le délai expire le plus tôt plutôt que de bloquer.
     /// </summary>
+    /// <summary>Le texte affiché quand aucune clé n'existe : une seule source.</summary>
+    private const string NoKeyMessage =
+        "Aucune clé d'API configurée. Le plus simple : Réglages → Clés, puis " +
+        "« Installer le modèle local » (aucune clé, aucun compte). Sinon, une clé Groq " +
+        "gratuite suffit pour le texte et la dictée.";
+
+    /// <summary>
+    /// La durée de mise à l'écart d'un fournisseur. Le quota gratuit d'OpenRouter
+    /// ne se recharge qu'à minuit Pacifique : le retenter toutes les 15 minutes
+    /// ferait échouer chaque message avant de basculer sur un autre fournisseur.
+    /// </summary>
+    private static TimeSpan? CooldownFor(string name, Exception ex) =>
+        name == "openrouter" && LlmErrors.IsFreeDailyLimit(ex.Message)
+            ? LlmErrors.UntilPacificMidnight()
+            : (ex as LlmException)?.RetryAfter;
+
+    /// <summary>
+    /// Ce que l'élève lit quand plus rien ne répond. Un quota gratuit épuisé a
+    /// droit à sa propre explication : « tous les fournisseurs ont échoué » suivi
+    /// du JSON anglais d'OpenRouter ne dit rien à un lycéen.
+    /// </summary>
+    private static string Summarize(List<string> failures)
+    {
+        if (failures.Count == 0)
+        {
+            return NoKeyMessage;
+        }
+        if (failures.Any(failure => LlmErrors.IsFreeDailyLimit(failure)))
+        {
+            return LlmErrors.OpenRouterDailyLimit;
+        }
+        return "Tous les fournisseurs ont échoué.\n" + string.Join("\n", failures);
+    }
+
     private List<(string Name, string Key)> Candidates(string? prefer = null)
     {
         var all = new List<(string Name, string Key)>();
@@ -198,7 +245,9 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
                 return LlmHealth.LabelOf(name) + " · prêt";
             }
         }
-        return config.Llm.Order.Contains("ollama") ? "Modèle local · prêt" : ProviderLabel;
+        return config.Llm.Order.Contains("ollama") && Ollama.Running
+            ? "Modèle local · prêt"
+            : "aucune clé d'API";
     }
 
     public async Task<string> CompleteAsync(IReadOnlyList<ChatMessage> history, string systemPrompt,
@@ -223,14 +272,12 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
                 {
                     throw;
                 }
-                LlmHealth.Fail(name, ex.Message, (ex as LlmException)?.RetryAfter);
+                LlmHealth.Fail(name, ex.Message, CooldownFor(name, ex));
                 failures.Add($"{name} : {ex.Message}");
             }
         }
 
-        throw new LlmException(failures.Count == 0
-            ? "Aucune clé d'API configurée. Ajoute-en une dans les réglages."
-            : "Tous les fournisseurs ont échoué.\n" + string.Join("\n", failures));
+        throw new LlmException(Summarize(failures));
     }
 
     /// <summary>
@@ -272,11 +319,15 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
                     LlmHealth.Ok(name);
                     return received.ToString().Trim();
                 }
-                LlmHealth.Fail(name, ex.Message, (ex as LlmException)?.RetryAfter);
+                LlmHealth.Fail(name, ex.Message, CooldownFor(name, ex));
 
                 // Limite de débit : le fournisseur indique combien de temps attendre.
-                // Rien n'a encore été affiché, une seule reprise suffit.
-                if (ex is LlmException { RetryAfter: { } wait } && wait <= TimeSpan.FromSeconds(10))
+                // Rien n'a encore été affiché, une seule reprise suffit. Un quota
+                // journalier épuisé n'est pas une limite de débit : le réessayer
+                // tout de suite ne peut pas réussir.
+                if (ex is LlmException { RetryAfter: { } wait } &&
+                    wait <= TimeSpan.FromSeconds(10) &&
+                    !LlmErrors.IsFreeDailyLimit(ex.Message))
                 {
                     await Task.Delay(wait + TimeSpan.FromMilliseconds(250), token);
                     try
@@ -299,7 +350,7 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
                             LlmHealth.Ok(name);
                             return received.ToString().Trim();
                         }
-                        LlmHealth.Fail(name, second.Message, (second as LlmException)?.RetryAfter);
+                        LlmHealth.Fail(name, second.Message, CooldownFor(name, second));
                         failures.Add($"{name} : {second.Message}");
                         continue;
                     }
@@ -308,9 +359,7 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
             }
         }
 
-        throw new LlmException(failures.Count == 0
-            ? "Aucune clé d'API configurée. Ajoute-en une dans les réglages."
-            : "Tous les fournisseurs ont échoué.\n" + string.Join("\n", failures));
+        throw new LlmException(Summarize(failures));
     }
 
     /// <summary>Envoie le tour au fournisseur, avec le modèle vérifié si celui enregistré a disparu.</summary>
@@ -660,9 +709,10 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
     public static string DefaultModel(string provider) => provider switch
     {
         "groq" => "openai/gpt-oss-120b",
-        // Offres gratuites : Cerebras et Mistral ouvrent un quota mensuel
-        // généreux, Gemini un quota quotidien — trois secours de plus avant
-        // que la cascade ne tombe sur le modèle local.
+        // OpenRouter ouvre un quota gratuit par compte, obtenu en un clic ;
+        // Groq et Mistral servent de secours quand ce quota est épuisé. Les
+        // branches Cerebras et Gemini restent pour une configuration payante
+        // écrite à la main, hors cascade par défaut.
         "cerebras" => "gpt-oss-120b",
         "mistral" => "mistral-small-latest",
         "gemini" => "gemini-2.5-flash",

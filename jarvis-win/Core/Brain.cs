@@ -14,7 +14,27 @@ public sealed class Brain(EntService ent, MoodleClient moodle)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    public string Root { get; } = Path.Combine(AppConfig.Folder, "vault");
+    /// <summary>
+    /// Le coffre de notes. Par défaut Documents\Jarvis, visible par l'élève ;
+    /// un coffre déjà créé dans les données de l'application y reste, pour ne
+    /// pas perdre les notes d'une version précédente (et les tests, qui vivent
+    /// dans un dossier temporaire, n'écrivent jamais dans Documents).
+    /// </summary>
+    public string Root { get; } = NotesFolder();
+
+    private static string NotesFolder()
+    {
+        string legacy = Path.Combine(AppConfig.Folder, "vault");
+        if (Directory.Exists(legacy) ||
+            !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("JARVIS_DATA_DIR")))
+        {
+            return legacy;
+        }
+        string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        return string.IsNullOrWhiteSpace(documents)
+            ? legacy
+            : Path.Combine(documents, "Jarvis");
+    }
 
     public DateTime? LastSync { get; private set; }
 

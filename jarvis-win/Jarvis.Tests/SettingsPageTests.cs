@@ -181,10 +181,10 @@ public sealed class SettingsPageTests
 
             Assert.Equal(72, probe.Config.Ui.OrbSize);
             Assert.Equal(1, probe.Appearances);
-            // Le curseur donne la place disponible, la boule en occupe 84 % : le
-            // libellé annonce le diamètre réellement dessiné (72 → 60 px).
-            Assert.Equal($"Taille  {OrbView.VisibleDiameter(72):0} px",
-                SettingsProbe.Find<TextBlock>(page, "SizeLabel").Text);
+            // Le curseur donne la place disponible, la boule en occupe 84 % : la
+            // valeur annonce le diamètre réellement dessiné (72 → 60 px).
+            Assert.Equal($"{OrbView.VisibleDiameter(72):0} px",
+                SettingsProbe.Find<TextBlock>(page, "SizeValue").Text);
             Assert.True(probe.ConfigWritten);
         });
     }
@@ -220,7 +220,15 @@ public sealed class SettingsPageTests
 
             SettingsProbe.Find<Slider>(page, "RateSlider").Value = 3;
             Assert.Equal(3, probe.Config.Voice.Rate);
-            Assert.Equal("Débit  +3", SettingsProbe.Find<TextBlock>(page, "RateLabel").Text);
+            Assert.Equal("Rapide · 1,5×", SettingsProbe.Find<TextBlock>(page, "RateValue").Text);
+            // Le message de confidentialité suit le moteur : ici les voix
+            // naturelles (Microsoft), seules à envoyer le texte.
+            Assert.Contains("Microsoft", SettingsProbe.Find<TextBlock>(page, "VoicePrivacy").Text);
+
+            // Kokoro lit hors ligne : le message ne doit plus parler d'envoi.
+            SettingsProbe.Find<ComboBox>(page, "EngineBox").SelectedIndex = 3;
+            Assert.DoesNotContain("Microsoft", SettingsProbe.Find<TextBlock>(page, "VoicePrivacy").Text);
+            Assert.Contains("cet ordinateur", SettingsProbe.Find<TextBlock>(page, "VoicePrivacy").Text);
 
             var barge = SettingsProbe.Find<Slider>(page, "BargeSlider");
             barge.Value = 1.7;

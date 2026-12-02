@@ -17,7 +17,8 @@ internal sealed class MemorySection(SettingsPage page, SettingsContext context)
         page.BrainOpen.Click += (_, _) => Open(context.Brain.Root, page.BrainStatus);
 
         var skills = new Skills();
-        page.SkillsPath.Text = $"{skills.All.Count} compétence(s) — {Skills.Folder}";
+        int count = skills.All.Count;
+        page.SkillsPath.Text = $"{count} compétence{(count > 1 ? "s" : "")} — {Skills.Folder}";
         page.SkillsOpen.Click += (_, _) => Open(Skills.Folder, page.ConnectorStatus);
         page.McpOpen.Click += (_, _) => OpenConfig();
         page.McpTest.Click += async (_, _) => await TestConnectorsAsync();

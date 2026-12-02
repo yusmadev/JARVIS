@@ -1,58 +1,57 @@
+using System;
+using System.Windows;
 using System.Windows.Media;
 
 namespace Jarvis.Ui;
 
 /// <summary>
-/// Couleurs des matières : le stylo du classeur. Chaque matière a un bord
-/// franc et une teinte pâle ; le texte est le bord mélangé à 70 % de noir.
+/// Couleurs des matières. Les valeurs vivent dans les dictionnaires de thème
+/// (SubjMaths…) : une matière garde la même couleur sur le cahier de textes,
+/// l'emploi du temps et les fiches, en clair comme en sombre.
 /// </summary>
 internal static class SubjectPalette
 {
-    private static readonly (string Key, Color Border, Color Tint)[] Colors =
+    private static readonly (string Key, string Token)[] Colors =
     [
-        ("math", Color.FromRgb(0x2F, 0x6F, 0xD6), Color.FromRgb(0xDD, 0xE9, 0xFB)),
-        ("fran", Color.FromRgb(0xD8, 0x45, 0x6B), Color.FromRgb(0xFB, 0xE0, 0xE7)),
-        ("angl", Color.FromRgb(0x13, 0x9A, 0x9A), Color.FromRgb(0xD9, 0xF1, 0xF0)),
-        ("hggsp", Color.FromRgb(0xD9, 0x73, 0x1A), Color.FromRgb(0xFC, 0xE6, 0xD2)),
-        ("hist", Color.FromRgb(0xD9, 0x73, 0x1A), Color.FromRgb(0xFC, 0xE6, 0xD2)),
-        ("ses", Color.FromRgb(0x2E, 0x8B, 0x4F), Color.FromRgb(0xDC, 0xF0, 0xE1)),
-        ("espagn", Color.FromRgb(0xB8, 0x96, 0x0B), Color.FromRgb(0xFB, 0xF0, 0xBF)),
-        ("ens", Color.FromRgb(0x6E, 0x8F, 0x14), Color.FromRgb(0xE9, 0xF1, 0xCC)),
-        ("scien", Color.FromRgb(0x6E, 0x8F, 0x14), Color.FromRgb(0xE9, 0xF1, 0xCC)),
-        ("eps", Color.FromRgb(0x5B, 0x70, 0x83), Color.FromRgb(0xE4, 0xE9, 0xEE)),
-        ("emc", Color.FromRgb(0x8A, 0x6A, 0x4B), Color.FromRgb(0xEF, 0xE6, 0xDC)),
+        ("math", "Maths"),
+        ("fran", "French"),
+        ("angl", "English"),
+        ("espagn", "Spanish"),
+        ("hisp", "Spanish"),
+        ("hist", "History"),
+        ("hggsp", "History"),
+        ("geo", "History"),
+        ("svt", "Biology"),
+        ("scien", "Biology"),
+        ("ens", "Biology"),
+        ("eps", "Sport"),
+        ("musi", "Music"),
+        ("emc", "History"),
+        ("philo", "French"),
+        ("ses", "Biology"),
     ];
 
-    public static (Color Border, Color Tint) Lookup(string? subject)
+    /// <summary>Le jeton de thème d'une matière (« Maths », « History »…).</summary>
+    public static string TokenOf(string? subject)
     {
         string text = (subject ?? string.Empty).ToLowerInvariant();
-        foreach (var entry in Colors)
+        foreach ((string key, string token) in Colors)
         {
-            if (text.Contains(entry.Key, StringComparison.Ordinal))
+            if (text.Contains(key, StringComparison.Ordinal))
             {
-                return (entry.Border, entry.Tint);
+                return token;
             }
         }
-        return (Color.FromRgb(0x8A, 0x6A, 0x4B), Color.FromRgb(0xEF, 0xE6, 0xDC));
+        return "Music";
     }
 
-    public static Brush Border(string? subject) => Frozen(Lookup(subject).Border);
+    public static Brush Tint(string? subject) => Resource("Subj" + TokenOf(subject));
 
-    public static Brush Tint(string? subject) => Frozen(Lookup(subject).Tint);
+    public static Brush Border(string? subject) => Resource("Subj" + TokenOf(subject) + "Ink");
 
-    public static Brush Text(string? subject)
-    {
-        Color border = Lookup(subject).Border;
-        return Frozen(Color.FromRgb(
-            (byte)(border.R * 0.3),
-            (byte)(border.G * 0.3),
-            (byte)(border.B * 0.3)));
-    }
+    /// <summary>Le texte d'une pastille : l'encre foncée de sa matière.</summary>
+    public static Brush Text(string? subject) => Resource("Subj" + TokenOf(subject) + "Ink");
 
-    private static Brush Frozen(Color color)
-    {
-        var brush = new SolidColorBrush(color);
-        brush.Freeze();
-        return brush;
-    }
+    private static Brush Resource(string key) =>
+        Application.Current?.TryFindResource(key) as Brush ?? Brushes.Gray;
 }

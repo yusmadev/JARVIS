@@ -12,6 +12,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -79,10 +80,12 @@ public partial class App
 		void Command(string name, int arity, Action<string[]> run) => commands[name] = (arity, run);
 
 		Command("--snapshot", 1, args => Snapshot(args[1]));
+		Command("--icon", 1, args => RunIcon(args[1], args.Length > 2 ? int.Parse(args[2]) : 256));
 		Command("--motion-check", 1, args => RunMotionCheck(args[1]));
 		Command("--ent-search", 2, args => RunEntSearchAsync(args[1], args[2]));
 		Command("--ent-check", 1, args => RunEntCheckAsync(args[1]));
 		Command("--voice-render", 2, args => RunVoiceRenderAsync(args[1], args[2]));
+		Command("--kokoro-check", 1, args => RunKokoroCheckAsync(args[1]));
 		Command("--computer-check", 3, args => RunComputerCheckAsync(args[1], args[2], args[3]));
 		Command("--ui-test", 1, args => RunUiTestAsync(args[1]));
 		Command("--llm-check", 1, args => RunLlmCheckAsync(args[1]));
@@ -102,8 +105,6 @@ public partial class App
 		Command("--board-chat-check", 2, args => RunBoardChatCheckAsync(args[1], string.Join(' ', args.Skip(2))));
 		Command("--template-check", 2, args => RunTemplateCheckAsync(args[1], args[2]));
 		Command("--share-check", 1, args => RunShareCheckAsync(args[1]));
-		Command("--ui-check", 1, args => RunUiCheckAsync(args[1]));
-		Command("--share-instance", 2, args => RunShareInstanceAsync(args[1], args[2]));
 		Command("--export-check", 1, args => RunExportCheckAsync(args[1]));
 		Command("--homework-match-check", 2, args => RunHomeworkMatchCheckAsync(args[1], string.Join(' ', args.Skip(2))));
 		Command("--homework-write-check", 1, args => RunHomeworkWriteCheckAsync(args[1]));
@@ -279,14 +280,7 @@ public partial class App
 		{
 			report = "Erreur : " + ex.Message;
 		}
-		try
-		{
-			File.WriteAllText(path + ".txt", report);
-		}
-		catch (Exception ex) when ((ex is IOException || ex is UnauthorizedAccessException) ? true : false)
-		{
-		}
-		Application.Current.Shutdown();
+		Finish(path, report);
 	}
 
 	private async void RunEdgeRenderAsync(string text, string path)
@@ -302,14 +296,49 @@ public partial class App
 		{
 			report = "Erreur : " + ex.Message + "\n\n" + EdgeTts.LastRequest;
 		}
+		Finish(path, report);
+	}
+
+	/// <summary>
+	/// Les contrôles de voix écrivent un WAV, puis leur rapport à côté, et
+	/// ferment : seule la synthèse change de l'un à l'autre.
+	/// </summary>
+	private static void Finish(string path, string report)
+	{
 		try
 		{
 			File.WriteAllText(path + ".txt", report);
 		}
-		catch (Exception ex) when ((ex is IOException || ex is UnauthorizedAccessException) ? true : false)
+		catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
 		{
 		}
 		Application.Current.Shutdown();
+	}
+
+	/// <summary>
+	/// La voix locale, sans passer par la fenêtre : dit si le modèle et le
+	/// fichier de voix sont là, puis écrit un vrai WAV. C'est le contrôle qui
+	/// manquait quand Kokoro retombait en silence sur la voix Windows.
+	/// </summary>
+	private async void RunKokoroCheckAsync(string path)
+	{
+		var report = new StringBuilder();
+		try
+		{
+			report.AppendLine("modèle : " + (KokoroTts.Installed ? "présent" : "absent"));
+			report.AppendLine("voix : " + (File.Exists(KokoroTts.VoicePath) ? KokoroTts.VoicePath : "absente"));
+			string wav = await KokoroTts.RenderFileAsync(
+				"Bonjour, je suis Jarvis. Ceci est un essai de la voix locale.");
+			File.Copy(wav, path, overwrite: true);
+			long size = new FileInfo(path).Length;
+			report.AppendLine("fichier : " + size + " octets");
+			report.AppendLine(size > 44000 ? "OK" : "ÉCHEC : audio vide");
+		}
+		catch (Exception ex)
+		{
+			report.AppendLine("échec : " + ex.GetType().Name + " — " + ex.Message);
+		}
+		Finish(path, report.ToString());
 	}
 
 	private async void RunComputerCheckAsync(string tool, string arguments, string path)
@@ -1202,11 +1231,262 @@ public partial class App
 		Application.Current.Shutdown();
 	}
 
+	/// <summary>
+	/// Rend l'icône de Jarvis : la boule au repos, sur fond transparent, à la
+	/// taille demandée. tools/make-icon.ps1 s'en sert pour le PNG de l'interface
+	/// et pour l'ICO multi-tailles : la marque de Windows est la boule, pas un
+	/// logo séparé qui finit par diverger.
+	/// </summary>
+	private static void RunIcon(string path, int size)
+	{
+		size = Math.Clamp(size, 16, 1024);
+		// Sous 32 px, l'icône est un disque uni avec les yeux : le grain
+		// mangeait le visage dans la barre des tâches.
+		OrbView.NoGrain = size < 32;
+		OrbView.Still = true;
+		OrbView orb = new OrbView { Width = size, Height = size };
+		orb.Measure(new Size(size, size));
+		orb.Arrange(new Rect(0, 0, size, size));
+		orb.UpdateLayout();
+		RenderTargetBitmap bitmap = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
+		bitmap.Render(orb);
+		PngBitmapEncoder encoder = new PngBitmapEncoder();
+		encoder.Frames.Add(BitmapFrame.Create(bitmap));
+		using (FileStream stream = File.Create(path))
+		{
+			encoder.Save(stream);
+		}
+		Application.Current.Shutdown();
+	}
+
+	/// <summary>
+	/// Capture un menu ouvert : contexte de la boule, menu « Modèle » d'un
+	/// tableau, ou liste déroulante des réglages. Le menu est un Popup, hors de
+	/// l'arbre de la fenêtre : on rend les deux puis on les compose à leur
+	/// position réelle à l'écran.
+	/// </summary>
+	private static async void CaptureMenu(string path, string fileName)
+	{
+		AppConfig config = AppConfig.Load();
+		App.ApplyLook(config);
+		SecretStore secrets = new SecretStore();
+		if (fileName.Contains("boule", StringComparison.OrdinalIgnoreCase))
+		{
+			OrbWindow orb = new OrbWindow(config, () =>
+			{
+			}, () =>
+			{
+			}, () =>
+			{
+			}, () =>
+			{
+			}, (bool _) =>
+			{
+			});
+			orb.Show();
+			await Task.Delay(500);
+			ContextMenu? menu = orb.Root.ContextMenu;
+			if (menu is not null)
+			{
+				menu.PlacementTarget = orb.Root;
+				menu.Placement = PlacementMode.Right;
+				menu.IsOpen = true;
+				await Task.Delay(600);
+				menu.UpdateLayout();
+				SavePngWithPopup(orb.Root, menu, path);
+				menu.IsOpen = false;
+			}
+			orb.Close();
+		}
+		else if (fileName.Contains("tableau", StringComparison.OrdinalIgnoreCase))
+		{
+			BoardWindow board = new BoardWindow();
+			board.Show();
+			board.ShowDocument(ThalesDocument());
+			await Task.Delay(700);
+			Button? button = FindDescendant<Button>(board, (Button b) => b.Content as string == "Modèle");
+			ContextMenu? menu = button?.ContextMenu;
+			if (button is not null && menu is not null)
+			{
+				menu.PlacementTarget = button;
+				menu.Placement = PlacementMode.Bottom;
+				menu.IsOpen = true;
+				await Task.Delay(400);
+				SavePngWithPopup(board, menu, path);
+				menu.IsOpen = false;
+			}
+			else
+			{
+				SavePng(board, path);
+			}
+			board.Close();
+		}
+		else
+		{
+			Voice voice = new Voice(config, secrets);
+			ChatService chat = new ChatService(config, secrets, voice);
+			EntService ent = new EntService(config, secrets);
+			MainWindow window = new MainWindow(config, secrets, voice, chat, new RevisionStore(), ent, () =>
+			{
+			}, () =>
+			{
+			}, () =>
+			{
+			}, (uint _, uint __) => true);
+			window.Show();
+			window.PreviewSettingsProfil();
+			await Task.Delay(600);
+			ComboBox? combo = FindDescendant<ComboBox>(window, (ComboBox c) => c.Name == "ToneBox");
+			if (combo is not null)
+			{
+				combo.IsDropDownOpen = true;
+				await Task.Delay(500);
+				Popup? popup = combo.Template.FindName("PART_Popup", combo) as Popup;
+				if (popup?.Child is FrameworkElement child)
+				{
+					SavePngWithPopup(window, child, path);
+				}
+				combo.IsDropDownOpen = false;
+			}
+			window.Close();
+		}
+		Application.Current.Shutdown();
+	}
+
+	/// <summary>Fenêtre de premier lancement (« Bienvenue dans Jarvis »).</summary>
+	private static async void CaptureWelcome(string path)
+	{
+		AppConfig config = AppConfig.Load();
+		App.ApplyLook(config);
+		SecretStore secrets = new SecretStore();
+		EntService ent = new EntService(config, secrets);
+		SetupWindow window = new SetupWindow(config, secrets, ent, () =>
+		{
+		}, () =>
+		{
+		});
+		window.Show();
+		await Task.Delay(500);
+		SavePng(window, path);
+		window.Close();
+		Application.Current.Shutdown();
+	}
+
+	/// <summary>Fenêtre « Présentation de Jarvis » (Réglages → Avancé).</summary>
+	private static async void CapturePresentation(string path)
+	{
+		AppConfig config = AppConfig.Load();
+		App.ApplyLook(config);
+		SecretStore secrets = new SecretStore();
+		PresentationWindow window = new PresentationWindow(config, secrets);
+		window.Show();
+		await Task.Delay(500);
+		SavePng(window, path);
+		window.Close();
+		Application.Current.Shutdown();
+	}
+
+	/// <summary>Rend un élément hors écran au facteur DPI demandé.</summary>
+	private static RenderTargetBitmap RenderAt(FrameworkElement element, double scale)
+	{
+		int width = Math.Max(1, (int)Math.Round(element.ActualWidth * scale));
+		int height = Math.Max(1, (int)Math.Round(element.ActualHeight * scale));
+		RenderTargetBitmap bitmap = new RenderTargetBitmap(width, height, 96.0 * scale, 96.0 * scale,
+			PixelFormats.Pbgra32);
+		bitmap.Render(element);
+		return bitmap;
+	}
+
+	/// <summary>Fenêtre + popup, composés à leur position réelle.</summary>
+	private static void SavePngWithPopup(FrameworkElement root, FrameworkElement popup, string path)
+	{
+		RenderTargetBitmap rootBitmap = RenderAt(root, VisualTreeHelper.GetDpi(root).DpiScaleX);
+		// Un popup vit dans sa propre fenêtre : le rendre directement décalait
+		// son contenu hors cadre. VisualBrush le prend à sa taille, sans offset.
+		var popupVisual = new DrawingVisual();
+		using (DrawingContext dc = popupVisual.RenderOpen())
+		{
+			dc.DrawRectangle(new VisualBrush(popup), null,
+				new Rect(0, 0, popup.ActualWidth, popup.ActualHeight));
+		}
+		var popupBitmap = new RenderTargetBitmap(
+			Math.Max(1, (int)Math.Round(popup.ActualWidth * VisualTreeHelper.GetDpi(popup).DpiScaleX)),
+			Math.Max(1, (int)Math.Round(popup.ActualHeight * VisualTreeHelper.GetDpi(popup).DpiScaleX)),
+			96.0 * VisualTreeHelper.GetDpi(popup).DpiScaleX, 96.0 * VisualTreeHelper.GetDpi(popup).DpiScaleX,
+			PixelFormats.Pbgra32);
+		popupBitmap.Render(popupVisual);
+		Point rootOrigin = root.PointToScreen(new Point(0, 0));
+		Point popupOrigin = popup.PointToScreen(new Point(0, 0));
+		double offsetX = popupOrigin.X - rootOrigin.X;
+		double offsetY = popupOrigin.Y - rootOrigin.Y;
+		// Le menu peut s'ouvrir à gauche ou au-dessus de la fenêtre (la boule
+		// est au bord de l'écran) : on décale le tout pour rester dans l'image.
+		double shiftX = Math.Max(0, -offsetX);
+		double shiftY = Math.Max(0, -offsetY);
+		int width = (int)Math.Ceiling(Math.Max(rootBitmap.PixelWidth + shiftX,
+			offsetX + popupBitmap.PixelWidth + shiftX));
+		int height = (int)Math.Ceiling(Math.Max(rootBitmap.PixelHeight + shiftY,
+			offsetY + popupBitmap.PixelHeight + shiftY));
+		DrawingVisual visual = new DrawingVisual();
+		using (DrawingContext dc = visual.RenderOpen())
+		{
+			dc.DrawImage(rootBitmap, new Rect(shiftX, shiftY, rootBitmap.PixelWidth,
+				rootBitmap.PixelHeight));
+			dc.DrawImage(popupBitmap, new Rect(offsetX + shiftX, offsetY + shiftY,
+				popupBitmap.PixelWidth, popupBitmap.PixelHeight));
+		}
+		RenderTargetBitmap combined = new RenderTargetBitmap(Math.Max(1, width), Math.Max(1, height),
+			96, 96, PixelFormats.Pbgra32);
+		combined.Render(visual);
+		PngBitmapEncoder encoder = new PngBitmapEncoder();
+		encoder.Frames.Add(BitmapFrame.Create(combined));
+		using FileStream stream = File.Create(path);
+		encoder.Save(stream);
+	}
+
+	private static T? FindDescendant<T>(DependencyObject root, Func<T, bool> match) where T : DependencyObject
+	{
+		int count = VisualTreeHelper.GetChildrenCount(root);
+		for (int index = 0; index < count; index++)
+		{
+			DependencyObject child = VisualTreeHelper.GetChild(root, index);
+			if (child is T typed && match(typed))
+			{
+				return typed;
+			}
+			T? found = FindDescendant(child, match);
+			if (found is not null)
+			{
+				return found;
+			}
+		}
+		return null;
+	}
+
 	private static void Snapshot(string path)
 	{
 		string fileName = System.IO.Path.GetFileName(path);
+		// Menus (contextuels, déroulants) et fenêtres d'accueil : ils vivent
+		// hors de l'arbre de la fenêtre, donc ils ont leur propre capture.
+		if (fileName.StartsWith("menu-", StringComparison.OrdinalIgnoreCase))
+		{
+			CaptureMenu(path, fileName);
+			return;
+		}
+		if (fileName.StartsWith("bienvenue", StringComparison.OrdinalIgnoreCase)
+			|| fileName.StartsWith("setup", StringComparison.OrdinalIgnoreCase))
+		{
+			CaptureWelcome(path);
+			return;
+		}
+		if (fileName.StartsWith("presentation", StringComparison.OrdinalIgnoreCase))
+		{
+			CapturePresentation(path);
+			return;
+		}
 		if (fileName.StartsWith("bubble", StringComparison.OrdinalIgnoreCase) || fileName.StartsWith("rappel", StringComparison.OrdinalIgnoreCase))
 		{
+			App.ApplyLook(AppConfig.Load());
 			if (fileName.StartsWith("bubble", StringComparison.OrdinalIgnoreCase))
 			{
 				BubbleWindow bubble = new BubbleWindow();
@@ -1237,7 +1517,11 @@ public partial class App
 		{
 			AppConfig appConfig = AppConfig.Load();
 			App.ApplyLook(appConfig);
-			appConfig.Ui.OrbSize = 120.0;
+			// 152 DIP reproduit la fenêtre des captures d'origine : image de
+			// 228 px à 150 %, corps de 152 px, centre en (114, 114).
+			appConfig.Ui.OrbSize = double.TryParse(Environment.GetEnvironmentVariable("JARVIS_ORB_SIZE"), out double orbSize) && orbSize > 32 ? orbSize : 120.0;
+			OrbView.Still = Environment.GetEnvironmentVariable("JARVIS_ORB_STILL") == "1";
+			OrbView.StillAngle = double.TryParse(Environment.GetEnvironmentVariable("JARVIS_ORB_ANGLE"), out double orbAngle) ? orbAngle : 0;
 			OrbWindow preview = new OrbWindow(appConfig, () =>
 			{
 			}, () =>
@@ -1253,7 +1537,7 @@ public partial class App
 			preview.SetState(path.Contains("ecoute", StringComparison.OrdinalIgnoreCase) ? OrbState.Listening : (path.Contains("parole", StringComparison.OrdinalIgnoreCase) ? OrbState.Talking : (path.Contains("reflexion", StringComparison.OrdinalIgnoreCase) ? OrbState.Thinking : OrbState.Idle)));
 			if (path.Contains("minuteur", StringComparison.OrdinalIgnoreCase))
 			{
-				preview.SetProgress(0.62);
+				preview.SetProgress(0.64);
 			}
 			((DispatcherObject)preview).Dispatcher.BeginInvoke((Delegate)(Action)(async () =>
 			{
@@ -1278,9 +1562,22 @@ public partial class App
 		{
 		}, (uint _, uint __) => true);
 		window.Show();
+		// Facteur d'échelle simulé (1.25, 1.5) : la fenêtre prend la place qu'elle
+		// aurait sur un écran à ce pourcentage, sans toucher au réglage Windows.
+		if (double.TryParse((Environment.GetEnvironmentVariable("JARVIS_UI_SCALE") ?? "")
+				.Replace(',', '.'), System.Globalization.NumberStyles.Float,
+				System.Globalization.CultureInfo.InvariantCulture, out double uiScale) && uiScale > 1)
+		{
+			window.FitToWorkArea(uiScale);
+		}
 		bool settings = path.EndsWith("-settings.png", StringComparison.OrdinalIgnoreCase) || path.EndsWith("-settings-settings.png", StringComparison.OrdinalIgnoreCase);
 		bool empty = path.EndsWith("-empty.png", StringComparison.OrdinalIgnoreCase);
 		bool schedule = path.EndsWith("-schedule.png", StringComparison.OrdinalIgnoreCase);
+		bool settingsProfil = path.Contains("settings-profil", StringComparison.OrdinalIgnoreCase);
+		bool settingsMicro = path.Contains("settings-micro", StringComparison.OrdinalIgnoreCase);
+		bool settingsEcole = path.Contains("settings-ecole", StringComparison.OrdinalIgnoreCase);
+		bool settingsServices = path.Contains("settings-services", StringComparison.OrdinalIgnoreCase);
+		bool settingsAvance = path.Contains("settings-avance", StringComparison.OrdinalIgnoreCase);
 		bool settingsVoice = path.Contains("settings-voix", StringComparison.OrdinalIgnoreCase);
 		bool settingsEnt = path.Contains("settings-monent", StringComparison.OrdinalIgnoreCase);
 		bool settingsBottom = path.Contains("settings-ent", StringComparison.OrdinalIgnoreCase);
@@ -1294,7 +1591,27 @@ public partial class App
 		bool markdownPreview = path.EndsWith("-md.png", StringComparison.OrdinalIgnoreCase);
 		((DispatcherObject)window).Dispatcher.BeginInvoke((Delegate)(Func<Task>)(async () =>
 		{
-			if (settingsMoodle)
+			if (settingsProfil)
+			{
+				window.PreviewSettingsProfil();
+			}
+			else if (settingsMicro)
+			{
+				window.PreviewSettingsMicro();
+			}
+			else if (settingsEcole)
+			{
+				window.PreviewSettingsEcole();
+			}
+			else if (settingsServices)
+			{
+				window.PreviewSettingsServices();
+			}
+			else if (settingsAvance)
+			{
+				window.PreviewSettingsAvance();
+			}
+			else if (settingsMoodle)
 			{
 				window.PreviewSettingsMoodle();
 			}
@@ -1605,73 +1922,33 @@ public partial class App
 
 	private async void RunBoardJsonAsync(string jsonPath, string pngPath)
 	{
-		string report = "FAIL";
-		try
-		{
-			Board.Show = (BoardScene script) => ShowBoard(script);
-			report = BoardReader.BoardForCheck(File.ReadAllText(jsonPath));
-			await Task.Delay(700);
-			if (_board != null)
-			{
-				_board.SkipToEnd();
-				await Task.Delay(250);
-				SavePng((FrameworkElement)_board.Content, pngPath);
-				_board.Close();
-			}
-		}
-		catch (Exception ex)
-		{
-			Exception error = ex;
-			report = "FAIL " + error.Message;
-		}
-		finally
-		{
-			File.WriteAllText(pngPath + ".txt", report);
-			Shutdown();
-		}
-	}
-
-	private async void RunShareInstanceAsync(string role, string path)
-	{
 		var report = new StringBuilder();
-		WhiteboardWindow? window = null;
-		BoardShare? share = null;
 		try
 		{
-			window = new WhiteboardWindow
+			(BoardDocument? document, string? error) = BoardBuilder.Build(
+				JsonDocument.Parse(File.ReadAllText(jsonPath)).RootElement);
+			if (document is null)
 			{
-				WindowState = WindowState.Normal,
-				WindowStartupLocation = WindowStartupLocation.Manual,
-				Left = role == "host" ? 60 : 950,
-				Top = 60,
-				Width = 800,
-				Height = 650,
-				Topmost = true,
-			};
-			window.ShowScene(BoardTemplates.Frise("Partage " + role));
-			window.SkipToEnd();
-			share = new BoardShare();
-			window.AttachShare(share);
-			if (role == "host")
-			{
-				var joined = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-				share.ClientJoined += () => joined.TrySetResult();
-				share.Host(47996, localOnly: true);
-				share.SendScene(window.Scene);
-				File.WriteAllText(path + ".ready", "ready");
-				await Task.WhenAny(joined.Task, Task.Delay(15000));
-				await Task.Delay(500);
-				window.AddTestStroke();
-				await Task.Delay(1500);
+				report.AppendLine("refusé : " + error);
 			}
 			else
 			{
-				await share.JoinAsync("127.0.0.1", share.Code, 47996);
-				await Task.Delay(5000);
+				report.AppendLine("tableau : " + document.Title);
+				report.AppendLine("formes : " + document.Shapes.Count);
+				report.AppendLine("types : " + string.Join(", ", document.Shapes.Select(shape => shape.Id + "=" + shape.Kind)));
+				report.AppendLine("étapes : " + document.Steps.Count);
+				report.AppendLine("contrôle : " + BoardValidator.Describe(document));
+				Board.Show = (BoardDocument built) => ShowBoard(built);
+				Board.Show(document);
+				await Task.Delay(700);
+				if (_board != null)
+				{
+					_board.SkipToEnd();
+					await Task.Delay(250);
+					SavePng((FrameworkElement)_board.Content, pngPath);
+					_board.Close();
+				}
 			}
-			report.AppendLine("rôle : " + role);
-			report.AppendLine("scène : " + window.Scene.Title);
-			report.AppendLine("traits : " + window.InkStrokeCount);
 		}
 		catch (Exception ex)
 		{
@@ -1679,50 +1956,74 @@ public partial class App
 		}
 		finally
 		{
-			share?.Dispose();
-			window?.Close();
+			File.WriteAllText(pngPath + ".txt", report.ToString());
+			Shutdown();
 		}
-		File.WriteAllText(path, report.ToString());
-		Shutdown();
 	}
 
-	private async void RunUiCheckAsync(string path)
+	private async void RunBoardCheckAsync(string path)
 	{
-		string folder = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path)) ?? Directory.GetCurrentDirectory();
-		File.WriteAllText(path, await SelfTest.RunAsync(folder));
-		Shutdown();
+		try
+		{
+			var board = new BoardWindow
+			{
+				Width = 880.0,
+				Height = 590.0,
+				Left = 40.0,
+				Top = 40.0,
+			};
+			board.ShowDocument(ThalesDocument());
+			await Task.Delay(400);
+			board.SkipToEnd();
+			await Task.Delay(300);
+			SavePng((FrameworkElement)board.Content, path);
+			board.Close();
+			File.WriteAllText(path + ".txt", "ok");
+		}
+		catch (Exception ex)
+		{
+			File.WriteAllText(path + ".txt", ex.ToString());
+		}
+		finally
+		{
+			Shutdown();
+		}
 	}
 
 	private async void RunTemplateCheckAsync(string name, string path)
 	{
 		try
 		{
-			BoardScene scene = name.ToLowerInvariant() switch
+			BoardDocument document = name.ToLowerInvariant() switch
 			{
-				"frise" => BoardTemplates.Frise("Frise chronologique"),
-				"carte" => BoardTemplates.CarteMentale("Carte mentale"),
-				_ => BoardTemplates.Organigramme("Organigramme"),
+				"frise" => BoardTemplates.Frise(),
+				"carte" => BoardTemplates.MindMap(),
+				_ => BoardTemplates.Flowchart(),
 			};
-			var window = new WhiteboardWindow();
-			window.ShowScene(scene);
+			var window = new BoardWindow();
+			window.ShowDocument(document);
 			window.SkipToEnd();
 			await Task.Delay(500);
 			SavePng((FrameworkElement)window.Content, path);
 			window.Close();
+			File.WriteAllText(path + ".txt", "ok · " + document.Shapes.Count + " formes");
 		}
 		catch (Exception ex)
 		{
 			File.WriteAllText(path + ".txt", ex.ToString());
 		}
-		Shutdown();
+		finally
+		{
+			Shutdown();
+		}
 	}
 
 	private async void RunExportCheckAsync(string path)
 	{
 		try
 		{
-			var window = new WhiteboardWindow();
-			window.ShowScene(BoardTemplates.Frise("Frise chronologique"));
+			var window = new BoardWindow();
+			window.ShowDocument(BoardTemplates.Frise());
 			window.SkipToEnd();
 			await Task.Delay(500);
 			window.ExportTo(path);
@@ -1733,39 +2034,33 @@ public partial class App
 		{
 			File.WriteAllText(path + ".txt", ex.ToString());
 		}
-		Shutdown();
+		finally
+		{
+			Shutdown();
+		}
 	}
 
 	private async void RunShareCheckAsync(string path)
 	{
-		StringBuilder report = new StringBuilder();
+		var report = new StringBuilder();
 		BoardShare? host = null;
 		BoardShare? client = null;
 		try
 		{
-			bool scene = false;
-			int inkPoints = 0;
-			bool moved = false;
-			host = new BoardShare();
-			host.InkReceived += (points, _, _) => inkPoints = points.Count;
-			host.MoveReceived += (_, _, _) => moved = true;
-			host.Host(47991, localOnly: true);
+			BoardDocument document = ThalesDocument();
+			var received = new TaskCompletionSource<BoardDocument>(TaskCreationOptions.RunContinuationsAsynchronously);
+			host = BoardShare.StartHost();
+			client = BoardShare.StartGuest("127.0.0.1", host.Code);
+			client.DocumentReceived += shared => received.TrySetResult(shared);
 
-			client = new BoardShare();
-			client.SceneReceived += _ => scene = true;
-			await client.JoinAsync("127.0.0.1", host.Code, 47991);
-
-			var test = new BoardScene("Partage",
-				[new BoardElement { Id = "a", Kind = "point", X1 = 10, Y1 = 10 }],
-				[new BoardStep("test", ["a"], [], [])]);
-			host.SendScene(test);
-			await Task.Delay(400);
-			client.SendInk([new BoardPoint(1, 2), new BoardPoint(3, 4)], "#FF112233", 3);
-			client.SendMove("a", 10, 20);
-			await Task.Delay(500);
-			report.AppendLine("scène reçue : " + (scene ? "oui" : "non"));
-			report.AppendLine("trait reçu : " + inkPoints + " point(s)");
-			report.AppendLine("déplacement reçu : " + (moved ? "oui" : "non"));
+			await Task.Delay(300);
+			host.Publish(document);
+			BoardDocument sharedDocument = await received.Task.WaitAsync(TimeSpan.FromSeconds(6));
+			report.AppendLine("code : " + host.Code);
+			report.AppendLine("titre reçu : " + sharedDocument.Title);
+			report.AppendLine("formes reçues : " + sharedDocument.Shapes.Count);
+			report.AppendLine("étapes reçues : " + sharedDocument.Steps.Count);
+			report.AppendLine("contrôle : " + (BoardValidator.IsSound(sharedDocument) ? "valide" : "défauts"));
 		}
 		catch (Exception ex)
 		{
@@ -1782,8 +2077,8 @@ public partial class App
 
 	private async void RunBoardChatCheckAsync(string path, string question)
 	{
-		StringBuilder report = new StringBuilder();
-		BoardScene? scene = null;
+		var report = new StringBuilder();
+		BoardDocument? captured = null;
 		try
 		{
 			AppConfig config = AppConfig.Load();
@@ -1795,42 +2090,45 @@ public partial class App
 			Brain brain = new Brain(ent, moodle);
 			Skills skills = new Skills();
 			ToolBox tools = new ToolBox(ent, moodle, brain, config, skills);
-			Board.Show = (BoardScene captured) =>
+			Board.Show = (BoardDocument document) =>
 			{
-				scene = captured;
+				captured = document;
 				return "ok";
 			};
-			ChatService chat = new ChatService(config, secrets, voice, school, brain, tools, skills);
+			var chat = new ChatService(config, secrets, voice, school, brain, tools, skills);
 			await chat.SendAsync(question, speak: false);
 			report.AppendLine("question : " + question);
 			ChatMessage? answer = chat.Messages.LastOrDefault(message => message.Role == "assistant");
 			report.AppendLine("réponse : " + (answer is null ? "aucune" : answer.Text));
-			if (scene is null)
+			if (captured is null)
 			{
 				report.AppendLine("tableau : aucun");
 			}
 			else
 			{
-				report.AppendLine("tableau : " + scene.Title + " · " + scene.Elements.Count + " élément(s)");
-				report.AppendLine("types : " + string.Join(", ", scene.Elements.Select(element => element.Id + "=" + element.Kind)));
-				report.AppendLine("carrés : " + scene.Elements.Count(element => element.Kind == "carre"));
-				report.AppendLine("libellés : " + string.Join(", ", scene.Elements
-					.Where(element => element.Kind == "carre" && element.Label.Length > 0)
-					.Select(element => element.Id + "=" + element.Label)));
+				report.AppendLine("tableau : " + captured.Title + " · " + captured.Shapes.Count + " forme(s)");
+				report.AppendLine("types : " + string.Join(", ",
+					captured.Shapes.Select(shape => shape.Id + "=" + shape.Kind)));
+				report.AppendLine("libellés : " + string.Join(", ",
+					captured.Shapes.OfType<BoardPolygon>()
+						.Where(shape => shape.Label.Length > 0)
+						.Select(shape => shape.Id + "=" + shape.Label)));
+				report.AppendLine("contrôle : " + BoardValidator.Describe(captured));
+
 				// Le carré de l'hypoténuse doit avoir un côté exactement confondu
 				// avec BC : c'est le défaut qui a motivé tout ce contrôle.
-				BoardElement? hypotenuse = scene.Elements.FirstOrDefault(element =>
-						element.Kind == "segment" && element.Id.Equals("bc", StringComparison.OrdinalIgnoreCase));
+				BoardLine? hypotenuse = captured.Shapes.OfType<BoardLine>()
+					.FirstOrDefault(line => line.Id.Equals("bc", StringComparison.OrdinalIgnoreCase));
 				if (hypotenuse is not null)
 				{
-					bool glued = scene.Elements
-						.Where(element => element.Kind == "carre" && element.Points.Count >= 4)
-						.Any(square =>
-							(Near(square.Points[0], square.Points[1], hypotenuse) ||
-							 Near(square.Points[1], square.Points[0], hypotenuse)));
+					bool glued = captured.Shapes.OfType<BoardPolygon>()
+						.Any(square => square.Points.Count >= 4 &&
+							((Near(square.Points[0], hypotenuse.From) && Near(square.Points[1], hypotenuse.To)) ||
+							 (Near(square.Points[1], hypotenuse.From) && Near(square.Points[0], hypotenuse.To))));
 					report.AppendLine("carré collé à BC : " + (glued ? "OUI" : "NON"));
 				}
-				ShowBoard(scene);
+
+				ShowBoard(captured);
 				await Task.Delay(500);
 				if (_board != null)
 				{
@@ -1849,208 +2147,65 @@ public partial class App
 		Shutdown();
 	}
 
-	private async void RunBoardCheckAsync(string path)
+	private static BoardDocument ThalesDocument()
 	{
-		try
+		var shapes = new List<BoardShape>
 		{
-			WhiteboardWindow board = new WhiteboardWindow
-			{
-				Width = 880.0,
-				Height = 590.0,
-				Left = 40.0,
-				Top = 40.0
-			};
-			board.ShowScene(ThalesScene());
-			await Task.Delay(400);
-			board.SkipToEnd();
-			await Task.Delay(300);
-			SavePng((FrameworkElement)board.Content, path);
-			board.Close();
-			File.WriteAllText(path + ".txt", "ok");
-		}
-		catch (Exception ex)
-		{
-			Exception error = ex;
-			File.WriteAllText(path + ".txt", error.ToString());
-		}
-		finally
-		{
-			Shutdown();
-		}
-	}
-
-	private static BoardScene ThalesScene()
-	{
-		return new BoardScene("Thalès, en clair", new BoardElement[16]
-		{
-			new BoardElement
+			new BoardText
 			{
 				Id = "titre",
-				Kind = "texte",
-				X1 = 60.0,
-				Y1 = 26.0,
+				At = new BoardPoint(60, 44),
 				Text = "Thalès, en clair",
-				Width = 30.0,
-				Color = "encre"
+				Size = 30,
 			},
-			new BoardElement
-			{
-				Id = "a",
-				Kind = "point",
-				X1 = 200.0,
-				Y1 = 500.0,
-				Color = "bleu"
-			},
-			new BoardElement
-			{
-				Id = "b",
-				Kind = "point",
-				X1 = 820.0,
-				Y1 = 500.0,
-				Color = "bleu"
-			},
-			new BoardElement
-			{
-				Id = "c",
-				Kind = "point",
-				X1 = 520.0,
-				Y1 = 150.0,
-				Color = "bleu"
-			},
-			new BoardElement
-			{
-				Id = "ab",
-				Kind = "segment",
-				X1 = 200.0,
-				Y1 = 500.0,
-				X2 = 820.0,
-				Y2 = 500.0,
-				Color = "encre"
-			},
-			new BoardElement
-			{
-				Id = "ac",
-				Kind = "segment",
-				X1 = 200.0,
-				Y1 = 500.0,
-				X2 = 520.0,
-				Y2 = 150.0,
-				Color = "encre"
-			},
-			new BoardElement
-			{
-				Id = "bc",
-				Kind = "segment",
-				X1 = 820.0,
-				Y1 = 500.0,
-				X2 = 520.0,
-				Y2 = 150.0,
-				Color = "encre"
-			},
-			new BoardElement
-			{
-				Id = "m",
-				Kind = "point",
-				X1 = 480.0,
-				Y1 = 500.0,
-				Color = "orange"
-			},
-			new BoardElement
-			{
-				Id = "n",
-				Kind = "point",
-				X1 = 376.0,
-				Y1 = 308.0,
-				Color = "orange"
-			},
-			new BoardElement
+			new BoardDot { Id = "a", At = new BoardPoint(200, 500), Style = new BoardStyle("bleu") },
+			new BoardDot { Id = "b", At = new BoardPoint(820, 500), Style = new BoardStyle("bleu") },
+			new BoardDot { Id = "c", At = new BoardPoint(520, 150), Style = new BoardStyle("bleu") },
+			new BoardLine { Id = "ab", From = new BoardPoint(200, 500), To = new BoardPoint(820, 500) },
+			new BoardLine { Id = "ac", From = new BoardPoint(200, 500), To = new BoardPoint(520, 150) },
+			new BoardLine { Id = "bc", From = new BoardPoint(820, 500), To = new BoardPoint(520, 150) },
+			new BoardDot { Id = "m", At = new BoardPoint(480, 500), Style = new BoardStyle("orange") },
+			new BoardDot { Id = "n", At = new BoardPoint(376, 308), Style = new BoardStyle("orange") },
+			new BoardLine
 			{
 				Id = "mn",
-				Kind = "segment",
-				X1 = 480.0,
-				Y1 = 500.0,
-				X2 = 376.0,
-				Y2 = 308.0,
-				Color = "orange",
-				Dashed = true
+				From = new BoardPoint(480, 500),
+				To = new BoardPoint(376, 308),
+				Style = new BoardStyle("orange", 2.6, true),
 			},
-			new BoardElement
-			{
-				Id = "la",
-				Kind = "texte",
-				X1 = 172.0,
-				Y1 = 514.0,
-				Text = "A",
-				Width = 22.0,
-				Color = "gris"
-			},
-			new BoardElement
-			{
-				Id = "lb",
-				Kind = "texte",
-				X1 = 832.0,
-				Y1 = 514.0,
-				Text = "B",
-				Width = 22.0,
-				Color = "gris"
-			},
-			new BoardElement
-			{
-				Id = "lc",
-				Kind = "texte",
-				X1 = 500.0,
-				Y1 = 108.0,
-				Text = "C",
-				Width = 22.0,
-				Color = "gris"
-			},
-			new BoardElement
-			{
-				Id = "lm",
-				Kind = "texte",
-				X1 = 458.0,
-				Y1 = 512.0,
-				Text = "M",
-				Width = 20.0,
-				Color = "orange"
-			},
-			new BoardElement
-			{
-				Id = "ln",
-				Kind = "texte",
-				X1 = 344.0,
-				Y1 = 286.0,
-				Text = "N",
-				Width = 20.0,
-				Color = "orange"
-			},
-			new BoardElement
+			new BoardText { Id = "la", At = new BoardPoint(172, 522), Text = "A", Size = 22, Style = new BoardStyle("gris") },
+			new BoardText { Id = "lb", At = new BoardPoint(832, 522), Text = "B", Size = 22, Style = new BoardStyle("gris") },
+			new BoardText { Id = "lc", At = new BoardPoint(512, 112), Text = "C", Size = 22, Style = new BoardStyle("gris") },
+			new BoardText { Id = "lm", At = new BoardPoint(452, 522), Text = "M", Size = 20, Style = new BoardStyle("orange") },
+			new BoardText { Id = "ln", At = new BoardPoint(346, 288), Text = "N", Size = 20, Style = new BoardStyle("orange") },
+			new BoardText
 			{
 				Id = "concl",
-				Kind = "texte",
-				X1 = 60.0,
-				Y1 = 118.0,
+				At = new BoardPoint(60, 140),
 				Text = "AM/AB = AN/AC",
-				Width = 24.0,
-				Color = "violet"
-			}
-		}, new BoardStep[6]
+				Size = 24,
+				Style = new BoardStyle("violet"),
+			},
+		};
+
+		return new BoardDocument
 		{
-			new BoardStep("Je pose les trois points du triangle.", new string[3] { "a", "b", "c" }, Array.Empty<string>(), new[] { "a" }),
-			new BoardStep("Je trace les côtés AB, AC et BC.", new string[3] { "ab", "ac", "bc" }, Array.Empty<string>(), new[] { "bc" }),
-			new BoardStep("Je place M sur AB et N sur AC.", new string[2] { "m", "n" }, Array.Empty<string>(), new[] { "m" }),
-			new BoardStep("Je relie M et N : la droite est parallèle à BC.", new[] { "mn" }, Array.Empty<string>(), new[] { "mn" }),
-			new BoardStep("Je nomme les points.", new string[5] { "la", "lb", "lc", "lm", "ln" }, Array.Empty<string>(), new[] { "lc" }),
-			new BoardStep("Alors les rapports sont égaux.", new[] { "concl" }, Array.Empty<string>(), new[] { "concl" })
-		});
+			Title = "Thalès, en clair",
+			Shapes = shapes,
+			Steps =
+			[
+				new("Thalès, en clair : je pose les trois points du triangle.", ["titre", "a", "b", "c"], [], ["a"]),
+				new("Je trace les côtés AB, AC et BC.", ["ab", "ac", "bc"], [], ["bc"]),
+				new("Je place M sur AB et N sur AC.", ["m", "n"], [], ["m"]),
+				new("Je relie M et N : la droite est parallèle à BC.", ["mn"], [], ["mn"]),
+				new("Je nomme les points.", ["la", "lb", "lc", "lm", "ln"], [], ["lc"]),
+				new("Alors les rapports sont égaux.", ["concl"], [], ["concl"]),
+			],
+		};
 	}
 
-	private static bool Near(BoardPoint a, BoardPoint b, BoardElement segment) =>
-		Same(a, segment.X1, segment.Y1) && Same(b, segment.X2, segment.Y2) ||
-		Same(a, segment.X2, segment.Y2) && Same(b, segment.X1, segment.Y1);
-
-	private static bool Same(BoardPoint point, double x, double y) =>
-		Math.Abs(point.X - x) < 0.01 && Math.Abs(point.Y - y) < 0.01;
+	private static bool Near(BoardPoint point, BoardPoint other) =>
+		Math.Abs(point.X - other.X) < 0.01 && Math.Abs(point.Y - other.Y) < 0.01;
 
 	private static void SavePng(FrameworkElement content, string path)
 	{

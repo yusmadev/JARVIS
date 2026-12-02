@@ -47,18 +47,29 @@ public partial class NotesPage : UserControl
 
             IReadOnlyList<EntRecord> notes = await _ent.EvaluationsAsync();
             IReadOnlyList<EntRecord> absences = await _ent.AbsencesAsync();
+            // Un rendu de contrôle a pu s'afficher pendant l'attente.
+            if (PreviewMode)
+            {
+                return;
+            }
             Render(notes, absences);
             Lists.Visibility = Visibility.Visible;
             StatePanel.Visibility = Visibility.Collapsed;
         }
         catch (EntAuthException ex)
         {
-            ShowState(ex.Message, "Se connecter", _loginRequested);
+            if (!PreviewMode)
+            {
+                ShowState(ex.Message, "Se connecter", _loginRequested);
+            }
         }
         catch (Exception ex)
         {
-            ShowState($"Impossible de lire les notes : {ex.Message}", "Réessayer",
-                () => _ = RefreshAsync());
+            if (!PreviewMode)
+            {
+                ShowState($"Impossible de lire les notes : {ex.Message}", "Réessayer",
+                    () => _ = RefreshAsync());
+            }
         }
     }
 
@@ -75,6 +86,8 @@ public partial class NotesPage : UserControl
     {
         NotesList.ItemsSource = notes.Select(Line).ToList();
         AbsenceList.ItemsSource = absences.Select(Line).ToList();
+        Motion.CardsIn(NotesList);
+        Motion.CardsIn(AbsenceList);
         NotesHead.Text = $"Notes · {notes.Count}";
         AbsenceHead.Text = $"Absences et retards · {absences.Count}";
         NotesEmpty.Visibility = notes.Count == 0 ? Visibility.Visible : Visibility.Collapsed;

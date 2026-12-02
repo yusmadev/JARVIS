@@ -226,7 +226,7 @@ public sealed class ToolBox(EntService ent, MoodleClient moodle, Brain brain, Ap
                 "appuyer_touches" => ComputerTools.Keys(Text(root, "touches")),
                 "executer_commande" => await ComputerTools.CommandAsync(Text(root, "commande"), token),
                 "alimenter" => ComputerTools.Power(Text(root, "action")),
-                "tableau" => BoardReader.ShowBoard(root),
+                "tableau" => BoardBuilder.Show(root),
                 _ when name.StartsWith("mcp_", StringComparison.Ordinal) => mcp is null
                     ? "Aucun connecteur MCP n'est branché (Réglages → Compétences et connecteurs)."
                     : await mcp.CallAsync(name, argumentsJson, token),

@@ -114,7 +114,7 @@ public sealed class Microphone : IDisposable
         {
             File.Delete(_path);
             throw new InvalidOperationException(
-                "Pour parler, il faut une clé Groq (transcription Whisper). Ajoute-la dans les réglages.");
+                "Pour parler, il faut une clé Groq (transcription Whisper) : écris ta question au clavier en attendant, ou ajoute la clé dans les réglages.");
         }
 
         try

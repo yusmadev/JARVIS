@@ -21,6 +21,7 @@ public partial class HomeworkPage : UserControl
     private readonly Action _loginRequested;
     private Action? _stateAction;
     private IReadOnlyList<EntHomework> _items = [];
+    private Filter _filter = Filter.ToDo;
 
     public HomeworkPage(AppConfig config, EntService ent, Action loginRequested)
     {
@@ -28,6 +29,26 @@ public partial class HomeworkPage : UserControl
         _config = config;
         _ent = ent;
         _loginRequested = loginRequested;
+    }
+
+    /// <summary>Ce que la liste montre : tout ce qui reste, les retards, ou le travail fait.</summary>
+    private enum Filter
+    {
+        ToDo,
+        Late,
+        Done,
+    }
+
+    /// <summary>
+    /// Les compteurs filtrent : « 5 à faire » montre tout ce qui reste,
+    /// « dont 1 en retard » ne garde que les retards, « 0 faits » le travail fait.
+    /// </summary>
+    private void OnFilterClick(object sender, RoutedEventArgs e)
+    {
+        _filter = ReferenceEquals(sender, LateFilter) ? Filter.Late
+            : ReferenceEquals(sender, DoneFilter) ? Filter.Done
+            : Filter.ToDo;
+        Render();
     }
 
     internal bool PreviewMode { get; set; }
@@ -117,7 +138,7 @@ public partial class HomeworkPage : UserControl
     private void Render()
     {
         HashSet<string> done = new(_config.HomeworkDone, StringComparer.Ordinal);
-        var sections = new List<SectionRow>();
+        var pending = new List<SectionRow>();
         int remaining = 0;
         int late = 0;
 
@@ -141,8 +162,8 @@ public partial class HomeworkPage : UserControl
             {
                 late += matches.Count;
             }
-            sections.Add(new SectionRow(TitleOf(demand), matches.Count,
-                matches.Select(item => ToRow(item, done: false)).ToList()));
+            pending.Add(new SectionRow(TitleOf(demand), matches.Count,
+                matches.Select(item => ToRow(item, done: false)).ToList(), demand));
         }
 
         // Les devoirs faits viennent de deux sources : ceux encore présents
@@ -166,15 +187,28 @@ public partial class HomeworkPage : UserControl
         }
         finishedRows.Sort((left, right) => Nullable.Compare(left.DueAt, right.DueAt));
         int finished = finishedRows.Count;
-        if (finished > 0)
+
+        var sections = _filter switch
         {
-            sections.Add(new SectionRow("Fait", finished, finishedRows));
-        }
+            Filter.Late => pending.Where(section => section.Kind == Demand.Late).ToList(),
+            Filter.Done => finished > 0
+                ? [new SectionRow("Fait", finished, finishedRows, null)]
+                : [],
+            _ => pending,
+        };
 
         HomeworkList.ItemsSource = sections;
+        Motion.CardsIn(HomeworkList);
         ToDoCount.Text = remaining.ToString(French);
         LateCount.Text = late.ToString(French);
         DoneCount.Text = finished.ToString(French);
+        DoneWord.Text = finished > 1 ? "faits" : "fait";
+        ToDoFilter.IsChecked = _filter == Filter.ToDo;
+        LateFilter.IsChecked = _filter == Filter.Late;
+        DoneFilter.IsChecked = _filter == Filter.Done;
+        Tint(ToDoCount, _filter == Filter.ToDo ? "OnAccent" : "Accent");
+        Tint(LateCount, _filter == Filter.Late ? "OnAccent" : late > 0 ? "Alert" : "Muted");
+        Tint(DoneCount, _filter == Filter.Done ? "OnAccent" : "Success");
         Subtitle.Text = remaining switch
         {
             0 when finished > 0 => "Tout est fait.",
@@ -228,58 +262,54 @@ public partial class HomeworkPage : UserControl
 
     private static HomeworkRow ToRow(EntHomework item, bool done)
     {
-        string due = "sans date";
+        string due = "";
         bool late = false;
+        bool hasDue = false;
         if (item.Due is { } when)
         {
             DateTime date = when.LocalDateTime.Date;
             late = date < DateTime.Today && !done;
-            due = date == DateTime.Today
-                ? "aujourd'hui"
-                : date == DateTime.Today.AddDays(1)
-                    ? "demain"
-                    : date.ToString("ddd d MMM", French);
-            if (late)
-            {
-                due = "en retard · " + due;
-            }
+            // La section dit déjà « Aujourd'hui » ou « Demain » : la date ne
+            // s'affiche que pour un retard ou une échéance plus lointaine.
+            hasDue = late || date > DateTime.Today.AddDays(1);
+            due = date.ToString("ddd d MMM", French);
         }
         return new HomeworkRow(
             item.Id,
             string.IsNullOrWhiteSpace(item.Subject) ? "Devoir" : item.Subject,
             string.IsNullOrWhiteSpace(item.Title) ? "Devoir" : item.Title,
             due,
+            hasDue,
             item.Text,
             item.Text.Length > 0,
             late,
             done,
-            done ? 0.45 : 1.0,
+            done ? 0.6 : 1.0,
             item.Due);
     }
 
     /// <summary>Un devoir coché que MBN ne renvoie plus : sa copie locale.</summary>
     private static HomeworkRow FromArchive(HomeworkArchiveItem entry)
     {
-        string due = "sans date";
+        string due = "";
+        bool hasDue = false;
         if (entry.Due is { } when)
         {
             DateTime date = when.LocalDateTime.Date;
-            due = date == DateTime.Today
-                ? "aujourd'hui"
-                : date == DateTime.Today.AddDays(1)
-                    ? "demain"
-                    : date.ToString("ddd d MMM", French);
+            hasDue = date > DateTime.Today.AddDays(1);
+            due = date.ToString("ddd d MMM", French);
         }
         return new HomeworkRow(
             entry.Id,
             string.IsNullOrWhiteSpace(entry.Subject) ? "Devoir" : entry.Subject,
             string.IsNullOrWhiteSpace(entry.Title) ? "Devoir" : entry.Title,
             due,
+            hasDue,
             entry.Text,
             entry.Text.Length > 0,
             false,
             true,
-            0.45,
+            0.6,
             entry.Due);
     }
 
@@ -386,8 +416,26 @@ public partial class HomeworkPage : UserControl
 
     private void OnStateAction(object sender, RoutedEventArgs e) => _stateAction?.Invoke();
 
-    private sealed record SectionRow(string Title, int Count, List<HomeworkRow> Items);
+    private static void Tint(System.Windows.Controls.TextBlock text, string key) =>
+        text.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, key);
 
-    private sealed record HomeworkRow(string Id, string Subject, string Title, string Due, string Text,
-        bool HasText, bool Late, bool Done, double Opacity, DateTimeOffset? DueAt);
+    private sealed record SectionRow(string Title, int Count, List<HomeworkRow> Items, Demand? Kind);
+
+    private sealed record HomeworkRow(string Id, string Subject, string Title, string Due, bool HasDue,
+        string Text, bool HasText, bool Late, bool Done, double Opacity, DateTimeOffset? DueAt)
+    {
+        /// <summary>
+        /// L'étiquette reste courte : « SVT » plutôt qu'un nom de matière coupé
+        /// au milieu d'un mot. Le nom complet est en infobulle.
+        /// </summary>
+        public string Badge => Subject switch
+        {
+            null or "" => "Devoir",
+            _ when Subject.StartsWith("Sciences de la vie", StringComparison.OrdinalIgnoreCase) => "SVT",
+            _ when Subject.StartsWith("Sciences économiques", StringComparison.OrdinalIgnoreCase) => "SES",
+            _ when Subject.StartsWith("Histoire-Géographie", StringComparison.OrdinalIgnoreCase) => "HG",
+            _ when Subject.StartsWith("Éducation physique", StringComparison.OrdinalIgnoreCase) => "EPS",
+            _ => Subject,
+        };
+    }
 }

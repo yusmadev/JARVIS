@@ -9,26 +9,34 @@
         ResizeMode="NoResize"
         SizeToContent="WidthAndHeight"
         UseLayoutRounding="True">
-  <Border Margin="8" Background="{DynamicResource Bg}" BorderBrush="{DynamicResource Line}"
-          BorderThickness="1" CornerRadius="14" Padding="13,9" MaxWidth="320">
-    <Border.Effect>
-      <DropShadowEffect BlurRadius="14" ShadowDepth="4" Direction="270" Opacity="0.18"
-                        Color="#1A2233" />
-    </Border.Effect>
-    <Grid>
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="Auto" />
-        <ColumnDefinition Width="*" />
-      </Grid.ColumnDefinitions>
-      <!-- Le même visage que dans la discussion, à la même taille et au même
-           retrait : la bulle reste compacte, le texte commence à la colonne. -->
-      <Image Width="24" Height="24" Margin="0,2,10,0" VerticalAlignment="Top"
-             Source="/Assets/jarvis-icon.png"
-             RenderOptions.BitmapScalingMode="HighQuality"
-             AutomationProperties.Name="Assistant" />
-      <TextBlock x:Name="Message" Grid.Column="1" FontFamily="{StaticResource UiDisplay}"
-                 FontSize="15" LineHeight="21" TextWrapping="Wrap"
-                 Foreground="{DynamicResource Ink}" />
-    </Grid>
-  </Border>
+  <Grid Margin="16">
+    <!-- La petite queue pointe vers la boule, du côté où la bulle est posée. -->
+    <Path x:Name="Tail" Data="M 12,0 L 0,7 L 12,14 Z"
+          Fill="{DynamicResource Surface}" Stroke="{DynamicResource Line}" StrokeThickness="1"
+          HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-8,0,0,0" />
+
+    <Border x:Name="BubbleCard" Background="{DynamicResource Surface}"
+            BorderBrush="{DynamicResource Line}"
+            BorderThickness="1" CornerRadius="18" Padding="14,11" MaxWidth="320"
+            Effect="{StaticResource SoftShadow}">
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+        <Image Width="24" Height="24" Margin="0,2,10,0" VerticalAlignment="Top"
+               Source="/Assets/jarvis-icon.png"
+               RenderOptions.BitmapScalingMode="HighQuality"
+               AutomationProperties.Name="Assistant" />
+        <StackPanel Grid.Column="1">
+          <TextBlock x:Name="Message" FontFamily="{StaticResource Ui}"
+                     FontSize="14" LineHeight="20" TextWrapping="Wrap"
+                     Foreground="{DynamicResource Ink}" />
+          <TextBlock x:Name="More" Text="Voir plus" FontFamily="{StaticResource Ui}"
+                     FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Accent}"
+                     Margin="0,6,0,0" HorizontalAlignment="Right" Cursor="Hand" />
+        </StackPanel>
+      </Grid>
+    </Border>
+  </Grid>
 </Window>

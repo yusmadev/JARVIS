@@ -2,19 +2,35 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 using Jarvis.Core.Ent;
 
 namespace Jarvis.Ui;
 
-/// <summary>L'emploi du temps de la semaine, en tableau : jours en colonnes, créneaux en lignes.</summary>
+/// <summary>
+/// L'emploi du temps de la semaine. L'axe du temps est proportionnel : une
+/// heure vaut toujours 64 px, donc la hauteur d'une carte dit sa durée.
+/// </summary>
 public partial class SchedulePage : UserControl
 {
     private static readonly CultureInfo French = CultureInfo.GetCultureInfo("fr-FR");
+
+    /// <summary>Une heure = une hauteur fixe, sur l'axe comme sur les cartes.</summary>
+    private const double HourHeight = 64;
+
+    /// <summary>La gouttière des heures, à gauche.</summary>
+    private const double GutterWidth = 56;
+
     private readonly EntService _ent;
     private readonly Action _loginRequested;
     private DateTime _week = DateTime.Today;
     private Action? _stateAction;
+    private IReadOnlyList<EntDay>? _lastDays;
+
+    // Les cartes posées dans un Canvas : leur largeur dépend de la place
+    // réelle, recalculée quand la fenêtre change de taille.
+    private readonly List<DayCanvas> _canvases = [];
 
     public SchedulePage(EntService ent, Action loginRequested)
     {
@@ -33,6 +49,16 @@ public partial class SchedulePage : UserControl
             if (args.ViewportWidthChange != 0)
             {
                 AlignHeader();
+            }
+        };
+
+        // Le thème change (Windows, réglages) : les couleurs de matières et les
+        // pinceaux sont relus en redessinant, sans rappeler l'ENT.
+        ThemePalette.Changed += () =>
+        {
+            if (_lastDays is not null)
+            {
+                Render(_lastDays);
             }
         };
     }
@@ -58,6 +84,7 @@ public partial class SchedulePage : UserControl
         if (width > 0)
         {
             HeaderGrid.Width = width;
+            AllDayGrid.Width = width;
         }
     }
 
@@ -70,8 +97,7 @@ public partial class SchedulePage : UserControl
     {
         PreviewMode = true;
         // La semaine vient des données affichées : le libellé et les colonnes
-        // étaient calculés depuis la date du jour, d'où un tableau vide sous un
-        // en-tête annonçant une autre semaine.
+        // sont calculés depuis la date du jour affiché.
         if (days.Count > 0)
         {
             _week = days.Min(day => day.Date).ToDateTime(TimeOnly.MinValue);
@@ -140,23 +166,24 @@ public partial class SchedulePage : UserControl
         _stateAction = callback;
     }
 
-    private const double HourHeight = 48;
-
     /// <summary>
-    /// Reconstruit le tableau : lundi → vendredi (+ week-end s'il a des cours),
-    /// jours en colonnes et heures en lignes. L'axe horaire est commun à la
-    /// semaine : chaque jour repart du haut, un cours de 8 h tombe sur la ligne
-    /// de 8 h, et un cours de deux heures occupe deux lignes.
+    /// Reconstruit la semaine : lundi → vendredi (+ week-end s'il a des cours).
+    /// Chaque jour est une colonne ; les cours se placent au pixel de leur
+    /// heure de début et font la hauteur de leur durée.
     /// </summary>
     private void Render(IReadOnlyList<EntDay> days)
     {
+        _lastDays = days;
+        _canvases.Clear();
         TableGrid.Children.Clear();
         TableGrid.ColumnDefinitions.Clear();
         TableGrid.RowDefinitions.Clear();
         HeaderGrid.Children.Clear();
         HeaderGrid.ColumnDefinitions.Clear();
         HeaderGrid.RowDefinitions.Clear();
-        HeaderGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        AllDayGrid.Children.Clear();
+        AllDayGrid.ColumnDefinitions.Clear();
+        AllDayGrid.RowDefinitions.Clear();
 
         DateTime monday = StartOfWeek(_week);
         var columns = new List<DateOnly>();
@@ -197,391 +224,377 @@ public partial class SchedulePage : UserControl
         }
         int hourCount = lastHour - firstHour;
 
-        TableGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(48) });
-        HeaderGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(48) });
-        foreach (DateOnly _ in columns)
-        {
-            TableGrid.ColumnDefinitions.Add(new ColumnDefinition
-            {
-                Width = new GridLength(1, GridUnitType.Star),
-                MinWidth = 92,
-            });
-            HeaderGrid.ColumnDefinitions.Add(new ColumnDefinition
-            {
-                Width = new GridLength(1, GridUnitType.Star),
-                MinWidth = 92,
-            });
-        }
+        AddColumns(HeaderGrid, columns);
+        AddColumns(TableGrid, columns);
+        AddColumns(AllDayGrid, columns);
+        HeaderGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        TableGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(hourCount * HourHeight) });
 
         AddHeader(HeaderGrid, columns);
-        int row = 0;
 
-        if (allDay.Count > 0)
+        // Gouttière des heures.
+        var gutter = new Canvas { Width = GutterWidth, Height = hourCount * HourHeight };
+        for (int hour = 0; hour <= hourCount; hour++)
         {
-            AddRow(GridLength.Auto);
-            AddTimeCell("Journée", "", row);
-            AddCells(columns, allDay, null, row);
-            row++;
+            var label = new TextBlock
+            {
+                Text = $"{firstHour + hour:0}h",
+                FontSize = 11,
+                FontFamily = (FontFamily)FindResource("Ui"),
+                HorizontalAlignment = HorizontalAlignment.Right,
+            };
+            label.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            // Le premier libellé ne doit pas être coupé par le haut du cadre.
+            Canvas.SetTop(label, Math.Max(2, hour * HourHeight - 7));
+            Canvas.SetLeft(label, 0);
+            gutter.Children.Add(label);
         }
+        Grid.SetColumn(gutter, 0);
+        TableGrid.Children.Add(gutter);
 
-        int firstHourRow = row;
-        for (int hour = 0; hour < hourCount; hour++)
-        {
-            AddRow(GridLength.Auto);
-            AddTimeCell($"{firstHour + hour:00}:00", "", row);
-            row++;
-        }
-
-        AddHourCells(columns, timed, firstHour, hourCount, firstHourRow);
-    }
-
-    /// <summary>
-    /// Remplit la grille horaire : chaque cours est posé sur la ligne de son
-    /// heure de début et s'étale sur autant de lignes que sa durée.
-    /// </summary>
-    private void AddHourCells(List<DateOnly> columns,
-        List<(EntLesson Lesson, DateTime Start, DateTime End)> timed,
-        int firstHour, int hourCount, int firstRow)
-    {
-        int HourRow(DateTime time) => Math.Clamp(time.Hour - firstHour, 0, hourCount - 1);
-        int Span(DateTime start, DateTime end) => Math.Max(1,
-            Math.Min((int)Math.Ceiling((end - start).TotalHours - 0.01), hourCount - HourRow(start)));
+        // L'axe est lu à l'heure du cours, jamais à sa date : une semaine
+        // passée ou future se dessine exactement comme celle-ci.
+        TimeSpan axisStart = TimeSpan.FromHours(firstHour);
+        double firstLessonTop = double.MaxValue;
 
         for (int index = 0; index < columns.Count; index++)
         {
             DateOnly date = columns[index];
             bool today = date == DateOnly.FromDateTime(DateTime.Today);
+            var dayHost = new Grid { Height = hourCount * HourHeight, ClipToBounds = true };
+            dayHost.SetResourceReference(Panel.BackgroundProperty, today ? "AccentSoft" : "Bg");
+
+            var hostBorder = new Border
+            {
+                BorderThickness = new Thickness(0, 0, index == columns.Count - 1 ? 0 : 1, 0),
+                Child = dayHost,
+            };
+            hostBorder.SetResourceReference(Border.BorderBrushProperty, "Line");
+
+            // Les lignes d'heure, sous les cartes.
+            var lines = new Grid { IsHitTestVisible = false };
+            for (int hour = 0; hour < hourCount; hour++)
+            {
+                lines.RowDefinitions.Add(new RowDefinition { Height = new GridLength(HourHeight) });
+                var rule = new Border { BorderThickness = new Thickness(0, 0, 0, 1), Opacity = 0.7 };
+                rule.SetResourceReference(Border.BorderBrushProperty, "Line");
+                Grid.SetRow(rule, hour);
+                lines.Children.Add(rule);
+            }
+            dayHost.Children.Add(lines);
+
+            var canvas = new Canvas { ClipToBounds = true };
+            dayHost.Children.Add(canvas);
+
             List<(EntLesson Lesson, DateTime Start, DateTime End)> dayLessons = timed
                 .Where(item => DateOnly.FromDateTime(item.Start) == date)
                 .OrderBy(item => item.Start)
                 .ToList();
-            var starts = dayLessons
-                .GroupBy(item => HourRow(item.Start))
-                .ToDictionary(group => group.Key, group => group.ToList());
 
-            int coveredUntil = 0;
-            for (int hour = 0; hour < hourCount; hour++)
+            // Deux cours qui se chevauchent se partagent la colonne.
+            var laneEnds = new List<DateTime>();
+            var placed = new List<PlacedCard>();
+            foreach ((EntLesson lesson, DateTime start, DateTime end) in dayLessons)
             {
-                starts.TryGetValue(hour, out var cellLessons);
-                if (cellLessons is null && hour < coveredUntil)
+                int lane = laneEnds.FindIndex(laneEnd => laneEnd <= start);
+                if (lane < 0)
                 {
-                    // Déjà couverte par un cours plus long : pas de case vide par-dessus.
-                    continue;
+                    laneEnds.Add(end);
+                    lane = laneEnds.Count - 1;
+                }
+                else
+                {
+                    laneEnds[lane] = end;
                 }
 
-                int span = 1;
-                if (cellLessons is not null)
-                {
-                    span = cellLessons.Max(item => Span(item.Start, item.End));
-                    coveredUntil = Math.Max(coveredUntil, hour + span);
-                }
+                double top = (start.TimeOfDay - axisStart).TotalHours * HourHeight + 2;
+                double height = Math.Max(26, (end - start).TotalHours * HourHeight - 4);
+                firstLessonTop = Math.Min(firstLessonTop, top);
 
-                var cell = new Border
-                {
-                    Padding = new Thickness(2, 2, 2, 0),
-                    BorderBrush = Resource("Line"),
-                    BorderThickness = new Thickness(0, 0, index == columns.Count - 1 ? 0 : 1, 1),
-                    Background = today ? Resource("SurfaceAlt") : Brushes.Transparent,
-                    MinHeight = HourHeight * span,
-                    VerticalAlignment = VerticalAlignment.Stretch,
-                };
-
-                if (cellLessons is not null)
-                {
-                    var stack = new StackPanel();
-                    for (int position = 0; position < cellLessons.Count; position++)
-                    {
-                        if (position > 0)
-                        {
-                            stack.Children.Add(new Border
-                            {
-                                Height = 1,
-                                Background = Resource("Line"),
-                                Margin = new Thickness(0, 7, 0, 7),
-                            });
-                        }
-                        stack.Children.Add(LessonBlock(cellLessons[position].Lesson));
-                    }
-                    // Chaque cours est un bloc teinté, bordé à gauche de sa couleur.
-                    cell.Padding = new Thickness(2, 2, 2, 0);
-                    cell.Child = new Border
-                    {
-                        Padding = new Thickness(0, 0, 0, 0),
-                        VerticalAlignment = VerticalAlignment.Stretch,
-                        Child = stack,
-                    };
-                }
-
-                Grid.SetColumn(cell, index + 1);
-                Grid.SetRow(cell, firstRow + hour);
-                Grid.SetRowSpan(cell, span);
-                TableGrid.Children.Add(cell);
+                Border card = LessonCard(lesson, start, height);
+                Canvas.SetTop(card, top);
+                Canvas.SetLeft(card, 2);
+                canvas.Children.Add(card);
+                placed.Add(new PlacedCard(card, top, height, lane));
             }
+
+            // Le trait d'heure actuelle, seulement sur la colonne du jour.
+            if (today && DateTime.Now.Hour >= firstHour && DateTime.Now.Hour < lastHour)
+            {
+                DateTime now = DateTime.Now;
+                double y = (now.TimeOfDay - axisStart).TotalHours * HourHeight;
+                var line = new Border { Height = 2, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, y - 1, 0, 0) };
+                line.SetResourceReference(Border.BackgroundProperty, "Alert");
+                Panel.SetZIndex(line, 20);
+                dayHost.Children.Add(line);
+            }
+
+            Grid.SetColumn(hostBorder, index + 1);
+            TableGrid.Children.Add(hostBorder);
+            _canvases.Add(new DayCanvas(canvas, placed, laneEnds.Count));
+            canvas.SizeChanged += (_, _) => PlaceCards();
+        }
+
+        AddAllDay(columns, allDay);
+        PlaceCards();
+        AlignHeader();
+
+        // La vue s'ouvre sur le premier cours de la semaine.
+        if (firstLessonTop < double.MaxValue)
+        {
+            double offset = Math.Max(0, firstLessonTop - 12);
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded,
+                new Action(() => TableScroll.ScrollToVerticalOffset(offset)));
         }
     }
 
-    private void AddRow(GridLength height) => TableGrid.RowDefinitions.Add(new RowDefinition { Height = height });
-
-    private static DateTime StartOfWeek(DateTime date) => date.Date.AddDays(-(((int)date.DayOfWeek + 6) % 7));
+    private static void AddColumns(Grid grid, List<DateOnly> columns)
+    {
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(GutterWidth) });
+        foreach (DateOnly _ in columns)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition
+            {
+                Width = new GridLength(1, GridUnitType.Star),
+                MinWidth = 92,
+            });
+        }
+    }
 
     private void AddHeader(Grid target, List<DateOnly> columns)
     {
-        target.Children.Add(HeaderCell(target, ""));
-
         for (int index = 0; index < columns.Count; index++)
         {
             DateOnly date = columns[index];
             bool today = date == DateOnly.FromDateTime(DateTime.Today);
             var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             string name = date.ToDateTime(TimeOnly.MinValue).ToString("ddd", French).TrimEnd('.');
-            stack.Children.Add(new TextBlock
+            var day = new TextBlock
             {
-                Text = char.ToUpper(name[0], French) + name[1..],
-                FontSize = 13,
-                Foreground = Resource(today ? "Marge" : "Muted"),
+                Text = char.ToUpper(name[0], French) + name[1..] + " " + date.Day.ToString(French),
+                FontSize = 12.5,
                 FontWeight = today ? FontWeights.SemiBold : FontWeights.Normal,
-            });
-            stack.Children.Add(new TextBlock
-            {
-                Text = date.Day.ToString(),
-                FontFamily = (FontFamily)FindResource("UiDisplay"),
-                FontSize = 19,
-                FontWeight = today ? FontWeights.Bold : FontWeights.Normal,
-                Margin = new Thickness(0, 1, 0, 0),
-                Foreground = Resource(today ? "Marge" : "Ink"),
-            });
-            if (today)
-            {
-                stack.Children.Add(new Border
-                {
-                    Height = 3,
-                    Background = Resource("Marge"),
-                    CornerRadius = new CornerRadius(1.5),
-                    Margin = new Thickness(0, 4, 0, 0),
-                    HorizontalAlignment = HorizontalAlignment.Left,
-                    Width = 28,
-                });
-            }
+                FontFamily = (FontFamily)FindResource("Ui"),
+            };
+            day.SetResourceReference(TextBlock.ForegroundProperty, today ? "Accent" : "Muted");
+            stack.Children.Add(day);
 
             var cell = new Border
             {
-                Padding = new Thickness(10, 8, 10, 8),
-                Background = today ? Resource("SurfaceAlt") : Brushes.Transparent,
-                BorderBrush = Resource("Line"),
+                Padding = new Thickness(10, 10, 10, 10),
                 BorderThickness = new Thickness(0, 0, index == columns.Count - 1 ? 0 : 1, 1),
                 Child = stack,
             };
+            cell.SetResourceReference(Border.BorderBrushProperty, "Line");
+            if (today)
+            {
+                cell.SetResourceReference(Border.BackgroundProperty, "AccentSoft");
+            }
             Grid.SetColumn(cell, index + 1);
-            Grid.SetRow(cell, 0);
             target.Children.Add(cell);
         }
     }
 
-    private Border HeaderCell(Grid target, string text)
+    /// <summary>Les cours sans horaire : une bande au-dessus de l'axe.</summary>
+    private void AddAllDay(List<DateOnly> columns, List<EntLesson> allDay)
     {
-        var cell = new Border
+        if (allDay.Count == 0)
         {
-            Padding = new Thickness(10, 9, 10, 9),
-            BorderBrush = Resource("Line"),
-            BorderThickness = new Thickness(0, 0, 1, 1),
-            Child = new TextBlock
-            {
-                Text = text,
-                FontSize = 11,
-                Foreground = Resource("Faint"),
-                VerticalAlignment = VerticalAlignment.Center,
-            },
-        };
-        Grid.SetColumn(cell, 0);
-        Grid.SetRow(cell, 0);
-        return cell;
-    }
-
-    private void AddTimeCell(string start, string end, int row)
-    {
-        var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 0, 0) };
-        stack.Children.Add(new TextBlock
-        {
-            Text = start,
-            FontSize = 12,
-            Foreground = Resource("Muted"),
-        });
-        if (end.Length > 0)
-        {
-            stack.Children.Add(new TextBlock
-            {
-                Text = end,
-                FontSize = 11,
-                Foreground = Resource("Faint"),
-                Margin = new Thickness(0, 1, 0, 0),
-            });
+            AllDayGrid.Visibility = Visibility.Collapsed;
+            return;
         }
-
-        var cell = new Border
-        {
-            Padding = new Thickness(4, 7, 6, 7),
-            BorderBrush = Resource("Line"),
-            BorderThickness = new Thickness(0, 0, 1, 1),
-            Child = stack,
-        };
-        Grid.SetColumn(cell, 0);
-        Grid.SetRow(cell, row);
-        TableGrid.Children.Add(cell);
-    }
-
-    /// <summary>Remplit une ligne : une case par jour, avec les cours qui tombent dans ce créneau.</summary>
-    private void AddCells(List<DateOnly> columns, List<EntLesson> lessons,
-        (DateTimeOffset Start, DateTimeOffset End)? slot, int row)
-    {
+        AllDayGrid.Visibility = Visibility.Visible;
+        AllDayGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         for (int index = 0; index < columns.Count; index++)
         {
             DateOnly date = columns[index];
-            List<EntLesson> cellLessons = lessons
+            List<EntLesson> cellLessons = allDay
                 .Where(lesson => DateOnly.FromDateTime(lesson.Start?.LocalDateTime ?? DateTime.MinValue) == date)
-                .Where(lesson => slot is null
-                    ? lesson.Start is null || lesson.End is null
-                    : lesson.Start == slot.Value.Start && lesson.End == slot.Value.End)
                 .ToList();
-
-            bool today = date == DateOnly.FromDateTime(DateTime.Today);
+            var stack = new StackPanel { Margin = new Thickness(3, 6, 3, 2) };
+            foreach (EntLesson lesson in cellLessons)
+            {
+                stack.Children.Add(LessonCard(lesson, null, 46));
+            }
             var cell = new Border
             {
-                Padding = new Thickness(9, 8, 9, 9),
-                BorderBrush = Resource("Line"),
-                BorderThickness = new Thickness(0, 0, index == columns.Count - 1 ? 0 : 1, 1),
-                Background = today ? Resource("SurfaceAlt") : Brushes.Transparent,
-                MinHeight = 52,
+                BorderThickness = new Thickness(0, 0, index == columns.Count - 1 ? 0 : 1, 0),
+                Child = stack,
             };
-
-            if (cellLessons.Count > 0)
-            {
-                var stack = new StackPanel();
-                for (int position = 0; position < cellLessons.Count; position++)
-                {
-                    if (position > 0)
-                    {
-                        stack.Children.Add(new Border
-                        {
-                            Height = 1,
-                            Background = Resource("Line"),
-                            Margin = new Thickness(0, 7, 0, 7),
-                        });
-                    }
-                    stack.Children.Add(LessonBlock(cellLessons[position]));
-                }
-                cell.Child = stack;
-            }
-
+            cell.SetResourceReference(Border.BorderBrushProperty, "Line");
             Grid.SetColumn(cell, index + 1);
-            Grid.SetRow(cell, row);
-            TableGrid.Children.Add(cell);
+            AllDayGrid.Children.Add(cell);
         }
     }
 
-    // Palette des matières : bord et teinte, comme les intercalaires d'un classeur.
-    private static Brush LessonInk(string? subject) => SubjectPalette.Border(subject);
-
-    private static Brush LessonTint(string? subject) => SubjectPalette.Tint(subject);
-
-    private static Brush LessonText(string? subject) => SubjectPalette.Text(subject);
-
-    private FrameworkElement LessonBlock(EntLesson lesson)
+    private void PlaceCards()
     {
-        var stack = new StackPanel { Opacity = lesson.Canceled ? 0.5 : 1.0 };
-
-        // Une grille, pas une pile horizontale : sinon la matière ne se replie jamais.
-        var header = new Grid();
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        header.Children.Add(new TextBlock
+        foreach (DayCanvas day in _canvases)
         {
-            Text = string.IsNullOrWhiteSpace(lesson.Subject) ? "Cours" : lesson.Subject,
-            FontSize = 13,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = LessonText(lesson.Subject),
-            TextWrapping = TextWrapping.Wrap,
-        });
+            double width = day.Canvas.ActualWidth;
+            if (width <= 0)
+            {
+                continue;
+            }
+            int lanes = Math.Max(1, day.Lanes);
+            double laneWidth = Math.Max(20, (width - 4) / lanes);
+            foreach (PlacedCard card in day.Cards)
+            {
+                card.Card.Width = Math.Max(20, laneWidth - 2);
+                Canvas.SetLeft(card.Card, 2 + card.Lane * laneWidth);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Une carte de cours : matière, horaire et salle, puis le travail donné.
+    /// Un cours annulé reste lisible mais s'efface : rayures, titre barré,
+    /// et « Annulé » sur sa propre ligne.
+    /// </summary>
+    private Border LessonCard(EntLesson lesson, DateTime? start, double height)
+    {
+        Brush tint = SubjectPalette.Tint(lesson.Subject);
+        Brush border = SubjectPalette.Border(lesson.Subject);
+
+        var content = new Grid();
         if (lesson.Canceled)
         {
-            var badge = new Border
-            {
-                Background = Resource("Marge"),
-                CornerRadius = new CornerRadius(3),
-                Padding = new Thickness(5, 1, 5, 1),
-                Margin = new Thickness(6, 1, 0, 0),
-                VerticalAlignment = VerticalAlignment.Center,
-                Child = new TextBlock
-                {
-                    Text = "annulé",
-                    FontSize = 10,
-                    Foreground = Resource("Bg"),
-                },
-            };
-            Grid.SetColumn(badge, 1);
-            header.Children.Add(badge);
+            var stripes = new Rectangle { Fill = StripeBrush(), IsHitTestVisible = false };
+            content.Children.Add(stripes);
         }
-        stack.Children.Add(header);
 
-        string meta = string.Join(", ", new[] { lesson.Room, lesson.Teachers }
-            .Where(part => !string.IsNullOrWhiteSpace(part)));
-        if (meta.Length > 0)
+        var stack = new StackPanel { Margin = new Thickness(8, 5, 7, 5) };
+        var subject = new TextBlock
         {
-            stack.Children.Add(new TextBlock
+            Text = string.IsNullOrWhiteSpace(lesson.Subject) ? "Cours" : lesson.Subject,
+            FontSize = 12.5,
+            FontWeight = FontWeights.SemiBold,
+            FontFamily = (FontFamily)FindResource("Ui"),
+            Foreground = border,
+            TextWrapping = TextWrapping.Wrap,
+            MaxHeight = 34,
+        };
+        stack.Children.Add(subject);
+
+        // « 8h · B 204 » : l'horaire sur la carte, pas seulement dans la marge.
+        string time = start is { } from
+            ? $"{from.Hour}h" + (from.Minute > 0 ? $"{from.Minute:00}" : "")
+            : "Journée";
+        // Un cours annulé doit dire « Annulé » même sur une carte courte :
+        // on sacrifie d'abord la salle, puis le titre.
+        string room = lesson.Canceled || string.IsNullOrWhiteSpace(lesson.Room)
+            ? ""
+            : " · " + lesson.Room;
+        var meta = new TextBlock
+        {
+            Text = time + room,
+            FontSize = 11,
+            FontFamily = (FontFamily)FindResource("Ui"),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Margin = new Thickness(0, 1, 0, 0),
+        };
+        meta.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+        stack.Children.Add(meta);
+
+        if (lesson.Canceled)
+        {
+            var mention = new TextBlock
             {
-                Text = meta,
+                Text = "Annulé",
                 FontSize = 11,
-                Foreground = Resource("Faint"),
+                FontWeight = FontWeights.SemiBold,
+                FontFamily = (FontFamily)FindResource("Ui"),
                 Margin = new Thickness(0, 2, 0, 0),
-                TextWrapping = TextWrapping.Wrap,
-            });
+            };
+            mention.SetResourceReference(TextBlock.ForegroundProperty, "Alert");
+            stack.Children.Add(mention);
         }
 
-        if (!string.IsNullOrWhiteSpace(lesson.Title))
+        if (!string.IsNullOrWhiteSpace(lesson.Title) && height > 58)
         {
-            stack.Children.Add(new TextBlock
+            var title = new TextBlock
             {
                 Text = lesson.Title,
-                FontFamily = (FontFamily)FindResource("UiDisplay"),
-                FontStyle = FontStyles.Italic,
-                FontSize = 11.5,
-                Foreground = Resource("Muted"),
-                Margin = new Thickness(0, 3, 0, 0),
+                FontSize = 11,
+                FontFamily = (FontFamily)FindResource("Ui"),
                 TextWrapping = TextWrapping.Wrap,
-            });
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxHeight = 32,
+                Margin = new Thickness(0, 3, 0, 0),
+            };
+            title.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            if (lesson.Canceled)
+            {
+                title.TextDecorations = TextDecorations.Strikethrough;
+            }
+            stack.Children.Add(title);
         }
 
-        return new Border
+        content.Children.Add(stack);
+
+        var card = new Border
         {
-            Background = LessonTint(lesson.Subject),
-            BorderBrush = LessonInk(lesson.Subject),
-            BorderThickness = new Thickness(4, 0, 0, 0),
-            CornerRadius = new CornerRadius(6),
-            Padding = new Thickness(7, 4, 6, 5),
-            Child = stack,
+            Background = tint,
+            BorderBrush = border,
+            BorderThickness = new Thickness(3, 0, 0, 0),
+            CornerRadius = new CornerRadius(10),
+            Height = Math.Max(26, height),
+            Opacity = lesson.Canceled ? 0.55 : 1,
+            ClipToBounds = true,
+            Child = content,
+            ToolTip = string.IsNullOrWhiteSpace(lesson.Teachers)
+                ? null
+                : string.Join(", ", lesson.Teachers),
         };
+        return card;
     }
 
-    private Brush Resource(string key) => (Brush)FindResource(key);
+    /// <summary>Les rayures d'un cours annulé, dans la couleur de la ligne.</summary>
+    private Brush StripeBrush()
+    {
+        Color line = ((SolidColorBrush)FindResource("Muted")).Color;
+        var brush = new DrawingBrush
+        {
+            TileMode = TileMode.Tile,
+            Viewport = new Rect(0, 0, 8, 8),
+            ViewportUnits = BrushMappingMode.Absolute,
+            Viewbox = new Rect(0, 0, 8, 8),
+            ViewboxUnits = BrushMappingMode.Absolute,
+            Stretch = Stretch.Fill,
+            Opacity = 0.35,
+        };
+        var pen = new Pen(new SolidColorBrush(Color.FromArgb(90, line.R, line.G, line.B)), 1.4);
+        var geometry = new GeometryDrawing(null, pen,
+            new LineGeometry(new Point(0, 8), new Point(8, 0)));
+        brush.Drawing = geometry;
+        brush.Freeze();
+        return brush;
+    }
+
+    private static DateTime StartOfWeek(DateTime date) => date.Date.AddDays(-(((int)date.DayOfWeek + 6) % 7));
 
     private void UpdateWeekLabel()
     {
         DateTime monday = StartOfWeek(_week);
         DateTime sunday = monday.AddDays(6);
+        // Un seul format de date, partout : « 23 – 29 novembre 2026 ».
         WeekLabel.Text = monday.Month == sunday.Month
-            ? $"Semaine du {monday:d} au {sunday:d MMMM yyyy}"
-            : $"Semaine du {monday:d MMMM} au {sunday:d MMMM yyyy}";
+            ? $"{monday.Day} – {sunday.Day} {sunday.ToString("MMMM yyyy", French)}"
+            : $"{monday.Day} {monday.ToString("MMMM", French)} – {sunday.Day} {sunday.ToString("MMMM yyyy", French)}";
     }
 
-    private void OnPrevious(object sender, RoutedEventArgs e)
+    private async void OnPrevious(object sender, RoutedEventArgs e)
     {
         _week = _week.AddDays(-7);
-        _ = RefreshAsync();
+        await RefreshAsync();
+        Motion.SlideIn(TableShell, -16, horizontal: true);
     }
 
-    private void OnNext(object sender, RoutedEventArgs e)
+    private async void OnNext(object sender, RoutedEventArgs e)
     {
         _week = _week.AddDays(7);
-        _ = RefreshAsync();
+        await RefreshAsync();
+        Motion.SlideIn(TableShell, 16, horizontal: true);
     }
 
     private void OnThisWeek(object sender, RoutedEventArgs e)
@@ -593,4 +606,8 @@ public partial class SchedulePage : UserControl
     private void OnRefresh(object sender, RoutedEventArgs e) => _ = RefreshAsync(true);
 
     private void OnStateAction(object sender, RoutedEventArgs e) => _stateAction?.Invoke();
+
+    private sealed record PlacedCard(Border Card, double Top, double Height, int Lane);
+
+    private sealed record DayCanvas(Canvas Canvas, List<PlacedCard> Cards, int Lanes);
 }

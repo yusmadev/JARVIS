@@ -9,10 +9,9 @@ using Jarvis.Core.Ent;
 namespace Jarvis.Ui;
 
 /// <summary>
-/// Les réglages, en sections : identité, clés, ENT, Moodle, voix, apparence,
-/// ordinateur, mémoire, mot d'activation, diagnostic, raccourci. Cette page ne
-/// fait que créer les sections et relayer ce dont l'application a besoin ;
-/// chaque section vit dans un fichier de <c>Ui/Settings/</c>.
+/// Les réglages, en six sections : Profil, Voix, Micro, École, Services,
+/// Avancé. Cette page crée les sections et relaye ce dont l'application a
+/// besoin ; chaque section vit dans un fichier de <c>Ui/Settings/</c>.
 /// </summary>
 public partial class SettingsPage : UserControl
 {
@@ -25,6 +24,7 @@ public partial class SettingsPage : UserControl
     private readonly HotkeySection _hotkey;
     private readonly DiagnosticSection _diagnostic;
     private readonly AccountSection _account;
+    private bool _switching;
 
     public SettingsPage(AppConfig config, SecretStore secrets, Voice voice, EntService ent,
         Action entLogin, Action appearanceChanged, Func<uint, uint, bool> updateHotkey,
@@ -45,8 +45,7 @@ public partial class SettingsPage : UserControl
         _context.KeysChanged += () => KeysChanged?.Invoke();
 
         // L'ordre compte : l'ENT remplit le prénom et la classe quand ils sont
-        // vides, puis l'identité imposé ce que l'élève a saisi lui-même. Une
-        // identité posée avant l'ENT écraserait ce que l'ENT venait d'apporter.
+        // vides, puis l'identité impose ce que l'élève a saisi lui-même.
         _ent.Bind();
         new IdentitySection(this, _context).Bind();
         new PersonaSection(this, _context).Bind();
@@ -75,8 +74,6 @@ public partial class SettingsPage : UserControl
     /// <summary>Relit ce qui a pu changer en dehors des réglages (clés, ENT, voix).</summary>
     public void Reload()
     {
-        // Comme avant la découpe : les champs de clés, de Moodle et de voix
-        // ElevenLabs sont relus depuis la configuration, puis l'état affiché.
         _keys.Reload();
         _moodle.Reload();
         _voice.Reload();
@@ -93,21 +90,74 @@ public partial class SettingsPage : UserControl
 
     public void RefreshHotkeyDisplay() => _hotkey.RefreshFromSystem();
 
-    internal void ScrollToBottom() => PageScroll.ScrollToEnd();
+    // ---- Les six sections -------------------------------------------------
 
-    internal void ScrollToKeys() => ScrollTo(UnoRouterField, 420);
+    private void OnNavProfil(object sender, RoutedEventArgs e) => Show("Profil");
 
-    internal void ScrollToVoice() => ScrollTo(VoiceToggle, 26);
+    private void OnNavVoix(object sender, RoutedEventArgs e) => Show("Voix");
 
-    internal void ScrollToEnt() => ScrollTo(EntHeading, 26);
+    private void OnNavMicro(object sender, RoutedEventArgs e) => Show("Micro");
 
-    internal void ScrollToMoodle() => ScrollTo(MoodleUrlField, 120);
+    private void OnNavEcole(object sender, RoutedEventArgs e) => Show("École");
 
-    internal void ScrollToWake() => ScrollTo(WakeToggle, 26);
+    private void OnNavServices(object sender, RoutedEventArgs e) => Show("Services");
 
-    /// <summary>Amène un contrôle à <paramref name="offset"/> pixels du haut de la page.</summary>
-    private void ScrollTo(FrameworkElement target, double offset)
+    private void OnNavAvance(object sender, RoutedEventArgs e) => Show("Avancé");
+
+    /// <summary>Affiche une section et ramène la lecture en haut de celle-ci.</summary>
+    internal void Show(string pane)
     {
+        // Le XAML coche « Profil » pendant InitializeComponent, avant que les
+        // panneaux soient construits : on laisse alors le panneau par défaut.
+        if (!IsInitialized || PaneProfil is null)
+        {
+            return;
+        }
+
+        PaneProfil.Visibility = pane == "Profil" ? Visibility.Visible : Visibility.Collapsed;
+        PaneVoix.Visibility = pane == "Voix" ? Visibility.Visible : Visibility.Collapsed;
+        PaneMicro.Visibility = pane == "Micro" ? Visibility.Visible : Visibility.Collapsed;
+        PaneEcole.Visibility = pane == "École" ? Visibility.Visible : Visibility.Collapsed;
+        PaneServices.Visibility = pane == "Services" ? Visibility.Visible : Visibility.Collapsed;
+        PaneAvance.Visibility = pane == "Avancé" ? Visibility.Visible : Visibility.Collapsed;
+
+        // Le menu suit la section, sans rappeler les gestionnaires en boucle.
+        if (!_switching)
+        {
+            _switching = true;
+            NavProfil.IsChecked = pane == "Profil";
+            NavVoix.IsChecked = pane == "Voix";
+            NavMicro.IsChecked = pane == "Micro";
+            NavEcole.IsChecked = pane == "École";
+            NavServices.IsChecked = pane == "Services";
+            NavAvance.IsChecked = pane == "Avancé";
+            _switching = false;
+        }
+        PageScroll.ScrollToTop();
+    }
+
+    internal void ScrollToBottom()
+    {
+        Show("Avancé");
+        Dispatcher.BeginInvoke(new Action(() => PageScroll.ScrollToEnd()));
+    }
+
+    internal void ScrollToKeys() => Jump("Avancé", UnoRouterField, 420);
+
+    // Les raccourcis laissent le titre de la section au-dessus du contrôle :
+    // on arrive dans un panneau, pas sur une page coupée en haut.
+    internal void ScrollToVoice() => Jump("Voix", VoiceToggle, 150);
+
+    internal void ScrollToEnt() => Jump("École", EntHeading, 150);
+
+    internal void ScrollToMoodle() => Jump("École", MoodleUrlField, 150);
+
+    internal void ScrollToWake() => Jump("Micro", WakeToggle, 150);
+
+    /// <summary>Ouvre la bonne section puis amène le contrôle demandé à l'écran.</summary>
+    private void Jump(string pane, FrameworkElement target, double offset)
+    {
+        Show(pane);
         PageScroll.UpdateLayout();
         Point position = target.TranslatePoint(new Point(0, 0), PageScroll);
         PageScroll.ScrollToVerticalOffset(PageScroll.VerticalOffset + position.Y - offset);

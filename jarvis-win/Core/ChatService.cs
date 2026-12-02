@@ -772,7 +772,7 @@ public sealed class ChatService
             Ne recopie pas la figure dans ta réponse écrite : deux ou trois phrases de commentaire
             suffisent.
 
-            Nous sommes le {DateTime.Now:d MMMM yyyy}.
+            {LiveState.NowLine()}
             """;
 
         if (control)

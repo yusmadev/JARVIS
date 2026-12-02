@@ -1,65 +1,64 @@
-# Génère Assets\jarvis.ico : la boule plate, sur fond transparent, en 256 px.
-Add-Type -AssemblyName System.Drawing
-
-$size = 256
-$bitmap = New-Object System.Drawing.Bitmap $size, $size
-$graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-$graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-$graphics.Clear([System.Drawing.Color]::Transparent)
-
-$ball = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 243, 243, 241))
-$graphics.FillEllipse($ball, 6, 6, 244, 244)
-
-function New-Capsule([single]$x, [single]$y, [single]$w, [single]$h) {
-  $path = New-Object System.Drawing.Drawing2D.GraphicsPath
-  $r = $w / 2
-  $path.AddArc($x, $y, $w, $w, 180, 180)
-  $path.AddArc($x, $y + $h - $w, $w, $w, 0, 180)
-  $path.CloseFigure()
-  return $path
+# Génère l'identité de Jarvis : la boule au repos, celle du bureau.
+# Le rendu vient de l'application elle-même (Jarvis.exe --icon), jamais d'un
+# dessin parallèle en GDI+ : la marque de Windows et la boule ne peuvent pas
+# diverger. Sort deux fichiers :
+#   Assets\jarvis.ico         icône de l'exe, de la barre des tâches, de l'installateur
+#   Assets\jarvis-icon.png    la marque dans la fenêtre (barre de titre, réponses, bulle)
+#
+# L'ancien logo (tuile bleue, « J » sérif et trait rouge) est abandonné : il ne
+# montrait pas Jarvis, seulement une lettre.
+$ErrorActionPreference = "Stop"
+$root = Split-Path -Parent $PSScriptRoot
+$exe = Join-Path $root "bin\Debug\net10.0-windows10.0.19041.0\Jarvis.exe"
+if (-not (Test-Path $exe)) {
+    throw "Construis d'abord l'application : dotnet build Jarvis.csproj -c Debug"
 }
 
-$ink = New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 11, 11, 12))
-foreach ($eye in @(@(148, 110), @(182, 102))) {
-  $state = $graphics.Save()
-  $graphics.TranslateTransform($eye[0], $eye[1])
-  $graphics.RotateTransform(17)
-  $capsule = New-Capsule (-11) (-27) 22 54
-  $graphics.FillPath($ink, $capsule)
-  $capsule.Dispose()
-  $graphics.Restore($state)
-}
-
-$png = New-Object System.IO.MemoryStream
-$bitmap.Save($png, [System.Drawing.Imaging.ImageFormat]::Png)
-$graphics.Dispose()
-$bitmap.Dispose()
-$ball.Dispose()
-$ink.Dispose()
-
-$data = $png.ToArray()
-$png.Dispose()
-
-$assets = Join-Path (Split-Path -Parent $PSScriptRoot) "Assets"
+$assets = Join-Path $root "Assets"
 New-Item -ItemType Directory -Force -Path $assets | Out-Null
-$target = Join-Path $assets "jarvis.ico"
+$temp = Join-Path ([System.IO.Path]::GetTempPath()) ("jarvis-icon-" + [guid]::NewGuid().ToString("N"))
+New-Item -ItemType Directory -Force -Path $temp | Out-Null
 
-$stream = [System.IO.File]::Create($target)
-$writer = New-Object System.IO.BinaryWriter $stream
-$writer.Write([uint16]0)          # réservé
-$writer.Write([uint16]1)          # icône
-$writer.Write([uint16]1)          # une image
-$writer.Write([byte]0)            # largeur 256
-$writer.Write([byte]0)            # hauteur 256
-$writer.Write([byte]0)            # palette
-$writer.Write([byte]0)            # réservé
-$writer.Write([uint16]1)          # plans
-$writer.Write([uint16]32)         # bits par pixel
-$writer.Write([uint32]$data.Length)
-$writer.Write([uint32]22)         # décalage des données
-$writer.Write($data)
-$writer.Flush()
-$writer.Dispose()
-$stream.Dispose()
+# Chaque taille est rendue à sa taille réelle : le vectoriel reste net, au lieu
+# d'un grand PNG réduit qui bave à 16 px.
+$sizes = @(16, 20, 24, 32, 40, 48, 64, 128, 256)
+$frames = @{}
+foreach ($size in $sizes) {
+    $png = Join-Path $temp ("orb-" + $size + ".png")
+    # Jarvis.exe est une application graphique : PowerShell n'attend pas sa fin
+    # avec « & », d'où -Wait (sinon le PNG n'existe pas encore au test suivant).
+    Start-Process -FilePath $exe -ArgumentList @("--icon", $png, $size) -Wait
+    if (-not (Test-Path $png)) { throw "Rendu manquant pour $size px" }
+    $frames[$size] = [System.IO.File]::ReadAllBytes($png)
+}
 
-Write-Output ("icône écrite : " + $target + " (" + ($data.Length + 22) + " octets)")
+# Le PNG de l'interface : 256 px, transparent, posé tel quel dans la fenêtre.
+[System.IO.File]::WriteAllBytes((Join-Path $assets "jarvis-icon.png"), $frames[256])
+
+# L'ICO multi-tailles : Windows choisit la bonne selon barre des tâches, bureau,
+# explorateur, gestionnaire de tâches.
+$icoTarget = Join-Path $assets "jarvis.ico"
+$out = [System.IO.File]::Create($icoTarget)
+$writer = New-Object System.IO.BinaryWriter $out
+$writer.Write([uint16]0)                 # réservé
+$writer.Write([uint16]1)                 # type : icône
+$writer.Write([uint16]$sizes.Count)
+
+$offset = 6 + 16 * $sizes.Count
+foreach ($size in $sizes) {
+    $dimension = if ($size -ge 256) { 0 } else { $size }
+    $writer.Write([byte]$dimension)      # largeur (0 = 256)
+    $writer.Write([byte]$dimension)      # hauteur
+    $writer.Write([byte]0)               # palette
+    $writer.Write([byte]0)               # réservé
+    $writer.Write([uint16]1)             # plans
+    $writer.Write([uint16]32)            # bits par pixel
+    $writer.Write([uint32]$frames[$size].Length)
+    $writer.Write([uint32]$offset)
+    $offset += $frames[$size].Length
+}
+foreach ($size in $sizes) { $writer.Write($frames[$size]) }
+$writer.Flush(); $writer.Dispose(); $out.Dispose()
+
+Remove-Item -Recurse -Force $temp
+Write-Output ("icône écrite : " + (Join-Path $assets "jarvis-icon.png") + " et " + $icoTarget + " (" + $sizes.Count + " tailles)")

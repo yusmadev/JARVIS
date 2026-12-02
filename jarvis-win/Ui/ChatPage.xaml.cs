@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Jarvis.Core;
 
@@ -47,6 +48,9 @@ public partial class ChatPage : UserControl
         Scroll.ScrollChanged += (_, _) =>
             _stick = Scroll.ScrollableHeight - Scroll.VerticalOffset < 48;
 
+        // Le curseur est dans la saisie dès l'arrivée : aucun bouton ne prend
+        // le focus (et son anneau) au simple chargement de la page.
+        Loaded += (_, _) => FocusInput();
         UpdateEmpty();
     }
 
@@ -100,6 +104,7 @@ public partial class ChatPage : UserControl
     {
         _busy = busy;
         UpdateSend();
+        Status.Foreground = (Brush)FindResource("Muted");
         Status.Text = busy ? "réfléchit…" : "";
         Typing.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         StopButton.IsEnabled = busy;
@@ -160,7 +165,7 @@ public partial class ChatPage : UserControl
     {
         if (_chat.IsBusy)
         {
-            FlashStatus("Attends la fin de la réponse, ou appuie sur Stop.");
+            FlashStatus("Attends la fin de la réponse, ou appuie sur Stop.", alert: true);
             return;
         }
         Search.Clear();
@@ -168,6 +173,23 @@ public partial class ChatPage : UserControl
         Input.Clear();
         UpdateEmpty();
         FocusInput();
+    }
+
+    /// <summary>« Voir plus » : la réponse repliée s'affiche entière.</summary>
+    private void OnShowMoreClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button more || more.Parent is not Panel panel)
+        {
+            return;
+        }
+        foreach (UIElement child in panel.Children)
+        {
+            if (child is Border { Name: "BodyClip" } body)
+            {
+                body.MaxHeight = double.PositiveInfinity;
+            }
+        }
+        more.Visibility = Visibility.Collapsed;
     }
 
     private void OnCopyClick(object sender, RoutedEventArgs e)
@@ -184,7 +206,7 @@ public partial class ChatPage : UserControl
         catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidOperationException)
         {
             // Un autre programme tient le presse-papiers quelques millisecondes.
-            FlashStatus("Le presse-papiers est occupé, réessaie.");
+            FlashStatus("Le presse-papiers est occupé, réessaie.", alert: true);
         }
     }
 
@@ -253,12 +275,13 @@ public partial class ChatPage : UserControl
         FlashStatus("Fiche ajoutée à la révision.");
     }
 
-    private void FlashStatus(string text)
+    private void FlashStatus(string text, bool alert = false)
     {
         if (_busy)
         {
             return;
         }
+        Status.Foreground = (Brush)FindResource(alert ? "Alert" : "Muted");
         Status.Text = text;
         _statusTimer?.Stop();
         _statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };

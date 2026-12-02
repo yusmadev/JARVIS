@@ -30,10 +30,11 @@ internal sealed class VoiceSection(SettingsPage page, SettingsContext context)
         page.VoiceTest.Click += async (_, _) => await TestAsync();
         page.RateSlider.Value = context.Config.Voice.Rate;
         page.RateSlider.ValueChanged += (_, _) => ChangeRate();
-        page.RateLabel.Text = RateLabel();
+        page.RateValue.Text = RateText();
         BindBargeIn();
         BindEngine();
         BindEleven();
+        BindKokoro();
 
         // Le débit et la liste des voix se lisent dans la configuration : on les
         // remplit avant d'accepter le moindre enregistrement.
@@ -58,6 +59,13 @@ internal sealed class VoiceSection(SettingsPage page, SettingsContext context)
                 list.Add(new VoiceChoice(voice.ShortName, voice.Label, voice.Note));
             }
             page.VoiceHeading.Text = "Voix naturelles";
+        }
+        else if (context.Config.Voice.Engine == VoiceEngines.Kokoro)
+        {
+            // Kokoro 1.0 n'a qu'une voix française : pas de liste à parcourir.
+            list.Add(new VoiceChoice(KokoroTts.VoiceId, "Kokoro — voix française",
+                "locale, hors ligne, modèle de " + KokoroTts.ModelSize));
+            page.VoiceHeading.Text = "Voix locale";
         }
         else
         {
@@ -87,6 +95,18 @@ internal sealed class VoiceSection(SettingsPage page, SettingsContext context)
         int engine = page.EngineBox.SelectedIndex;
         page.WindowsVoicePanel.Visibility = engine == 2 ? Visibility.Collapsed : Visibility.Visible;
         page.ElevenPanel.Visibility = engine == 2 ? Visibility.Visible : Visibility.Collapsed;
+        page.KokoroPanel.Visibility = engine == 3 ? Visibility.Visible : Visibility.Collapsed;
+        RefreshPrivacy(engine);
+
+        if (engine == 3)
+        {
+            page.KokoroStatus.Text = !KokoroTts.Installed
+                ? "Modèle absent : télécharge-le une fois. En attendant, la voix Windows lit."
+                : !KokoroTts.Ready
+                    ? "Modèle installé, mais la voix française manque (dossier « voices ») : réinstalle Jarvis."
+                    : "Prêt : la voix lit hors ligne.";
+            page.KokoroDownload.IsEnabled = !KokoroTts.Installed;
+        }
 
         if (engine == 2)
         {
@@ -110,11 +130,30 @@ internal sealed class VoiceSection(SettingsPage page, SettingsContext context)
         context.Config.Save();
     }
 
-    private string RateLabel() => $"Débit  {(int)page.RateSlider.Value:+0;-0;0}";
+    /// <summary>Le débit en clair : « Rapide · 1,5× » se lit mieux que « +3 / 4 ».</summary>
+    private string RateText()
+    {
+        int rate = (int)page.RateSlider.Value;
+        string word = rate <= -2 ? "Lent" : rate >= 2 ? "Rapide" : "Normal";
+        double speed = 1 + rate * 0.15;
+        return $"{word} · {speed:0.0}×".Replace('.', ',');
+    }
+
+    /// <summary>Le message de confidentialité suit le moteur choisi.</summary>
+    private void RefreshPrivacy(int engine)
+    {
+        page.VoicePrivacy.Text = engine switch
+        {
+            3 => "Tout reste sur cet ordinateur : la voix locale lit hors ligne.",
+            1 => "Tout reste sur cet ordinateur : la voix de Windows lit hors ligne.",
+            2 => "Le texte est envoyé à ElevenLabs pendant la lecture. Rien n'est conservé.",
+            _ => "Le texte est envoyé à Microsoft pendant la lecture. Rien n'est conservé.",
+        };
+    }
 
     private void ChangeRate()
     {
-        page.RateLabel.Text = RateLabel();
+        page.RateValue.Text = RateText();
         if (_loading)
         {
             return;
@@ -177,6 +216,7 @@ internal sealed class VoiceSection(SettingsPage page, SettingsContext context)
         {
             VoiceEngines.ElevenLabs => 2,
             VoiceEngines.Windows => 1,
+            VoiceEngines.Kokoro => 3,
             _ => 0,
         };
         page.EngineBox.SelectionChanged += (_, _) =>
@@ -187,6 +227,7 @@ internal sealed class VoiceSection(SettingsPage page, SettingsContext context)
             }
             string engine = page.EngineBox.SelectedIndex switch
             {
+                3 => VoiceEngines.Kokoro,
                 2 => VoiceEngines.ElevenLabs,
                 1 => VoiceEngines.Windows,
                 _ => VoiceEngines.Neural,
@@ -203,6 +244,33 @@ internal sealed class VoiceSection(SettingsPage page, SettingsContext context)
             FillVoices();
             Refresh();
         };
+    }
+
+    /// <summary>Le téléchargement du modèle local, une seule fois.</summary>
+    private void BindKokoro()
+    {
+        page.KokoroDownload.Click += async (_, _) => await DownloadKokoroAsync();
+    }
+
+    private async Task DownloadKokoroAsync()
+    {
+        page.KokoroDownload.IsEnabled = false;
+        page.KokoroStatus.Text = "Téléchargement de la voix locale…";
+        var progress = new Progress<string>(text => page.KokoroStatus.Text = text);
+        try
+        {
+            await KokoroTts.DownloadAsync(progress);
+            page.KokoroStatus.Text = "Modèle installé : la voix lit hors ligne.";
+            FillVoices();
+        }
+        catch (Exception ex)
+        {
+            page.KokoroStatus.Text = "Téléchargement impossible : " + ex.Message;
+        }
+        finally
+        {
+            page.KokoroDownload.IsEnabled = !KokoroTts.Installed;
+        }
     }
 
     private void BindEleven()

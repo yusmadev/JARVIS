@@ -8,7 +8,8 @@ namespace Jarvis.Ui;
 
 /// <summary>
 /// Le rapport à coller dans un message d'aide (sans aucune clé) et le journal
-/// local, seul endroit où lire ce qui a échoué chez un élève.
+/// local, seul endroit où lire ce qui a échoué chez un élève. Tout ce qui sort
+/// passe par <see cref="Diagnostics.Redact"/> : ni chemin personnel, ni nom.
 /// </summary>
 internal sealed class DiagnosticSection(SettingsPage page, SettingsContext context)
 {
@@ -19,10 +20,43 @@ internal sealed class DiagnosticSection(SettingsPage page, SettingsContext conte
                               "Le texte lu par une voix naturelle est envoyé à Microsoft le temps de la synthèse ; " +
                               "tes notes et l'historique restent sur cet ordinateur.";
         page.CopyReport.Click += (_, _) => Copy();
+        page.SaveReport.Click += (_, _) => Save();
         page.OpenLog.Click += (_, _) => OpenLog();
     }
 
     private void Copy()
+    {
+        try
+        {
+            Clipboard.SetText(Diagnostics.Redact(Build()));
+            page.ReportStatus.Text = "Rapport copié.";
+        }
+        catch (Exception)
+        {
+            page.ReportStatus.Text = "Le presse-papiers a refusé le texte.";
+        }
+    }
+
+    /// <summary>
+    /// Le rapport complet dans un fichier, journal compris : c'est la pièce
+    /// qu'on demande d'envoyer quand un élève signale une panne.
+    /// </summary>
+    private void Save()
+    {
+        try
+        {
+            string text = Diagnostics.Redact(Build() + LogTail());
+            string path = Diagnostics.Save(text, AppConfig.Folder);
+            page.ReportStatus.Text = "Enregistré : " + path;
+        }
+        catch (Exception ex)
+        {
+            page.ReportStatus.Text = "Enregistrement impossible : " + ex.Message;
+        }
+    }
+
+    /// <summary>Le rapport brut ; il n'est jamais affiché sans caviardage.</summary>
+    private string Build()
     {
         var report = new StringBuilder();
         report.AppendLine($"Jarvis {typeof(SettingsPage).Assembly.GetName().Version?.ToString(3)}");
@@ -38,6 +72,7 @@ internal sealed class DiagnosticSection(SettingsPage page, SettingsContext conte
         string engine = context.Config.Voice.Engine switch
         {
             VoiceEngines.ElevenLabs => "ElevenLabs",
+            VoiceEngines.Kokoro => "Kokoro (hors ligne)",
             VoiceEngines.Neural => "voix naturelles (Edge)",
             _ => "Windows",
         };
@@ -56,15 +91,29 @@ internal sealed class DiagnosticSection(SettingsPage page, SettingsContext conte
         report.AppendLine("Actions des outils : " + Path.Combine(AppConfig.Folder, "actions.jsonl") +
                           " (à relire avant de le partager)");
         report.Append(LastEntError());
+        return report.ToString();
+    }
 
+    /// <summary>Les 40 dernières lignes du journal, ajoutées au fichier seulement.</summary>
+    private static string LogTail()
+    {
         try
         {
-            Clipboard.SetText(report.ToString());
-            page.ReportStatus.Text = "Rapport copié.";
+            if (!File.Exists(Log.Path))
+            {
+                return "";
+            }
+            string[] lines = File.ReadAllLines(Log.Path);
+            if (lines.Length == 0)
+            {
+                return "";
+            }
+            return Environment.NewLine + "Journal (40 dernières lignes) :" + Environment.NewLine +
+                   string.Join(Environment.NewLine, lines.TakeLast(40));
         }
-        catch (Exception)
+        catch (IOException)
         {
-            page.ReportStatus.Text = "Le presse-papiers a refusé le texte.";
+            return Environment.NewLine + "Journal : illisible.";
         }
     }
 

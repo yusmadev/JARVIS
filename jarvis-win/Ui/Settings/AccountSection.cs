@@ -142,7 +142,7 @@ internal sealed class AccountSection(SettingsPage page, SettingsContext context)
         page.ConnectionsList.Children.Clear();
         Supabase supabase = Client;
         Add("Compte", supabase.SignedIn ? "connecté" : "facultatif", supabase.SignedIn);
-        int keys = new[] { "groq", "openrouter", "unorouter", "cerebras", "mistral", "gemini" }
+        int keys = new[] { "groq", "openrouter", "unorouter", "mistral" }
             .Count(context.Secrets.Has);
         Add("Modèle de langage", keys == 0 ? "aucune clé" : keys + (keys > 1 ? " clés" : " clé"), keys > 0);
         Add("Mon Bureau Numérique", context.Ent.Connected ? "connecté" : "non connecté", context.Ent.Connected);
@@ -209,7 +209,7 @@ internal sealed class AccountSection(SettingsPage page, SettingsContext context)
                 report.Add("compte : " + ex.Message);
             }
         }
-        int keys = new[] { "groq", "openrouter", "unorouter", "cerebras", "mistral", "gemini" }
+        int keys = new[] { "groq", "openrouter", "unorouter", "mistral" }
             .Count(context.Secrets.Has);
         report.Add(keys > 0 ? keys + " clé(s) de modèle" : "aucune clé de modèle");
         report.Add(context.Ent.Connected ? "ENT connecté" : "ENT non connecté");

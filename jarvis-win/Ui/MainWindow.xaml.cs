@@ -24,6 +24,8 @@ public partial class MainWindow : Window
     private bool _maximizedToWorkArea;
     private Rect _restoreBounds;
     private int _pageIndex;
+    private readonly double _preferredWidth;
+    private readonly double _preferredHeight;
 
     public MainWindow(AppConfig config, SecretStore secrets, Voice voice, ChatService chat,
         RevisionStore revision, EntService ent, Action micToggle, Action appearanceChanged,
@@ -33,6 +35,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _config = config;
+        _preferredWidth = Width;
+        _preferredHeight = Height;
         // La version n'est plus dans la barre de titre (information de
         // développeur) : elle reste dans les propriétés du fichier et dans
         // Réglages → Diagnostic.
@@ -44,12 +48,11 @@ public partial class MainWindow : Window
         _settingsPage = new SettingsPage(config, secrets, voice, ent, entLogin, appearanceChanged,
             updateHotkey, wake, wakeToggled, mcp);
         _settingsPage.KeysChanged += RefreshProvider;
-        EntNav.Click += (_, _) => OpenEntSettings();
-        EntNav.Visibility = ent.Connected ? Visibility.Collapsed : Visibility.Visible;
         Host.Content = _chatPage;
 
         Loaded += (_, _) =>
         {
+            FitToWorkArea();
             MoveIndicator(animate: false);
             Motion.DrawRule(_chatPage.FindName("TitleRule") as Border);
         };
@@ -62,6 +65,28 @@ public partial class MainWindow : Window
     // La boule vit uniquement sur le bureau : la fenêtre n'a plus rien à recolorer.
     public void ApplyLook()
     {
+    }
+
+    /// <summary>
+    /// À 125 % ou 150 %, la zone de travail logique rétrécit : une fenêtre de
+    /// 1180 × 780 DIP ne tient plus sur un écran 1080p. On la ramène dans
+    /// l'espace disponible, sans jamais descendre sous les minima. Le facteur
+    /// sert aux captures de contrôle ; l'application utilise celui du système.
+    /// </summary>
+    internal void FitToWorkArea(double targetScale = 0)
+    {
+        DpiScale dpi = VisualTreeHelper.GetDpi(this);
+        if (targetScale <= 0)
+        {
+            targetScale = dpi.DpiScaleX;
+        }
+        // WorkArea est déjà en DIP au facteur du moment : on le ramène au
+        // facteur demandé pour simuler un autre pourcentage d'affichage.
+        double ratio = dpi.DpiScaleX / targetScale;
+        double width = SystemParameters.WorkArea.Width * ratio;
+        double height = SystemParameters.WorkArea.Height * ratio;
+        Width = Math.Min(_preferredWidth, Math.Max(MinWidth, width - 32));
+        Height = Math.Min(_preferredHeight, Math.Max(MinHeight, height - 32));
     }
 
     public void ShowChat()
@@ -88,7 +113,7 @@ public partial class MainWindow : Window
     internal void PreviewSettingsVoice()
     {
         ShowSettings();
-        _settingsPage.ScrollToVoice();
+        _settingsPage.Show("Voix");
     }
 
     internal void PreviewSettingsKeys()
@@ -121,6 +146,36 @@ public partial class MainWindow : Window
         _settingsPage.ScrollToWake();
     }
 
+    internal void PreviewSettingsProfil()
+    {
+        ShowSettings();
+        _settingsPage.Show("Profil");
+    }
+
+    internal void PreviewSettingsMicro()
+    {
+        ShowSettings();
+        _settingsPage.Show("Micro");
+    }
+
+    internal void PreviewSettingsEcole()
+    {
+        ShowSettings();
+        _settingsPage.Show("École");
+    }
+
+    internal void PreviewSettingsServices()
+    {
+        ShowSettings();
+        _settingsPage.Show("Services");
+    }
+
+    internal void PreviewSettingsAvance()
+    {
+        ShowSettings();
+        _settingsPage.Show("Avancé");
+    }
+
     internal void PreviewSchedule(IReadOnlyList<EntDay> days)
     {
         ScheduleNav.IsChecked = true;
@@ -149,15 +204,8 @@ public partial class MainWindow : Window
         _notesPage.Preview(notes, absences);
     }
 
-    private void OpenEntSettings()
-    {
-        ShowSettings();
-        _settingsPage.ScrollToEnt();
-    }
-
     public void OnEntConnected()
     {
-        EntNav.Visibility = Visibility.Collapsed;
         _settingsPage.RefreshEnt();
         _schedulePage.ForceReload();
         if (ReferenceEquals(Host.Content, _homeworkPage))
@@ -191,7 +239,8 @@ public partial class MainWindow : Window
         // La couleur dépend de la présence d'un fournisseur configuré, pas du
         // texte : au démarrage, le libellé n'est encore ni « Groq » ni « hors
         // ligne », et le point restait gris alors que les clés étaient bonnes.
-        Dot.Fill = (Brush)FindResource(_chatPage.HasProvider() ? "Ready" : "Faint");
+        Dot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty,
+            _chatPage.HasProvider() ? "Success" : "Muted");
     }
 
     public void AllowClose() => _allowClose = true;
@@ -428,8 +477,5 @@ public partial class MainWindow : Window
         ShowPage(_settingsPage, 5);
         _settingsPage.Reload();
         _settingsPage.RefreshEnt();
-        EntNav.Visibility = _config.Ent.StudentId.Length > 0
-            ? Visibility.Collapsed
-            : Visibility.Visible;
     }
 }

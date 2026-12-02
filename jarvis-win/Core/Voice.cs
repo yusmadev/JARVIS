@@ -13,6 +13,9 @@ public static class VoiceEngines
     public const string Neural = "edge";
     public const string Windows = "windows";
     public const string ElevenLabs = "elevenlabs";
+
+    /// <summary>Voix neuronale locale (Kokoro), gratuite et hors ligne.</summary>
+    public const string Kokoro = "kokoro";
 }
 
 /// <summary>
@@ -38,6 +41,7 @@ public sealed class Voice : IDisposable
     private WaveOutEvent? _output;
     private int _generation;
     private bool _pumping;
+    private bool _kokoroWarned;
     private string? _apiVoice;
 
     public Voice(AppConfig config, SecretStore secrets)
@@ -327,6 +331,46 @@ public sealed class Voice : IDisposable
                 if (generation != _generation)
                 {
                     return null;
+                }
+            }
+        }
+
+        // La voix locale : aucun réseau, aucune clé. Le modèle absent ne bloque
+        // rien, la voix Windows prend la suite en le signalant une fois.
+        if (_config.Voice.Engine == VoiceEngines.Kokoro)
+        {
+            if (!KokoroTts.Ready)
+            {
+                if (!_kokoroWarned)
+                {
+                    _kokoroWarned = true;
+                    string reason = !KokoroTts.Installed
+                        ? "modèle absent (Réglages → Voix)"
+                        : "voix française absente (réinstalle Jarvis)";
+                    Fail("Voix locale : " + reason + " — voix Windows utilisée.");
+                    Log.Error("voix locale indisponible : " + reason, null);
+                }
+            }
+            else
+            {
+                try
+                {
+                    string local = await KokoroTts.RenderFileAsync(text);
+                    // Un WAV de 44 octets n'a que son en-tête : rien à dire.
+                    if (generation != _generation || new FileInfo(local).Length <= 44)
+                    {
+                        TryDelete(local);
+                        return null;
+                    }
+                    return local;
+                }
+                catch (Exception ex)
+                {
+                    Fail("Voix locale : " + ex.Message);
+                    if (generation != _generation)
+                    {
+                        return null;
+                    }
                 }
             }
         }

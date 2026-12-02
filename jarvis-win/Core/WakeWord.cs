@@ -27,8 +27,16 @@ public sealed class WakeWord : IDisposable
     private const string ModelUrl =
         "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/";
 
+    /// <summary>
+    /// La file d'audio en attente. 64 blocs de 80 ms = 5,1 s de marge : sur un
+    /// PC de lycée, une inférence ONNX peut dépasser les 80 ms d'un bloc, et une
+    /// file trop courte perdait des blocs — donc des « Hey Jarvis » entiers.
+    /// </summary>
+    private const int QueueBlocks = 64;
+
     private readonly AppConfig _config;
-    private readonly BlockingCollection<short[]> _queue = new(new ConcurrentQueue<short[]>(), 24);
+    private readonly BlockingCollection<short[]> _queue =
+        new(new ConcurrentQueue<short[]>(), QueueBlocks);
     private readonly object _stateLock = new();
     private readonly ManualResetEventSlim _closed = new(true);
     private WaveInEvent? _input;
@@ -115,6 +123,10 @@ public sealed class WakeWord : IDisposable
             {
                 IsBackground = true,
                 Name = "Jarvis-HeyJarvis",
+                // L'inférence doit passer devant le reste : sur un processeur
+                // déjà chargé, un bloc traité trop tard laissait la file se
+                // remplir et la détection devenait aléatoire.
+                Priority = ThreadPriority.AboveNormal,
             };
             // Tout est posé avant le départ du thread : un Stop concurrent voit soit
             // rien, soit une écoute complète, jamais un état à moitié construit.
@@ -173,6 +185,22 @@ public sealed class WakeWord : IDisposable
         return released;
     }
 
+    /// <summary>
+    /// Met un bloc dans la file. Si elle est pleine, on jette le plus ancien
+    /// plutôt que le nouveau : le mot d'activation est toujours dans les blocs
+    /// les plus récents, et jeter le dernier revenait à ignorer ce que le micro
+    /// venait d'entendre.
+    /// </summary>
+    private void Enqueue(short[] samples)
+    {
+        if (_queue.TryAdd(samples))
+        {
+            return;
+        }
+        _queue.TryTake(out _);
+        _queue.TryAdd(samples);
+    }
+
     private void Listen(CancellationToken token)
     {
         WaveInEvent? input = null;
@@ -183,13 +211,15 @@ public sealed class WakeWord : IDisposable
             {
                 WaveFormat = new WaveFormat(SampleRate, 16, 1),
                 BufferMilliseconds = 80,
-                NumberOfBuffers = 4,
+                // 8 tampons au lieu de 4 : le pilote a plus de place pour
+                // attendre que le thread de détection se libère.
+                NumberOfBuffers = 8,
             };
             input.DataAvailable += (_, e) =>
             {
                 var samples = new short[e.BytesRecorded / 2];
                 Buffer.BlockCopy(e.Buffer, 0, samples, 0, samples.Length * 2);
-                _queue.TryAdd(samples);
+                Enqueue(samples);
             };
             input.StartRecording();
             lock (_stateLock)
@@ -198,8 +228,10 @@ public sealed class WakeWord : IDisposable
             }
 
             float threshold = (float)Math.Clamp(_config.Wake.Threshold, 0.15, 0.95);
-            // Le mot se prononce sur ~600 ms : garder le meilleur score des quatre
-            // derniers blocs évite de rater un pic coupé par le découpage en 80 ms.
+            // Le mot se prononce sur ~600 ms, soit sept ou huit blocs : garder le
+            // meilleur score des cinq derniers évite de rater un pic coupé par le
+            // découpage. Deux blocs de plus qu'avant, parce qu'un « Hey Jarvis »
+            // dit vite passait parfois juste entre deux fenêtres.
             var recent = new Queue<float>();
             while (!token.IsCancellationRequested)
             {
@@ -208,7 +240,7 @@ public sealed class WakeWord : IDisposable
                     continue;
                 }
                 recent.Enqueue(detector.Push(chunk));
-                while (recent.Count > 4)
+                while (recent.Count > 5)
                 {
                     recent.Dequeue();
                 }

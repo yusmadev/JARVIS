@@ -25,8 +25,16 @@ public static class ComputerTools
     /// Vrai quand l'élève a réglé cet outil sur « toujours autoriser » : la
     /// confirmation est alors sautée. Posé par <see cref="ToolBox"/> autour de
     /// l'appel, pour que chacun des outils n'ait pas à connaître les réglages.
+    /// Le drapeau suit le fil asynchrone et non le processus : deux outils menés
+    /// en parallèle ne se volent plus l'accord l'un de l'autre.
     /// </summary>
-    public static bool AutoApprove { get; set; }
+    private static readonly AsyncLocal<bool> Approved = new();
+
+    public static bool AutoApprove
+    {
+        get => Approved.Value;
+        set => Approved.Value = value;
+    }
 
     /// <summary>Une confirmation peut-elle être demandée, ou est-elle déjà accordée ?</summary>
     private static bool CanConfirm => AutoApprove || Confirm is not null;
@@ -34,6 +42,44 @@ public static class ComputerTools
     /// <summary>L'accord de l'élève, sauf si cet outil est réglé sur « toujours ».</summary>
     private static bool Ask(string title, string detail) =>
         AutoApprove || (Confirm is not null && Confirm(title, detail));
+
+    /// <summary>
+    /// Applique la politique : refuse, demande, ou laisse passer. Renvoie le
+    /// message à donner au modèle, ou null quand l'action continue. Une décision
+    /// « demander » de la politique n'est jamais couverte par « toujours
+    /// autoriser » : elle porte sur ce qu'il y a dans la fenêtre, pas sur l'outil.
+    /// </summary>
+    private static string? Guard(SafetyVerdict verdict)
+    {
+        if (verdict.Refused)
+        {
+            return "Action refusée : " + verdict.Reason;
+        }
+        if (verdict.Decision != SafetyDecision.Confirm)
+        {
+            return null;
+        }
+        if (Confirm is null)
+        {
+            return "Action sensible : la confirmation n'est pas disponible, je ne la fais pas.";
+        }
+        return Confirm("Action sensible", verdict.Reason) ? null : "L'élève a refusé l'action.";
+    }
+
+    /// <summary>Le processus de la fenêtre au premier plan, sans extension.</summary>
+    public static string ForegroundProcess()
+    {
+        GetWindowThreadProcessId(GetForegroundWindow(), out uint pid);
+        try
+        {
+            return pid == 0 ? "" : Process.GetProcessById((int)pid).ProcessName;
+        }
+        catch (Exception)
+        {
+            // Processus terminé entre le clic et la question.
+            return "";
+        }
+    }
 
     private static readonly string Profile =
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -112,6 +158,11 @@ public static class ComputerTools
         {
             return "Précise l'application à fermer.";
         }
+        SafetyVerdict closing = Safety.ForWindow(key, "");
+        if (closing.Refused)
+        {
+            return "Fermeture refusée : " + closing.Reason;
+        }
         if (!CanConfirm)
         {
             return "Action bloquée : la confirmation n'est pas disponible.";
@@ -157,6 +208,12 @@ public static class ComputerTools
         if (!File.Exists(full) && !Directory.Exists(full))
         {
             return "Introuvable : " + full;
+        }
+        SafetyVerdict opening = Safety.ForOpen(full);
+        if (opening.Decision == SafetyDecision.Confirm &&
+            !Ask("Ouvrir un programme", opening.Reason))
+        {
+            return "L'élève a refusé l'ouverture.";
         }
         try
         {
@@ -231,6 +288,10 @@ public static class ComputerTools
         {
             return OutsideProfile;
         }
+        if (Guard(Safety.ForPath(full)) is string refused)
+        {
+            return refused;
+        }
         if (!File.Exists(full))
         {
             return "Fichier introuvable : " + full;
@@ -262,6 +323,10 @@ public static class ComputerTools
         if (!InsideProfile(full))
         {
             return OutsideProfile;
+        }
+        if (Guard(Safety.ForPath(full)) is string refused)
+        {
+            return refused;
         }
         if (!CanConfirm)
         {
@@ -484,6 +549,10 @@ public static class ComputerTools
 
     public static string Click(string text)
     {
+        if (Guard(Safety.ForWindow(ForegroundProcess(), ForegroundTitle())) is string refused)
+        {
+            return refused;
+        }
         try
         {
             AutomationElement? element = FindByText(text);
@@ -513,6 +582,10 @@ public static class ComputerTools
 
     public static string ClickAt(int x, int y, string button)
     {
+        if (Guard(Safety.ForWindow(ForegroundProcess(), ForegroundTitle())) is string refused)
+        {
+            return refused;
+        }
         int width = GetSystemMetrics(78);
         int height = GetSystemMetrics(79);
         if (x < 0 || y < 0 || x > width || y > height)
@@ -531,6 +604,10 @@ public static class ComputerTools
 
     public static string Type(string text)
     {
+        if (Guard(Safety.ForWindow(ForegroundProcess(), ForegroundTitle())) is string refused)
+        {
+            return refused;
+        }
         if (text.Length == 0)
         {
             return "Rien à taper.";
@@ -547,7 +624,7 @@ public static class ComputerTools
             bool had = System.Windows.Clipboard.ContainsText();
             string backup = had ? System.Windows.Clipboard.GetText() : "";
             System.Windows.Clipboard.SetText(text);
-            Keys("ctrl+v");
+            SendKeys("ctrl+v");
             Thread.Sleep(180);
             if (had)
             {
@@ -566,6 +643,16 @@ public static class ComputerTools
     }
 
     public static string Keys(string sequence)
+    {
+        if (Guard(Safety.ForWindow(ForegroundProcess(), ForegroundTitle())) is string refused)
+        {
+            return refused;
+        }
+        return SendKeys(sequence);
+    }
+
+    /// <summary>Les touches, sans repasser par la politique (appel interne).</summary>
+    private static string SendKeys(string sequence)
     {
         string[] parts = sequence.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (parts.Length == 0)
@@ -605,6 +692,11 @@ public static class ComputerTools
 
     public static async Task<string> CommandAsync(string command, CancellationToken token)
     {
+        SafetyVerdict run = Safety.ForCommand(command);
+        if (run.Refused)
+        {
+            return "Commande refusée : " + run.Reason;
+        }
         if (!CanConfirm)
         {
             return "Action bloquée : la confirmation n'est pas disponible.";

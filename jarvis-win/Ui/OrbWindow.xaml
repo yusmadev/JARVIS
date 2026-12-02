@@ -20,8 +20,17 @@
     <ui:OrbView x:Name="Orb" Margin="16" TrackCursor="True">
       <ui:OrbView.Effect>
         <DropShadowEffect BlurRadius="12" ShadowDepth="8" Direction="270" Opacity="0.25"
-                          Color="#1A2233" />
+                          Color="#161A33" />
       </ui:OrbView.Effect>
     </ui:OrbView>
+
+    <!-- Le temps restant du minuteur, dans une pastille sous la boule. -->
+    <Border x:Name="TimerPill" Background="{DynamicResource Surface}"
+            BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="999"
+            Padding="8,1" HorizontalAlignment="Center" VerticalAlignment="Bottom"
+            Margin="0,0,0,1" Visibility="Collapsed" IsHitTestVisible="False">
+      <TextBlock x:Name="TimerText" Text="0:00" FontFamily="{StaticResource Ui}"
+                 FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
+    </Border>
   </Grid>
 </Window>

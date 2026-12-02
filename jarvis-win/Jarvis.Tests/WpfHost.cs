@@ -34,6 +34,13 @@ internal static class WpfHost
                     // sur « L'objet Application est en cours de fermeture ».
                     ShutdownMode = ShutdownMode.OnExplicitShutdown,
                 };
+                // Mêmes dictionnaires que App.xaml, dans le même ordre : les
+                // jetons de couleur d'abord, les composants ensuite. Sans le
+                // premier, FindResource("Ink") lève dans les pages de réglages.
+                application.Resources.MergedDictionaries.Add(new ResourceDictionary
+                {
+                    Source = new Uri("pack://application:,,,/Jarvis;component/Ui/Theme.Light.xaml", UriKind.Absolute),
+                });
                 application.Resources.MergedDictionaries.Add(new ResourceDictionary
                 {
                     Source = new Uri("pack://application:,,,/Jarvis;component/Ui/Theme.xaml", UriKind.Absolute),

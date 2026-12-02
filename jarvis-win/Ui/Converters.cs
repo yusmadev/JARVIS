@@ -13,6 +13,19 @@ public sealed class BoolToVisibility : IValueConverter
         value is Visibility.Visible;
 }
 
+/// <summary>
+/// Une réponse assez longue pour être repliée : au-delà de 900 caractères,
+/// le fil montre un aperçu et un lien « Voir plus ».
+/// </summary>
+public sealed class OverflowVisibility : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is string text && text.Length > 900 ? Visibility.Visible : Visibility.Collapsed;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        throw new NotSupportedException();
+}
+
 /// <summary>Teinte pâle de la matière, pour la pastille du cahier de textes.</summary>
 public sealed class SubjectTint : IValueConverter
 {

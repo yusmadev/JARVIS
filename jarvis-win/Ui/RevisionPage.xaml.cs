@@ -59,9 +59,8 @@ public partial class RevisionPage : UserControl
     private void UpdateSubtitle()
     {
         Subtitle.Text = _due.Count == 0
-            ? "Les fiches reviennent à J+1, J+3, J+7, J+14, puis J+30."
-            : $"{_due.Count} fiche{(_due.Count > 1 ? "s" : "")} à revoir aujourd'hui. "
-              + "Les fiches reviennent ensuite à J+1, J+3, J+7, J+14, puis J+30.";
+            ? "Une fiche à la fois, à revoir après 1, 3, 7, 14 puis 30 jours."
+            : $"{_due.Count} fiche{(_due.Count > 1 ? "s" : "")} à revoir aujourd'hui.";
     }
 
     /// <summary>Rendu de contrôle : une fiche d'exemple, sans toucher au fichier réel.</summary>
@@ -76,8 +75,7 @@ public partial class RevisionPage : UserControl
             Subject = "Maths",
         });
         _index = 0;
-        Subtitle.Text = "1 fiche à revoir aujourd'hui. Les fiches reviennent ensuite à J+1, "
-            + "J+3, J+7, J+14, puis J+30.";
+        Subtitle.Text = "1 fiche à revoir aujourd'hui.";
         ShowCurrent();
     }
 
@@ -94,13 +92,18 @@ public partial class RevisionPage : UserControl
 
         RevisionCard card = _due[_index];
         Counter.Text = $"{_index + 1} / {_due.Count}";
-        Subject.Text = card.Subject;
+        Subject.Text = string.IsNullOrWhiteSpace(card.Subject) ? "Fiche" : card.Subject;
+        SubjectChip.Background = SubjectPalette.Tint(card.Subject);
+        Subject.Foreground = SubjectPalette.Border(card.Subject);
         Question.Text = card.Question;
         Answer.Text = card.Answer;
         AnswerBox.Visibility = Visibility.Collapsed;
+        NextPanel.Visibility = Visibility.Collapsed;
         RevealButton.Visibility = Visibility.Visible;
         AgainButton.Visibility = Visibility.Collapsed;
         KnownButton.Visibility = Visibility.Collapsed;
+        QuizButton.Visibility = Visibility.Visible;
+        DeleteButton.Visibility = Visibility.Visible;
     }
 
     private RevisionCard Current => _due[_index];
@@ -128,6 +131,13 @@ public partial class RevisionPage : UserControl
         {
             return;
         }
+        // Supprimer une fiche ne se rattrape pas : on demande confirmation.
+        if (System.Windows.MessageBox.Show("Supprimer cette fiche ? Elle ne reviendra plus.",
+                "Jarvis — supprimer une fiche", MessageBoxButton.YesNo,
+                MessageBoxImage.Warning) != MessageBoxResult.Yes)
+        {
+            return;
+        }
         _store.Remove(Current);
         _due.RemoveAt(_index);
         _index = Math.Min(_index, _due.Count);
@@ -143,20 +153,35 @@ public partial class RevisionPage : UserControl
         }
         RevisionCard card = Current;
         _store.Grade(card, known);
-        GradeStatus.Text = known ? "Revue programmée." : "Elle reviendra demain.";
-        _index++;
-        // La confirmation reste lisible un instant avant la fiche suivante.
-        var next = new System.Windows.Threading.DispatcherTimer
-        {
-            Interval = TimeSpan.FromMilliseconds(600),
-        };
-        next.Tick += (_, _) =>
-        {
-            next.Stop();
-            ShowCurrent();
-        };
-        next.Start();
+        int days = Math.Max(1, (card.Due.Date - DateTime.Today).Days);
+        GradeStatus.Text = known
+            ? $"Tu reverras cette fiche dans {days} jour{(days > 1 ? "s" : "")}."
+            : "Tu reverras cette fiche demain.";
+        RevealButton.Visibility = Visibility.Collapsed;
+        AgainButton.Visibility = Visibility.Collapsed;
+        KnownButton.Visibility = Visibility.Collapsed;
+        QuizButton.Visibility = Visibility.Collapsed;
+        DeleteButton.Visibility = Visibility.Collapsed;
+        AnswerBox.Visibility = Visibility.Visible;
+        NextPanel.Visibility = Visibility.Visible;
     }
+
+    /// <summary>Passe à la fiche suivante après le verdict.</summary>
+    private void OnNextCard(object sender, RoutedEventArgs e)
+    {
+        _index++;
+        ShowCurrent();
+    }
+
+    private void OnQuestionChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) =>
+        NewQuestionHint.Visibility = NewQuestion.Text.Length == 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+    private void OnAnswerChanged(object sender, System.Windows.Controls.TextChangedEventArgs e) =>
+        NewAnswerHint.Visibility = NewAnswer.Text.Length == 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
     private void OnAdd(object sender, RoutedEventArgs e)
     {

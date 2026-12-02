@@ -5,7 +5,11 @@
              ShutdownMode="OnExplicitShutdown">
   <Application.Resources>
     <ResourceDictionary>
+      <!-- Le premier dictionnaire porte les jetons de couleur : c'est celui
+           que ThemePalette remplace quand Windows change de thème. Theme.xaml
+           vient ensuite et ne contient que des composants. -->
       <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Ui/Theme.Light.xaml" />
         <ResourceDictionary Source="Ui/Theme.xaml" />
       </ResourceDictionary.MergedDictionaries>
     </ResourceDictionary>

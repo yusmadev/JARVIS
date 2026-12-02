@@ -73,7 +73,7 @@ public partial class App : Application
 
 	private DesktopOverlay? _aura;
 
-	private WhiteboardWindow? _board;
+	private BoardWindow? _board;
 
 	private string? _auraLive;
 
@@ -125,6 +125,16 @@ public partial class App : Application
 	protected override void OnStartup(StartupEventArgs e)
 	{
 		base.OnStartup(e);
+		// Les menus contextuels s'ouvrent en 0,15 s, sauf animations réduites
+		// (Motion.Fade coupe tout quand le réglage l'exige).
+		EventManager.RegisterClassHandler(typeof(ContextMenu), ContextMenu.OpenedEvent,
+			new RoutedEventHandler((sender, _) =>
+			{
+				if (sender is ContextMenu menu)
+				{
+					Jarvis.Ui.Motion.Fade(menu, 0.15);
+				}
+			}));
 #if !JARVIS_RELEASE
 		// Les commandes de vérification (--snapshot, --ent-check…) ne sont
 		// compilées qu'en Debug : l'exe livré ne les embarque pas
@@ -230,12 +240,27 @@ public partial class App : Application
 		{
 			_config.SetupCompleted = true;
 		}
+		bool setupOpen = false;
+		void ShowSetup()
+		{
+			if (setupOpen)
+			{
+				return;
+			}
+			setupOpen = true;
+			try
+			{
+				new SetupWindow(_config, _secrets, _ent, OpenEntLogin, () => { }).ShowDialog();
+			}
+			finally
+			{
+				setupOpen = false;
+			}
+		}
+
 		if (!_config.SetupCompleted)
 		{
-			SetupWindow setupWindow = new SetupWindow(_config, _secrets, _ent, OpenEntLogin, () =>
-			{
-			});
-			setupWindow.ShowDialog();
+			ShowSetup();
 		}
 		_chat.BusyChanged += busy => Dispatcher.Invoke(() =>
 		{
@@ -257,7 +282,13 @@ public partial class App : Application
 			_orb.SetState(speaking ? OrbState.Talking : _chat.IsBusy ? OrbState.Thinking : OrbState.Idle));
 		// Une panne de clé se voit sur le personnage : la bulle de texte passe,
 		// la boule reste, et c'est elle qu'on regarde toute la journée.
-		_chat.KeyMissing += () => Dispatcher.InvokeAsync(FlashAlert);
+		_chat.KeyMissing += () => Dispatcher.InvokeAsync(() =>
+		{
+			FlashAlert();
+			// Une question posée sans clé : la fenêtre de départ revient avec son
+			// bouton unique, plutôt qu'un message qui renvoie vers sept champs.
+			ShowSetup();
+		});
 		_main = new MainWindow(_config, _secrets, _voice, _chat, new RevisionStore(), _ent, ToggleMic, ApplyAppearance, OpenEntLogin, UpdateHotkey, _wake, SetWakeEnabled, _mcp, ListenForQuizAsync);
 		HotkeyChanged += _main.RefreshHotkeyDisplay;
 		// Se replier sur la boule ne doit pas ressembler à un plantage ou à une sortie.
@@ -283,7 +314,7 @@ public partial class App : Application
 				(_aura ??= new DesktopOverlay()).Pulse(x, y);
 			}
 		});
-		Board.Show = script => Dispatcher.Invoke(() => ShowBoard(script));
+		Board.Show = document => Dispatcher.Invoke(() => ShowBoard(document));
 #if !JARVIS_RELEASE
 		if (_auraLive != null)
 		{
@@ -768,8 +799,8 @@ public partial class App : Application
 		{
 			if (_hotkeySource != null)
 			{
-				UnregisterHotKey(_hotkeySource.Handle, 1);
-				UnregisterHotKey(_hotkeySource.Handle, 2);
+				UnregisterHotKey(_hotkeySource.Handle, HotkeyId);
+				UnregisterHotKey(_hotkeySource.Handle, TemporaryHotkeyId);
 				_hotkeySource.RemoveHook(HotkeyHook);
 			}
 			_wake?.Stop();
@@ -851,76 +882,68 @@ public partial class App : Application
 
 	private void OpenBoardHint()
 	{
-		ShowBoard(new BoardScene("Tableau blanc", new BoardElement[5]
+		ShowBoard(new BoardDocument
 		{
-			new BoardElement
-			{
-				Id = "titre",
-				Kind = "texte",
-				X1 = 80.0,
-				Y1 = 60.0,
-				Text = "Demande-moi une explication",
-				Width = 34.0,
-				Color = "encre"
-			},
-			new BoardElement
-			{
-				Id = "suite",
-				Kind = "texte",
-				X1 = 80.0,
-				Y1 = 150.0,
-				Text = "Je dessine la figure et je parle en même temps.",
-				Width = 22.0,
-				Color = "gris"
-			},
-			new BoardElement
-			{
-				Id = "cercle",
-				Kind = "cercle",
-				X1 = 740.0,
-				Y1 = 330.0,
-				Radius = 120.0,
-				Color = "bleu",
-				Filled = true
-			},
-			new BoardElement
-			{
-				Id = "rayon",
-				Kind = "fleche",
-				X1 = 740.0,
-				Y1 = 330.0,
-				X2 = 830.0,
-				Y2 = 268.0,
-				Color = "orange"
-			},
-			new BoardElement
-			{
-				Id = "r",
-				Kind = "texte",
-				X1 = 790.0,
-				Y1 = 270.0,
-				Text = "r",
-				Width = 24.0,
-				Color = "orange"
-			}
-		}, new BoardStep[4]
-		{
-			new BoardStep("", new[] { "titre" }, Array.Empty<string>(), Array.Empty<string>()),
-			new BoardStep("", new[] { "suite" }, Array.Empty<string>(), Array.Empty<string>()),
-			new BoardStep("", new[] { "cercle" }, Array.Empty<string>(), new[] { "cercle" }),
-			new BoardStep("", new string[2] { "rayon", "r" }, Array.Empty<string>(), new[] { "rayon" })
-		}));
+			Title = "Tableau blanc",
+			Shapes =
+			[
+				new BoardText
+				{
+					Id = "titre",
+					At = new BoardPoint(80, 70),
+					Text = "Demande-moi une explication",
+					Size = 32,
+				},
+				new BoardText
+				{
+					Id = "suite",
+					At = new BoardPoint(80, 160),
+					Text = "Je dessine la figure et je parle en même temps.",
+					Size = 22,
+					Style = new BoardStyle("gris"),
+				},
+				new BoardCircle
+				{
+					Id = "cercle",
+					Center = new BoardPoint(740, 330),
+					Radius = 120,
+					Style = new BoardStyle("bleu", 2.6, false, true),
+				},
+				new BoardLine
+				{
+					Id = "rayon",
+					From = new BoardPoint(740, 330),
+					To = new BoardPoint(830, 268),
+					Arrow = true,
+					Style = new BoardStyle("orange"),
+				},
+				new BoardText
+				{
+					Id = "r",
+					At = new BoardPoint(790, 262),
+					Text = "r",
+					Size = 24,
+					Style = new BoardStyle("orange"),
+				},
+			],
+			Steps =
+			[
+				new("", ["titre"], [], []),
+				new("", ["suite"], [], []),
+				new("", ["cercle"], [], ["cercle"]),
+				new("", ["rayon", "r"], [], ["rayon"]),
+			],
+		});
 	}
 
-
-	private string ShowBoard(BoardScene scene)
+	private string ShowBoard(BoardDocument document)
 	{
 		if (_board == null)
 		{
-			_board = new WhiteboardWindow(_voice);
+			_board = new BoardWindow(_voice);
 		}
-		_board.ShowScene(scene);
-		return "Tableau affiché à l'écran : « " + scene.Title + " », " + scene.Elements.Count + " élément(s) en " + scene.Steps.Count + " étape(s).";
+		_board.ShowDocument(document);
+		return "Tableau affiché à l'écran : « " + document.Title + " », " + document.Shapes.Count + " forme(s) en " + document.Steps.Count + " étape(s).";
 	}
 
 

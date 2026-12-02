@@ -65,7 +65,17 @@ public sealed class SecretStore
         try
         {
             byte[] plain = JsonSerializer.SerializeToUtf8Bytes(_values);
-            File.WriteAllBytes(_path, ProtectedData.Protect(plain, Entropy, DataProtectionScope.CurrentUser));
+            byte[] protectedBytes = ProtectedData.Protect(plain, Entropy, DataProtectionScope.CurrentUser);
+            // Écriture atomique, comme la configuration : une coupure en cours
+            // d'écriture ne doit pas laisser un fichier à moitié chiffré, qui
+            // ferait perdre toutes les clés au lancement suivant.
+            string temp = _path + ".tmp";
+            if (File.Exists(_path))
+            {
+                File.Copy(_path, _path + ".avant", overwrite: true);
+            }
+            File.WriteAllBytes(temp, protectedBytes);
+            File.Move(temp, _path, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or CryptographicException or UnauthorizedAccessException)
         {

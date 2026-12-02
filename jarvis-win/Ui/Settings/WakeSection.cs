@@ -31,6 +31,11 @@ internal sealed class WakeSection(SettingsPage page, SettingsContext context)
         page.WakeToggle.IsChecked = context.Config.Wake.Enabled;
         bool installed = WakeWord.Installed;
         page.WakeInstall.Visibility = installed ? Visibility.Collapsed : Visibility.Visible;
+        // Le test n'a de sens qu'avec le module : tant qu'il manque, on le dit
+        // par une pastille et le bouton reste éteint, au lieu d'échouer au clic.
+        page.WakeTest.IsEnabled = installed;
+        page.WakeListen.IsEnabled = installed;
+        page.WakeSoon.Visibility = installed ? Visibility.Collapsed : Visibility.Visible;
 
         if (!installed)
         {

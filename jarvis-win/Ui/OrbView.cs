@@ -99,6 +99,20 @@ public sealed class OrbView : FrameworkElement
     /// <summary>Le diamètre réellement dessiné pour une place donnée.</summary>
     public static double VisibleDiameter(double size) => Math.Round(size * VisibleRatio);
 
+    /// <summary>
+    /// Fige le temps, le regard et le clignement : les captures de contrôle
+    /// comparent alors le même instant du dégradé que les captures d'origine.
+    /// </summary>
+    public static bool Still { get; set; }
+
+    /// <summary>Angle fixe du dégradé quand <see cref="Still"/> est vrai.</summary>
+    public static double StillAngle { get; set; }
+
+    /// <summary>
+    /// Sans grain : les petites icônes (16, 20, 24 px) y perdaient leurs yeux.
+    /// </summary>
+    public static bool NoGrain { get; set; }
+
     public void Refresh()
     {
         _stateTime = 0;
@@ -120,7 +134,9 @@ public sealed class OrbView : FrameworkElement
         {
             return TimeSpan.FromMilliseconds(33);
         }
-        return TimeSpan.FromMilliseconds(state == OrbState.Idle ? 100 : 33);
+        // Le repos flotte en continu : 25 images par seconde suffisent pour
+        // un movement de 3 px, et la boule reste légère toute la journée.
+        return TimeSpan.FromMilliseconds(state == OrbState.Idle ? 40 : 33);
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -188,11 +204,10 @@ public sealed class OrbView : FrameworkElement
 
     private static double NextBlink()
     {
-        // Un intervalle fixe de 4,5 s faisait métronome ; un humain cligne
-        // entre deux et dix secondes, sans régularité.
+        // Toutes les cinq secondes environ, sans métronome.
         lock (Rng)
         {
-            return 2 + Rng.NextDouble() * 7;
+            return 4 + Rng.NextDouble() * 2;
         }
     }
 
@@ -220,13 +235,21 @@ public sealed class OrbView : FrameworkElement
         {
             return;
         }
+        if (Still)
+        {
+            _time = 0;
+            _stateTime = 0;
+            _transition = 1;
+            _blink = 0;
+            return;
+        }
 
         TrackLook();
 
         double dt = _timer.Interval.TotalSeconds;
         _time += dt;
         _stateTime += dt;
-        _transition = Math.Min(1, _transition + dt / 0.2);
+        _transition = Math.Min(1, _transition + dt / 0.15);
 
         if (_blink > 0)
         {
@@ -265,21 +288,26 @@ public sealed class OrbView : FrameworkElement
         double radius = diameter * 0.42;
         double t = _stateTime;
 
-        // Parole : la tête rebondit. Écoute : elle respire, sans jamais
-        // s'incliner — une tête penchée donnait l'impression qu'il tendait
-        // l'oreille, ce qui n'était pas voulu.
-        double bounce = _state == OrbState.Talking
-            ? -diameter * (0.03 + 0.02 * (0.5 + 0.5 * Math.Sin(t * Math.PI * 2 / 0.6)))
+        // Repos : une respiration lente, 3 px sur 4 s. Réflexion : le même
+        // flottement, deux fois plus rapide. Parole : un pouls de 1 à 1,06.
+        double floatPeriod = _state switch
+        {
+            OrbState.Thinking => 1.2,
+            OrbState.Idle => 4.0,
+            _ => 0,
+        };
+        double floatY = floatPeriod > 0
+            ? -1.5 + 1.5 * Math.Cos(t * Math.PI * 2 / floatPeriod)
             : 0;
-        double breath = _state == OrbState.Listening
-            ? 1 + 0.022 * Math.Sin(t * Math.PI * 2 / 2.6)
+        double pulse = _state == OrbState.Talking
+            ? 1 + 0.03 * (0.5 + 0.5 * Math.Sin(t * Math.PI * 2 / 0.5))
             : 1;
 
-        dc.PushTransform(new TranslateTransform(0, bounce));
-        dc.PushTransform(new ScaleTransform(breath, breath, cx, cy));
+        dc.PushTransform(new TranslateTransform(0, floatY));
+        dc.PushTransform(new ScaleTransform(pulse, pulse, cx, cy));
 
         // Anneaux d'état, dessinés sous la tête.
-        DrawRing(dc, cx, cy, radius, mid, deep);
+        DrawRing(dc, cx, cy, radius);
 
         dc.PushClip(new EllipseGeometry(new Point(cx, cy), radius, radius));
         DrawBody(dc, cx, cy, radius, light, mid, deep);
@@ -287,7 +315,7 @@ public sealed class OrbView : FrameworkElement
 
         // Liseré : sur un fond d'écran blanc, une boule claire sans contour
         // n'avait plus de silhouette.
-        var rim = new Pen(new SolidColorBrush(Color.FromArgb(60, 0x1A, 0x22, 0x33)), 1);
+        var rim = new Pen(new SolidColorBrush(Color.FromArgb(115, 0x0B, 0x11, 0x1C)), 1);
         rim.Freeze();
         dc.DrawEllipse(null, rim, new Point(cx, cy), radius, radius);
 
@@ -319,7 +347,7 @@ public sealed class OrbView : FrameworkElement
         // Reflet blanc diffus, en haut à gauche.
         dc.DrawEllipse(_shine, null, new Point(cx, cy), radius, radius);
 
-        if (_grain is not null)
+        if (_grain is not null && !NoGrain)
         {
             dc.DrawRectangle(_grain, null, new Rect(cx - radius, cy - radius, radius * 2, radius * 2));
         }
@@ -332,7 +360,8 @@ public sealed class OrbView : FrameworkElement
     /// </summary>
     private void EnsureBrushes(Color light, Color mid, Color deep, double period)
     {
-        string key = $"{light}|{mid}|{deep}";
+        Color shine = Shine(_state);
+        string key = $"{light}|{mid}|{deep}|{shine}";
         if (key == _brushKey && _body is not null)
         {
             SetAngle(period);
@@ -373,8 +402,9 @@ public sealed class OrbView : FrameworkElement
             GradientOrigin = new Point(0.3, 0.22),
             GradientStops =
             {
-                new GradientStop(Color.FromArgb(105, 255, 255, 255), 0),
-                new GradientStop(Color.FromArgb(0, 255, 255, 255), 0.6),
+                // 35 % de blanc au plus fort, qui s'estompe sur 35 % du diamètre.
+                new GradientStop(Color.FromArgb(89, shine.R, shine.G, shine.B), 0),
+                new GradientStop(Color.FromArgb(0, shine.R, shine.G, shine.B), 0.35),
             },
         };
         _shine.Freeze();
@@ -386,11 +416,14 @@ public sealed class OrbView : FrameworkElement
     {
         if (_body?.RelativeTransform is RotateTransform rotate)
         {
-            rotate.Angle = _time / period * 360;
+            rotate.Angle = Still ? StillAngle : _time / period * 360;
         }
     }
 
-    /// <summary>L'anneau du minuteur, qui se vide dans le sens des aiguilles.</summary>
+    /// <summary>
+    /// L'anneau du minuteur : un arc rouge qui se vide avec le temps. Il part
+    /// de 12 h et tourne dans le sens horaire.
+    /// </summary>
     private void DrawFocus(DrawingContext dc, double cx, double cy, double radius)
     {
         if (Progress < 0)
@@ -404,81 +437,107 @@ public sealed class OrbView : FrameworkElement
             return;
         }
 
-        // Le rouge de marge du thème, pas une cinquième nuance de rouge.
-        var pen = new Pen(new SolidColorBrush(Color.FromRgb(0xC8, 0x35, 0x2B)), 3.5)
+        var pen = new Pen(new SolidColorBrush(Hex(0xC8352B)), radius * 0.0789)
         {
             StartLineCap = PenLineCap.Round,
             EndLineCap = PenLineCap.Round,
         };
         pen.Freeze();
-        double ring = radius * 1.16;
+        double ring = radius * 1.1447;
         if (sweep >= 359.5)
         {
             dc.DrawEllipse(null, pen, new Point(cx, cy), ring, ring);
             return;
         }
-
-        double angle = sweep * Math.PI / 180;
-        var start = new Point(cx, cy - ring);
-        var end = new Point(cx + ring * Math.Sin(angle), cy - ring * Math.Cos(angle));
-        var arc = new StreamGeometry();
-        using (StreamGeometryContext context = arc.Open())
-        {
-            context.BeginFigure(start, false, false);
-            context.ArcTo(end, new Size(ring, ring), 0, sweep > 180, SweepDirection.Clockwise,
-                true, false);
-        }
-        arc.Freeze();
-        dc.DrawGeometry(null, pen, arc);
+        dc.DrawGeometry(null, pen, Arc(cx, cy, ring, 0, sweep));
     }
 
-    private void DrawRing(DrawingContext dc, double cx, double cy, double radius,
-        Color mid, Color deep)
+    /// <summary>
+    /// Les anneaux d'origine, mesurés sur les captures : un seul anneau collé
+    /// au corps à l'écoute, un anneau vert d'eau détaché quand il parle, des
+    /// tirets ambre quand il réfléchit. Les rayons sont exprimés en fraction du
+    /// rayon du corps pour tenir à toutes les tailles de boule.
+    /// </summary>
+    private void DrawRing(DrawingContext dc, double cx, double cy, double radius)
     {
         switch (_state)
         {
             case OrbState.Listening:
             {
-                double phase = (_stateTime % 1.8) / 1.8;
-                double ringRadius = radius * (1.0 + 0.18 * phase);
-                var pen = new Pen(new SolidColorBrush(WithAlpha(mid, (byte)(235 * (1 - phase)))), 2.5);
-                pen.Freeze();
-                dc.DrawEllipse(null, pen, new Point(cx, cy), ringRadius, ringRadius);
+                // Deux anneaux de 80 % à 115 %, décalés de 0,8 s, boucle 1,6 s.
+                for (int index = 0; index < 2; index++)
+                {
+                    double phase = (_stateTime + index * 0.8) % 1.6 / 1.6;
+                    double scale = 0.8 + 0.35 * phase;
+                    var pen = new Pen(new SolidColorBrush(WithAlpha(Hex(0x3D65AF),
+                        (byte)(204 * (1 - phase)))), radius * 0.0658);
+                    pen.Freeze();
+                    dc.DrawEllipse(null, pen, new Point(cx, cy), radius * 1.046 * scale,
+                        radius * 1.046 * scale);
+                }
                 break;
             }
             case OrbState.Talking:
             {
-                var pen = new Pen(new SolidColorBrush(WithAlpha(deep, 140)), 2);
+                // Anneau fin vert d'eau, détaché du corps, 6 s par tour.
+                var pen = new Pen(new SolidColorBrush(WithAlpha(Hex(0x35A486), 217)),
+                    radius * 0.0395);
                 pen.Freeze();
-                dc.DrawEllipse(null, pen, new Point(cx, cy), radius * 1.08, radius * 1.08);
+                dc.PushTransform(new RotateTransform(_time / 6 * 360, cx, cy));
+                dc.DrawEllipse(null, pen, new Point(cx, cy), radius * 1.0987, radius * 1.0987);
+                dc.Pop();
                 break;
             }
             case OrbState.Thinking:
             {
-                var pen = new Pen(new SolidColorBrush(WithAlpha(deep, 210)), 2)
+                // Tirets ambre : 6° de trait, 4° de vide, un tour en 6 s.
+                var pen = new Pen(new SolidColorBrush(Hex(0xE6AD3D)), radius * 0.0526)
                 {
-                    DashStyle = new DashStyle([2.4, 2.4], 0),
+                    DashStyle = new DashStyle([2.1, 1.4], 0),
                 };
                 pen.Freeze();
-                dc.PushTransform(new RotateTransform(_time * 72, cx, cy));
-                dc.DrawEllipse(null, pen, new Point(cx, cy), radius * 1.07, radius * 1.07);
+                dc.PushTransform(new RotateTransform(_time / 6 * 360, cx, cy));
+                dc.DrawEllipse(null, pen, new Point(cx, cy), radius * 1.0658, radius * 1.0658);
                 dc.Pop();
                 break;
             }
             case OrbState.Alert:
             {
-                var pen = new Pen(new SolidColorBrush(WithAlpha(deep, 170)), 2);
+                var pen = new Pen(new SolidColorBrush(WithAlpha(AlertColor, 210)), radius * 0.0658);
                 pen.Freeze();
-                dc.DrawEllipse(null, pen, new Point(cx, cy), radius * 1.06, radius * 1.06);
+                dc.DrawEllipse(null, pen, new Point(cx, cy), radius * 1.046, radius * 1.046);
                 break;
             }
         }
     }
 
+    /// <summary>Un arc de cercle, à partir du haut, dans le sens des aiguilles.</summary>
+    private static Geometry Arc(double cx, double cy, double radius, double startDegrees,
+        double sweepDegrees)
+    {
+        double start = startDegrees * Math.PI / 180;
+        double end = (startDegrees + sweepDegrees) * Math.PI / 180;
+        var from = new Point(cx + radius * Math.Sin(start), cy - radius * Math.Cos(start));
+        var to = new Point(cx + radius * Math.Sin(end), cy - radius * Math.Cos(end));
+        var arc = new StreamGeometry();
+        using (StreamGeometryContext context = arc.Open())
+        {
+            context.BeginFigure(from, false, false);
+            context.ArcTo(to, new Size(radius, radius), 0, sweepDegrees > 180,
+                SweepDirection.Clockwise, true, false);
+        }
+        arc.Freeze();
+        return arc;
+    }
+
+    
+
     private void DrawEyes(DrawingContext dc, double cx, double cy, double radius, double t)
     {
-        double eyeWidth = radius * 0.22;
-        double eyeHeight = radius * 0.52;
+        // Mesures d'origine, en fraction du diamètre du corps : 16 × 39 px et
+        // 44 px entre les centres pour un corps de 152 px.
+        double eyeWidth = radius * 0.21;
+        double eyeHeight = radius * 0.513;
 
         double scaleY = 1;
         double shiftX = 0;
@@ -487,21 +546,14 @@ public sealed class OrbView : FrameworkElement
         switch (_state)
         {
             case OrbState.Listening:
-                // Les yeux s'ouvrent un peu et se lèvent d'un cheveu : attentif,
-                // sans que la tête ne bouge.
-                scaleY = 1.18;
-                shiftY = -radius * 0.02;
+                // Le haut des yeux monte de 7 px, le bas ne bouge pas.
+                eyeHeight = radius * 0.618;
+                shiftY = -radius * 0.046;
                 break;
             case OrbState.Talking:
-                scaleY = 0.7 + 0.06 * Math.Sin(t * Math.PI * 2 / 0.5);
-                break;
-            case OrbState.Thinking:
-                shiftY = -radius * 0.1;
-                shiftX = radius * 0.09 * Math.Sin(t * Math.PI * 2 / 3.2);
-                break;
-            case OrbState.Alert:
-                // Les yeux se plissent : une panne se lit sur le visage.
-                scaleY = 0.62;
+                // Plus petits pendant qu'il parle, le haut en place.
+                eyeHeight = radius * 0.316;
+                shiftY = -radius * 0.0985;
                 break;
         }
 
@@ -534,9 +586,8 @@ public sealed class OrbView : FrameworkElement
         dc.DrawRoundedRectangle(brush, null, new Rect(x - w / 2, y - h / 2, w, h), w / 2, w / 2);
 
     /// <summary>
-    /// L'accent du thème choisi : la boule au repos et à l'écoute prend sa
-    /// teinte. Les états qui veulent dire quelque chose (vert = il parle,
-    /// ambre = il réfléchit, rouge = alerte) gardent leur couleur.
+    /// Gardé pour les appelants historiques : les couleurs de la boule sont
+    /// désormais mesurées état par état (voir <see cref="Palette"/>).
     /// </summary>
     public static Color Accent { get; set; } = Color.FromRgb(0x1F, 0x4F, 0xA8);
 
@@ -545,31 +596,49 @@ public sealed class OrbView : FrameworkElement
         (byte)(from.G + (to.G - from.G) * amount),
         (byte)(from.B + (to.B - from.B) * amount));
 
-    private static Color Tint(Color color, double amount) =>
-        Mix(color, Color.FromRgb(0xFF, 0xFF, 0xFF), amount);
+    private static readonly Color AlertColor = Color.FromRgb(0xE5, 0x48, 0x4D);
 
-    /// <summary>Les couleurs d'état ; elles reprennent celles du thème.</summary>
+    /// <summary>
+    /// Les couleurs mesurées sur les captures d'origine : bleu au repos, bleu
+    /// plus clair à l'écoute, vert quand il parle, ambre quand il réfléchit,
+    /// rouge en cas de panne. Chaque état donne son départ (côté sombre, bas
+    /// gauche) et son arrivée (côté clair, bas droite).
+    /// </summary>
     private static (Color Light, Color Mid, Color Deep) Palette(OrbState state) => state switch
     {
-        OrbState.Listening => (Tint(Accent, 0.62), Tint(Accent, 0.15),
-            Mix(Accent, Color.FromRgb(0x26, 0xB3, 0xB3), 0.35)),
-        // Vert « fait » : #23813F du thème.
-        OrbState.Talking => (Color.FromRgb(0xC2, 0xE9, 0x84), Color.FromRgb(0x23, 0x81, 0x3F),
-            Color.FromRgb(0x36, 0xA9, 0x8A)),
-        // Ambre « occupé » : #E8A93A du thème.
-        OrbState.Thinking => (Color.FromRgb(0xFF, 0xE0, 0x7A), Color.FromRgb(0xE8, 0xA9, 0x3A),
-            Color.FromRgb(0xEB, 0xB1, 0x3F)),
-        // Rouge de marge : #C8352B du thème.
-        OrbState.Alert => (Color.FromRgb(0xFF, 0xC9, 0xC3), Color.FromRgb(0xC8, 0x35, 0x2B),
-            Color.FromRgb(0xD9, 0x75, 0x6B)),
-        _ => (Tint(Accent, 0.45), Accent, Mix(Accent, Color.FromRgb(0x2A, 0x8F, 0xA8), 0.4)),
+        OrbState.Alert => Body(0xFFC9C3, 0xC8352B),
+        OrbState.Listening => Body(0x4F86B5, 0x3A6DAE),
+        OrbState.Talking => Body(0x60B486, 0x2B844F),
+        OrbState.Thinking => Body(0xE7B14C, 0xDEA846),
+        _ => Body(0x3573AC, 0x2D58A5),
+    };
+
+    /// <summary>Le dégradé du corps : arrivée claire, milieu mêlé, départ sombre.</summary>
+    private static (Color Light, Color Mid, Color Deep) Body(int end, int start)
+    {
+        Color light = Hex(end);
+        Color deep = Hex(start);
+        return (light, Mix(deep, light, 0.5), deep);
+    }
+
+    private static Color Hex(int rgb) =>
+        Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+
+    /// <summary>Le reflet, mesuré lui aussi sur les captures d'origine.</summary>
+    private static Color Shine(OrbState state) => state switch
+    {
+        OrbState.Listening => Hex(0x8CA4C8),
+        OrbState.Talking => Hex(0x84B889),
+        OrbState.Thinking => Hex(0xE6C17B),
+        OrbState.Alert => Hex(0xFFE0DB),
+        _ => Color.FromRgb(0xFF, 0xFF, 0xFF),
     };
 
     /// <summary>Le fondu entre deux états : 200 ms, pas un changement brutal.</summary>
     private (Color Light, Color Mid, Color Deep) Colors()
     {
         (Color Light, Color Mid, Color Deep) current = Palette(_state);
-        if (_transition >= 1)
+        if (Still || _transition >= 1)
         {
             return current;
         }

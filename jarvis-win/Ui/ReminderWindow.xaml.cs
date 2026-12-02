@@ -25,6 +25,8 @@ public partial class ReminderWindow : Window
         Body.Text = body;
         Show();
         Place();
+        // Le rappel glisse depuis le bas de l'écran.
+        Motion.SlideIn(CardRoot, 24);
         _timer.Start();
     }
 

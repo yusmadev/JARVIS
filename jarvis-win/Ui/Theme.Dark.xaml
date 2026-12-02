@@ -1,0 +1,83 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+                    xmlns:po="http://schemas.microsoft.com/winfx/2006/xaml/presentation/options">
+
+  <!-- Mêmes clés que le thème clair, valeurs sombres. -->
+  <SolidColorBrush x:Key="Bg" Color="#0D1020" po:Freeze="True" />
+  <SolidColorBrush x:Key="Surface" Color="#161A30" po:Freeze="True" />
+  <SolidColorBrush x:Key="Sidebar" Color="#11142A" po:Freeze="True" />
+  <SolidColorBrush x:Key="Ink" Color="#EEF0FB" po:Freeze="True" />
+  <SolidColorBrush x:Key="Muted" Color="#9BA3C2" po:Freeze="True" />
+  <SolidColorBrush x:Key="Faint" Color="#9BA3C2" po:Freeze="True" />
+  <SolidColorBrush x:Key="Line" Color="#262C4D" po:Freeze="True" />
+  <SolidColorBrush x:Key="Accent" Color="#8DA2FF" po:Freeze="True" />
+  <SolidColorBrush x:Key="Chalk" Color="#8DA2FF" po:Freeze="True" />
+  <SolidColorBrush x:Key="AccentSoft" Color="#1F2650" po:Freeze="True" />
+  <SolidColorBrush x:Key="Alert" Color="#FF8086" po:Freeze="True" />
+  <SolidColorBrush x:Key="Marge" Color="#FF8086" po:Freeze="True" />
+  <SolidColorBrush x:Key="Success" Color="#4CD39A" po:Freeze="True" />
+  <SolidColorBrush x:Key="Ready" Color="#4CD39A" po:Freeze="True" />
+  <SolidColorBrush x:Key="Busy" Color="#FF8086" po:Freeze="True" />
+  <SolidColorBrush x:Key="OnAccent" Color="#0D1020" po:Freeze="True" />
+
+  <SolidColorBrush x:Key="Disabled" Color="#3A4166" po:Freeze="True" />
+  <SolidColorBrush x:Key="HoverFill" Color="#1D2240" po:Freeze="True" />
+  <SolidColorBrush x:Key="PressFill" Color="#232A4C" po:Freeze="True" />
+  <SolidColorBrush x:Key="HoverBorder" Color="#3A4268" po:Freeze="True" />
+  <SolidColorBrush x:Key="ChalkHover" Color="#7C93FF" po:Freeze="True" />
+  <SolidColorBrush x:Key="ChalkPress" Color="#6E86F0" po:Freeze="True" />
+  <SolidColorBrush x:Key="AccentHover" Color="#7C93FF" po:Freeze="True" />
+  <SolidColorBrush x:Key="AccentPress" Color="#6E86F0" po:Freeze="True" />
+  <SolidColorBrush x:Key="DangerSoft" Color="#1FFF8086" po:Freeze="True" />
+  <SolidColorBrush x:Key="UserBubbleFill" Color="#1F2650" po:Freeze="True" />
+  <SolidColorBrush x:Key="UserBubbleBorder" Color="#008DA2FF" po:Freeze="True" />
+  <SolidColorBrush x:Key="SurfaceAlt" Color="#1F2650" po:Freeze="True" />
+  <SolidColorBrush x:Key="Highlight" Color="#4A4220" po:Freeze="True" />
+  <SolidColorBrush x:Key="NotebookInk" Color="#262C4D" po:Freeze="True" />
+  <SolidColorBrush x:Key="NotebookMargin" Color="#262C4D" po:Freeze="True" />
+
+  <LinearGradientBrush x:Key="AccentGradient" StartPoint="0,0" EndPoint="0,1" po:Freeze="True">
+    <GradientStop Color="#A5B5FF" Offset="0" />
+    <GradientStop Color="#8DA2FF" Offset="1" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="AccentGradientHover" StartPoint="0,0" EndPoint="0,1" po:Freeze="True">
+    <GradientStop Color="#B5C2FF" Offset="0" />
+    <GradientStop Color="#7C93FF" Offset="1" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="AccentGradientPressed" StartPoint="0,0" EndPoint="0,1" po:Freeze="True">
+    <GradientStop Color="#93A7FF" Offset="0" />
+    <GradientStop Color="#6E86F0" Offset="1" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="TitleGradient" StartPoint="0,0" EndPoint="1,0" po:Freeze="True">
+    <GradientStop Color="#8DA2FF" Offset="0" />
+    <GradientStop Color="#8FB2FF" Offset="1" />
+  </LinearGradientBrush>
+
+  <SolidColorBrush x:Key="SubjMaths" Color="#223457" po:Freeze="True" />
+  <SolidColorBrush x:Key="SubjMathsInk" Color="#9DBBFF" po:Freeze="True" />
+  <SolidColorBrush x:Key="SubjHistory" Color="#4A3324" po:Freeze="True" />
+  <SolidColorBrush x:Key="SubjHistoryInk" Color="#E3AE85" po:Freeze="True" />
+  <SolidColorBrush x:Key="SubjEnglish" Color="#1D4146" po:Freeze="True" />
+  <SolidColorBrush x:Key="SubjEnglishInk" Color="#86D2D8" po:Freeze="True" />
+  <SolidColorBrush x:Key="SubjFrench" Color="#4A2535" po:Freeze="True" />
+  <SolidColorBrush x:Key="SubjFrenchInk" Color="#EFA3BC" po:Freeze="True" />
+  <SolidColorBrush x:Key="SubjSpanish" Color="#4A4220" po:Freeze="True" />
+  <SolidColorBrush x:Key="SubjSpanishInk" Color="#E0CC72" po:Freeze="True" />
+  <SolidColorBrush x:Key="SubjBiology" Color="#2F3F1F" po:Freeze="True" />
+  <SolidColorBrush x:Key="SubjBiologyInk" Color="#B4D387" po:Freeze="True" />
+  <SolidColorBrush x:Key="SubjSport" Color="#2A3140" po:Freeze="True" />
+  <SolidColorBrush x:Key="SubjSportInk" Color="#B6C2D2" po:Freeze="True" />
+  <SolidColorBrush x:Key="SubjMusic" Color="#3D3329" po:Freeze="True" />
+  <SolidColorBrush x:Key="SubjMusicInk" Color="#D6BFA8" po:Freeze="True" />
+
+  <sys:Double x:Key="CardRadius">18</sys:Double>
+  <sys:Double x:Key="ButtonRadius">12</sys:Double>
+  <sys:Double x:Key="PillRadius">999</sys:Double>
+
+  <!-- En sombre, une ombre à 6 % ne se voit pas : même forme, plus dense. -->
+  <DropShadowEffect x:Key="SoftShadow" Color="#000000" BlurRadius="18" ShadowDepth="6"
+                    Direction="270" Opacity="0.45" po:Freeze="True" />
+  <DropShadowEffect x:Key="AccentShadow" Color="#8DA2FF" BlurRadius="16" ShadowDepth="6"
+                    Direction="270" Opacity="0.28" po:Freeze="True" />
+</ResourceDictionary>
