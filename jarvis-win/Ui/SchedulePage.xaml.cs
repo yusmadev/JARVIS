@@ -469,6 +469,14 @@ public partial class SchedulePage : UserControl
         }
 
         var stack = new StackPanel { Margin = new Thickness(8, 5, 7, 5) };
+        // Ce que l'horaire et « Annulé » prennent déjà sous la matière. Une
+        // carte d'une heure n'a la place que d'une ligne : « Sciences de la
+        // vie et de la Terre » sur deux lignes poussait « Annulé » hors de la
+        // carte, coupé en plein milieu. La matière est donc tronquée par des
+        // points de suspension, jamais rognée à mi-ligne.
+        double innerHeight = Math.Max(16, height - 10);
+        double tailHeight = 15 + (lesson.Canceled ? 17 : 0);
+        double subjectHeight = Math.Max(16, Math.Min(34, innerHeight - tailHeight - 1));
         var subject = new TextBlock
         {
             Text = string.IsNullOrWhiteSpace(lesson.Subject) ? "Cours" : lesson.Subject,
@@ -477,7 +485,8 @@ public partial class SchedulePage : UserControl
             FontFamily = (FontFamily)FindResource("Ui"),
             Foreground = border,
             TextWrapping = TextWrapping.Wrap,
-            MaxHeight = 34,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxHeight = subjectHeight,
         };
         stack.Children.Add(subject);
 
