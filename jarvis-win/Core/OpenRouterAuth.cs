@@ -54,11 +54,15 @@ public static class OpenRouterAuth
             string code = QueryValue(target, "code");
             string error = QueryValue(target, "error");
 
-            byte[] page = Encoding.UTF8.GetBytes(
-                "<!doctype html><meta charset=\"utf-8\"><title>Jarvis</title>" +
-                "<body style=\"font-family:Segoe UI,sans-serif;padding:40px;color:#1b2333\">" +
-                "<h2>Connexion terminée</h2><p>Tu peux fermer cet onglet et revenir à Jarvis.</p>");
+            bool refused = error.Length > 0 || code.Length == 0;
+            byte[] page = Encoding.UTF8.GetBytes(OAuthPage.Render(
+                refused ? "Connexion interrompue" : "Connexion terminée",
+                refused
+                    ? "La connexion a été refusée. Tu peux fermer cet onglet et revenir à Jarvis."
+                    : "Tu peux fermer cet onglet et revenir à Jarvis.",
+                !refused));
             string head = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n" +
+                          "Cache-Control: no-store\r\n" +
                           $"Content-Length: {page.Length}\r\nConnection: close\r\n\r\n";
             await stream.WriteAsync(Encoding.ASCII.GetBytes(head), timeout.Token);
             await stream.WriteAsync(page, timeout.Token);

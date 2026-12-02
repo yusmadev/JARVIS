@@ -413,7 +413,8 @@ public static class OAuth
             string target = line.Split(' ').ElementAtOrDefault(1) ?? "/";
             if (!target.StartsWith("/callback", StringComparison.OrdinalIgnoreCase))
             {
-                await ReplyAsync(stream, 404, "Page inconnue.", token);
+                await ReplyAsync(stream, 404, "Page inconnue",
+                    "Cette adresse n'est pas celle que Jarvis attend.", false, token);
                 continue;
             }
             string code = QueryValue(target, "code");
@@ -425,13 +426,16 @@ public static class OAuth
             }
             if (!IsExpectedState(target, state))
             {
-                await ReplyAsync(stream, 400,
-                    "Réponse inattendue : recommence la connexion depuis Jarvis.", token);
+                await ReplyAsync(stream, 400, "Connexion interrompue",
+                    "Réponse inattendue : recommence la connexion depuis Jarvis.", false, token);
                 throw new OAuthException("Réponse OAuth inattendue (état invalide).");
             }
-            await ReplyAsync(stream, 200, error.Length > 0
-                ? "La connexion a été refusée. Tu peux fermer cet onglet."
-                : "Connexion terminée. Tu peux fermer cet onglet et revenir à Jarvis.", token);
+            await ReplyAsync(stream, 200,
+                error.Length > 0 ? "Connexion refusée" : "Connexion terminée",
+                error.Length > 0
+                    ? "Le service a refusé la connexion. Tu peux fermer cet onglet et revenir à Jarvis."
+                    : "Tu peux fermer cet onglet et revenir à Jarvis.",
+                error.Length == 0, token);
             if (error.Length > 0)
             {
                 throw new OAuthException("Le service a refusé la connexion (" + error + ").");
@@ -483,16 +487,13 @@ public static class OAuth
         return text.ToString();
     }
 
-    private static async Task ReplyAsync(NetworkStream stream, int status, string message,
-        CancellationToken token)
+    private static async Task ReplyAsync(NetworkStream stream, int status, string heading,
+        string message, bool success, CancellationToken token)
     {
-        string page = "<!doctype html><meta charset=\"utf-8\"><title>Jarvis</title>" +
-            "<body style=\"font-family:Segoe UI,sans-serif;padding:40px;color:#1b2333\">" +
-            "<h2>" + WebUtility.HtmlEncode(message) + "</h2>" +
-            "<p style=\"color:#66707f\">Jarvis</p></body>";
-        byte[] bytes = Encoding.UTF8.GetBytes(page);
+        byte[] bytes = Encoding.UTF8.GetBytes(OAuthPage.Render(heading, message, success));
         string head = $"HTTP/1.1 {status} {Reason(status)}\r\n" +
             "Content-Type: text/html; charset=utf-8\r\n" +
+            "Cache-Control: no-store\r\n" +
             $"Content-Length: {bytes.Length}\r\nConnection: close\r\n\r\n";
         await stream.WriteAsync(Encoding.ASCII.GetBytes(head), token);
         await stream.WriteAsync(bytes, token);
