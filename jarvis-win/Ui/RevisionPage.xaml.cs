@@ -111,6 +111,8 @@ public partial class RevisionPage : UserControl
     private void OnReveal(object sender, RoutedEventArgs e)
     {
         AnswerBox.Visibility = Visibility.Visible;
+        // La réponse se déplie sous la question.
+        Motion.SlideIn(AnswerBox, 12);
         RevealButton.Visibility = Visibility.Collapsed;
         AgainButton.Visibility = Visibility.Visible;
         KnownButton.Visibility = Visibility.Visible;

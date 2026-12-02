@@ -406,8 +406,13 @@ public partial class HomeworkPage : UserControl
 
     private async void OnToggle(object sender, RoutedEventArgs e)
     {
-        if (sender is CheckBox { Tag: string id })
+        if (sender is CheckBox { Tag: string id } box)
         {
+            // La coche grandit d'un coup : on voit que le clic a été pris.
+            if (box.Template?.FindName("Tick", box) is FrameworkElement tick)
+            {
+                Motion.Pop(tick, 1.35);
+            }
             await ToggleAsync(id);
         }
     }

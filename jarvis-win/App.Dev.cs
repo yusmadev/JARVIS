@@ -1786,6 +1786,11 @@ public partial class App
 			try
 			{
 				await Dispatcher.Yield((DispatcherPriority)6);
+				// La mesure du brief : moins de 3 % au repos, moins de 8 % en
+				// animation, en pourcentage du processeur entier.
+				Process process = Process.GetCurrentProcess();
+				TimeSpan cpuStart = process.TotalProcessorTime;
+				Stopwatch animatedWatch = Stopwatch.StartNew();
 				Motion.Pop(button);
 				Motion.Send(glyph, button);
 				Motion.MicRing(button, listening: true);
@@ -1811,9 +1816,20 @@ public partial class App
 					throw new InvalidOperationException("La pastille de navigation repart du haut du menu.");
 				}
 				await Task.Delay(1800);
+				animatedWatch.Stop();
+				double animated = CpuPercent(process, cpuStart, animatedWatch);
 				Motion.Equalizer(bars, listening: false);
 				Motion.Typing(dots, running: false);
-				File.WriteAllText(path, "ok" + Environment.NewLine);
+				await Task.Delay(400);
+				TimeSpan idleStart = process.TotalProcessorTime;
+				Stopwatch idleWatch = Stopwatch.StartNew();
+				await Task.Delay(1200);
+				idleWatch.Stop();
+				double idle = CpuPercent(process, idleStart, idleWatch);
+				bool pass = animated < 8.0 && idle < 3.0;
+				File.WriteAllText(path, (pass ? "ok" : "FAIL")
+					+ string.Create(CultureInfo.InvariantCulture,
+						$" idle={idle:0.0}% animation={animated:0.0}%{Environment.NewLine}"));
 			}
 			catch (Exception ex)
 			{
@@ -1828,6 +1844,11 @@ public partial class App
 		};
 		window.Show();
 	}
+
+	/// <summary>Part du processeur entier consommée pendant la fenêtre mesurée.</summary>
+	private static double CpuPercent(Process process, TimeSpan start, Stopwatch watch) =>
+		100.0 * (process.TotalProcessorTime - start).TotalMilliseconds
+		/ Math.Max(1.0, watch.Elapsed.TotalMilliseconds * Environment.ProcessorCount);
 
 	private async Task RunAuraLiveAsync(string folder)
 	{
