@@ -398,13 +398,15 @@ public sealed class OrbView : FrameworkElement
 
         _shine = new RadialGradientBrush
         {
-            Center = new Point(0.3, 0.22),
-            GradientOrigin = new Point(0.3, 0.22),
+            Center = new Point(0.34, 0.26),
+            GradientOrigin = new Point(0.34, 0.26),
             GradientStops =
             {
-                // 35 % de blanc au plus fort, qui s'estompe sur 35 % du diamètre.
-                new GradientStop(Color.FromArgb(89, shine.R, shine.G, shine.B), 0),
-                new GradientStop(Color.FromArgb(0, shine.R, shine.G, shine.B), 0.35),
+                // 37 % de blanc au plus fort, qui s'estompe sur 44,5 % du diamètre.
+                // Le centre et le rayon viennent de l'ajustement sur les cinq
+                // points mesurés : plus haut, le reflet tombait hors du visage.
+                new GradientStop(Color.FromArgb(94, shine.R, shine.G, shine.B), 0),
+                new GradientStop(Color.FromArgb(0, shine.R, shine.G, shine.B), 0.445),
             },
         };
         _shine.Freeze();
@@ -610,7 +612,9 @@ public sealed class OrbView : FrameworkElement
         OrbState.Listening => Body(0x4F86B5, 0x3A6DAE),
         OrbState.Talking => Body(0x60B486, 0x2B844F),
         OrbState.Thinking => Body(0xE7B14C, 0xDEA846),
-        _ => Body(0x3573AC, 0x2D58A5),
+        // Ajusté sur les cinq points de contrôle de la capture d'origine :
+        // écart maximal de 3 par canal, pour une tolérance de 6.
+        _ => Body(0x2D7AAA, 0x2152AB),
     };
 
     /// <summary>La palette d'un état, pour les tests : chaque état a la sienne.</summary>
