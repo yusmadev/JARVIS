@@ -1244,6 +1244,9 @@ public partial class App
 		// mangeait le visage dans la barre des tâches.
 		OrbView.NoGrain = size < 32;
 		OrbView.Still = true;
+		// La case de la barre des tâches est pleine chez les autres applications :
+		// à 84 %, la boule paraissait plus petite que ses voisines.
+		OrbView.Fill = 1.14;
 		OrbView orb = new OrbView { Width = size, Height = size };
 		orb.Measure(new Size(size, size));
 		orb.Arrange(new Rect(0, 0, size, size));
@@ -1605,6 +1608,8 @@ public partial class App
 		bool settingsProfil = path.Contains("settings-profil", StringComparison.OrdinalIgnoreCase);
 		bool settingsMicro = path.Contains("settings-micro", StringComparison.OrdinalIgnoreCase);
 		bool settingsEcole = path.Contains("settings-ecole", StringComparison.OrdinalIgnoreCase);
+		bool settingsPlugins = path.Contains("settings-plugins", StringComparison.OrdinalIgnoreCase);
+		bool settingsCloud = path.Contains("settings-cloud", StringComparison.OrdinalIgnoreCase);
 		bool settingsServices = path.Contains("settings-services", StringComparison.OrdinalIgnoreCase);
 		bool settingsAvance = path.Contains("settings-avance", StringComparison.OrdinalIgnoreCase);
 		bool settingsVoice = path.Contains("settings-voix", StringComparison.OrdinalIgnoreCase);
@@ -1633,6 +1638,14 @@ public partial class App
 			else if (settingsEcole)
 			{
 				window.PreviewSettingsEcole();
+			}
+			else if (settingsCloud)
+			{
+				window.PreviewSettingsCloud();
+			}
+			else if (settingsPlugins)
+			{
+				window.PreviewSettingsPlugins();
 			}
 			else if (settingsServices)
 			{
@@ -2317,12 +2330,16 @@ public partial class App
 		span4[1] = Lesson(dateOnly3, "13:30", "15:00", "EPS", "", "Gymnase", "M. Keller");
 		reference3 = new EntDay(dateOnly3, list4);
 		ref EntDay reference4 = ref span[3];
-		num2 = 2;
+		num2 = 4;
 		List<EntLesson> list5 = new List<EntLesson>(num2);
 		CollectionsMarshal.SetCount(list5, num2);
 		Span<EntLesson> span5 = CollectionsMarshal.AsSpan(list5);
 		span5[0] = Lesson(dateOnly4, "08:00", "09:00", "Mathématiques", "Exercices : Thalès", "A 101", "M. Benali");
 		span5[1] = Lesson(dateOnly4, "09:05", "10:00", "Histoire-Géographie", "", "B 204", "M. Morenas");
+		// Deux cartes de 30 minutes : la plus courte taille de l'emploi du temps,
+		// avec et sans annulation, pour que la mise en page compacte soit vue.
+		span5[2] = Lesson(dateOnly4, "11:05", "11:35", "Sciences de la vie et de la Terre", "", "Labo 2", "Mme Petit", canceled: true);
+		span5[3] = Lesson(dateOnly4, "13:00", "13:30", "Espagnol", "", "B 108", "Mme Ortiz");
 		reference4 = new EntDay(dateOnly4, list5);
 		ref EntDay reference5 = ref span[4];
 		num2 = 1;

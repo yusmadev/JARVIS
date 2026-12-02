@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
@@ -468,83 +469,151 @@ public partial class SchedulePage : UserControl
             content.Children.Add(stripes);
         }
 
-        var stack = new StackPanel { Margin = new Thickness(8, 5, 7, 5) };
-        // Ce que l'horaire et « Annulé » prennent déjà sous la matière. Une
-        // carte d'une heure n'a la place que d'une ligne : « Sciences de la
-        // vie et de la Terre » sur deux lignes poussait « Annulé » hors de la
-        // carte, coupé en plein milieu. La matière est donc tronquée par des
-        // points de suspension, jamais rognée à mi-ligne.
-        double innerHeight = Math.Max(16, height - 10);
-        double tailHeight = 15 + (lesson.Canceled ? 17 : 0);
-        double subjectHeight = Math.Max(16, Math.Min(34, innerHeight - tailHeight - 1));
-        var subject = new TextBlock
-        {
-            Text = string.IsNullOrWhiteSpace(lesson.Subject) ? "Cours" : lesson.Subject,
-            FontSize = 12.5,
-            FontWeight = FontWeights.SemiBold,
-            FontFamily = (FontFamily)FindResource("Ui"),
-            Foreground = border,
-            TextWrapping = TextWrapping.Wrap,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            MaxHeight = subjectHeight,
-        };
-        stack.Children.Add(subject);
+        // La place réelle décide de la mise en page, pas une hauteur fixe :
+        // une carte de 30 minutes fait 28 px là où une heure en fait 60. Sous
+        // 46 px, le contenu passe en deux lignes compactes (matière, puis
+        // horaire et « Annulé ») ; en dessous de 26 px il n'en reste qu'une,
+        // et « Annulé » passe avant la matière. Rien ne dépasse jamais.
+        bool canceled = lesson.Canceled;
+        bool compact = height < 46;
+        double pad = compact ? 3 : 5;
+        double innerHeight = Math.Max(12, height - 2 * pad);
+        var stack = new StackPanel { Margin = new Thickness(compact ? 7 : 8, pad, 7, pad) };
 
-        // « 8h · B 204 » : l'horaire sur la carte, pas seulement dans la marge.
+        string subjectText = string.IsNullOrWhiteSpace(lesson.Subject) ? "Cours" : lesson.Subject;
         string time = start is { } from
             ? $"{from.Hour}h" + (from.Minute > 0 ? $"{from.Minute:00}" : "")
             : "Journée";
         // Un cours annulé doit dire « Annulé » même sur une carte courte :
         // on sacrifie d'abord la salle, puis le titre.
-        string room = lesson.Canceled || string.IsNullOrWhiteSpace(lesson.Room)
+        string room = canceled || string.IsNullOrWhiteSpace(lesson.Room)
             ? ""
             : " · " + lesson.Room;
-        var meta = new TextBlock
-        {
-            Text = time + room,
-            FontSize = 11,
-            FontFamily = (FontFamily)FindResource("Ui"),
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            Margin = new Thickness(0, 1, 0, 0),
-        };
-        meta.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
-        stack.Children.Add(meta);
 
-        if (lesson.Canceled)
+        Brush alert = (Brush)FindResource("Alert");
+
+        if (compact)
         {
-            var mention = new TextBlock
+            double compactLine = 13;
+            bool twoLines = innerHeight >= 26;
+            // Sur une seule ligne, « Annulé » est ce qu'on garde : la matière
+            // est déjà dans l'emploi du temps, l'annulation se voit ou non.
+            if (twoLines && !canceled)
             {
-                Text = "Annulé",
-                FontSize = 11,
+                stack.Children.Add(new TextBlock
+                {
+                    Text = subjectText,
+                    FontSize = 10.75,
+                    FontWeight = FontWeights.SemiBold,
+                    FontFamily = (FontFamily)FindResource("Ui"),
+                    Foreground = border,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    MaxHeight = compactLine,
+                });
+            }
+
+            var summary = new TextBlock
+            {
+                // Une seule ligne : la matière et l'heure, séparées ; un cours
+                // annulé garde son heure puis « Annulé ».
+                Text = twoLines && !canceled ? time + room : (canceled ? time : subjectText + " · " + time),
+                FontSize = 10.5,
+                FontFamily = (FontFamily)FindResource("Ui"),
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxHeight = compactLine,
+                Margin = twoLines ? new Thickness(0, 1, 0, 0) : new Thickness(0),
+            };
+            summary.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            if (canceled)
+            {
+                summary.FontWeight = twoLines ? FontWeights.Normal : FontWeights.SemiBold;
+                summary.Inlines.Add(new Run(twoLines ? " · Annulé" : " — Annulé") { Foreground = alert });
+            }
+            stack.Children.Add(summary);
+
+            content.Children.Add(stack);
+        }
+        else
+        {
+            const double subjectLine = 16.5;
+            const double metaLine = 15;
+            const double mentionLine = 17;
+
+            // « Annulé » sur sa propre ligne quand elle tient, sinon sur celle
+            // de l'horaire : une carte d'une heure n'a pas les trois lignes.
+            bool mentionInline = !canceled ||
+                innerHeight < subjectLine + metaLine + mentionLine;
+            int lines = Math.Max(1,
+                (int)Math.Floor((innerHeight - metaLine - (mentionInline ? 0 : mentionLine)) / subjectLine));
+            lines = Math.Min(lines, 2);
+
+            var subject = new TextBlock
+            {
+                Text = subjectText,
+                FontSize = 12.5,
                 FontWeight = FontWeights.SemiBold,
                 FontFamily = (FontFamily)FindResource("Ui"),
-                Margin = new Thickness(0, 2, 0, 0),
+                Foreground = border,
+                TextWrapping = lines > 1 ? TextWrapping.Wrap : TextWrapping.NoWrap,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxHeight = lines * subjectLine,
             };
-            mention.SetResourceReference(TextBlock.ForegroundProperty, "Alert");
-            stack.Children.Add(mention);
-        }
+            stack.Children.Add(subject);
 
-        if (!string.IsNullOrWhiteSpace(lesson.Title) && height > 58)
-        {
-            var title = new TextBlock
+            var meta = new TextBlock
             {
-                Text = lesson.Title,
                 FontSize = 11,
                 FontFamily = (FontFamily)FindResource("Ui"),
-                TextWrapping = TextWrapping.Wrap,
                 TextTrimming = TextTrimming.CharacterEllipsis,
-                MaxHeight = 32,
-                Margin = new Thickness(0, 3, 0, 0),
+                Margin = new Thickness(0, 1, 0, 0),
             };
-            title.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
-            if (lesson.Canceled)
+            meta.Inlines.Add(new Run(time + room));
+            if (canceled && mentionInline)
             {
-                title.TextDecorations = TextDecorations.Strikethrough;
+                meta.Inlines.Add(new Run(" · Annulé") { Foreground = alert });
             }
-            stack.Children.Add(title);
-        }
+            meta.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            stack.Children.Add(meta);
 
-        content.Children.Add(stack);
+            if (canceled && !mentionInline)
+            {
+                var mention = new TextBlock
+                {
+                    Text = "Annulé",
+                    FontSize = 11,
+                    FontWeight = FontWeights.SemiBold,
+                    FontFamily = (FontFamily)FindResource("Ui"),
+                    Foreground = alert,
+                    Margin = new Thickness(0, 2, 0, 0),
+                };
+                stack.Children.Add(mention);
+            }
+
+            // Le titre du devoir ne prend que la place laissée libre.
+            double used = lines * subjectLine + metaLine + (canceled && !mentionInline ? mentionLine : 0);
+            double roomLeft = innerHeight - used - 3;
+            if (!string.IsNullOrWhiteSpace(lesson.Title) && roomLeft >= 14)
+            {
+                var title = new TextBlock
+                {
+                    Text = lesson.Title,
+                    FontSize = 11,
+                    FontFamily = (FontFamily)FindResource("Ui"),
+                    TextWrapping = TextWrapping.Wrap,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    MaxHeight = Math.Min(32, roomLeft),
+                    Margin = new Thickness(0, 3, 0, 0),
+                };
+                title.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+                if (canceled)
+                {
+                    title.TextDecorations = TextDecorations.Strikethrough;
+                }
+                stack.Children.Add(title);
+            }
+
+            content.Children.Add(stack);
+        }
 
         var card = new Border
         {
