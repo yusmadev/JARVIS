@@ -646,13 +646,14 @@ public partial class App : Application
 		private void OpenEntLogin()
 	{
 		MainWindow? main = _main;
-		EntLoginWindow login = new EntLoginWindow(_ent.Auth)
+		var flow = new EntLoginFlow(_ent.Auth);
+		LoginWindow login = new(flow)
 		{
 			// La fenêtre de connexion se ferme avec la fenêtre principale quand
 			// elle est déjà ouverte (au tout premier démarrage, il n'y en a pas).
 			Owner = main is { IsVisible: true } ? main : null,
 		};
-		if (login.ShowDialog() == true && login.Profile is { } profile)
+		if (login.ShowDialog() == true && flow.Profile is { } profile)
 		{
 			_ent.AcceptLogin(profile);
 			_main?.OnEntConnected();

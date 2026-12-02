@@ -49,10 +49,11 @@ internal sealed class MoodleSection(SettingsPage page, SettingsContext context)
         page.MoodleStatus.Text = "Ouverture de la page de connexion…";
         try
         {
-            var window = new MoodleLoginWindow(moodle) { Owner = Window.GetWindow(page) };
+            var flow = new MoodleLoginFlow(moodle);
+            var window = new LoginWindow(flow) { Owner = Window.GetWindow(page) };
             if (window.ShowDialog() == true)
             {
-                page.MoodleStatus.Text = $"Connecté à {window.SiteName} : les échéances Moodle sont lues.";
+                page.MoodleStatus.Text = $"Connecté à {flow.SiteName} : les échéances Moodle sont lues.";
                 context.RaiseKeysChanged();
             }
             else

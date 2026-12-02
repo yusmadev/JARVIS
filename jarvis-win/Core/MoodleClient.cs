@@ -156,7 +156,7 @@ public sealed class MoodleClient(AppConfig config, SecretStore secrets)
     /// <summary>
     /// Garde le jeton reçu par la fenêtre de connexion, après vérification qu'il
     /// est accepté par le site : un jeton refusé ne doit pas laisser l'élève
-    /// devant un « connecté » qui ne lit rien.
+    /// devant un « connecté » qui ne lit rien. Renvoie le nom du site.
     /// </summary>
     public async Task<string> CompleteSsoAsync(string callbackUrl, CancellationToken token = default)
     {
@@ -164,14 +164,13 @@ public sealed class MoodleClient(AppConfig config, SecretStore secrets)
         secrets.Set(TokenSecret, key);
         try
         {
-            await SiteNameAsync(token);
+            return await SiteNameAsync(token);
         }
         catch
         {
             secrets.Set(TokenSecret, "");
             throw;
         }
-        return key;
     }
 
     /// <summary>

@@ -1,32 +1,32 @@
 using System.Windows;
 using System.Windows.Input;
-using Jarvis.Core;
 using Microsoft.Web.WebView2.Core;
 
 namespace Jarvis.Ui;
 
 /// <summary>
-/// La connexion au Moodle de l'établissement par son propre SSO (ÉduConnect,
-/// CAS…). La page du lycée s'ouvre dans WebView2, l'élève s'identifie comme
-/// d'habitude, et Moodle rend le jeton à Jarvis par le schéma
-/// « jarvismoodle:// ». Aucun mot de passe ne traverse l'application.
+/// La fenêtre de connexion, une seule pour les deux services : la page du site
+/// s'ouvre dans WebView2, l'élève s'identifie comme d'habitude, et le retour
+/// (schéma « skoapp-prod:// » ou « jarvismoodle:// ») est capté au passage.
+/// Le repli « coller l'URL de retour » sert quand le navigateur intégré ne
+/// reçoit pas ce retour.
 /// </summary>
-public partial class MoodleLoginWindow : Window
+public partial class LoginWindow : Window
 {
-    private readonly MoodleClient _moodle;
+    private readonly ILoginFlow _flow;
     private bool _completing;
 
-    public MoodleLoginWindow(MoodleClient moodle)
+    public LoginWindow(ILoginFlow flow)
     {
         InitializeComponent();
-        _moodle = moodle;
-        Title = "Connexion à " + moodle.BaseUrl();
-        AccountText.Text = moodle.BaseUrl();
+        _flow = flow;
+        Title = "Connexion à " + flow.Title;
+        TitleText.Text = "Connexion à " + flow.Title;
+        AccountText.Text = flow.Account;
+        CallbackHint.Text = "Si la page reste bloquée après la connexion, copie l'adresse " +
+            "qui commence par " + flow.CallbackScheme + " et colle-la ici.";
         Loaded += OnLoaded;
     }
-
-    /// <summary>Le nom du site, une fois le jeton accepté.</summary>
-    public string SiteName { get; private set; } = "Moodle";
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
@@ -54,14 +54,14 @@ public partial class MoodleLoginWindow : Window
 
         Browser.NavigationStarting += (_, args) =>
         {
-            if (MoodleClient.IsSsoCallback(args.Uri))
+            if (_flow.IsCallback(args.Uri))
             {
                 args.Cancel = true;
                 _ = CompleteAsync(args.Uri);
             }
             else
             {
-                Status.Text = "Identifie-toi comme d'habitude sur la page de ton lycée.";
+                Status.Text = "Connexion au service…";
             }
         };
         Browser.NavigationCompleted += (_, args) =>
@@ -69,16 +69,16 @@ public partial class MoodleLoginWindow : Window
             if (!_completing)
             {
                 Status.Text = args.IsSuccess
-                    ? "Identifie-toi comme d'habitude : Jarvis reprend la main ensuite."
+                    ? _flow.Prompt
                     : "La page n'a pas pu se charger.";
             }
         };
 
         try
         {
-            string url = _moodle.SsoLaunchUrl();
+            string url = await _flow.StartUrlAsync();
             Browser.Source = new Uri(url);
-            Status.Text = "Identifie-toi comme d'habitude sur la page de ton lycée.";
+            Status.Text = _flow.Prompt;
         }
         catch (Exception ex)
         {
@@ -94,11 +94,10 @@ public partial class MoodleLoginWindow : Window
             return;
         }
         _completing = true;
-        Status.Text = "Connexion réussie, lecture du site Moodle…";
+        Status.Text = _flow.DoneText;
         try
         {
-            await _moodle.CompleteSsoAsync(callbackUrl);
-            SiteName = await _moodle.SiteNameAsync();
+            await _flow.CompleteAsync(callbackUrl);
             DialogResult = true;
             Close();
         }

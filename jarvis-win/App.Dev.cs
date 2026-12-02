@@ -210,7 +210,7 @@ public partial class App
 		Command("--ent-login", 0, _ =>
 		{
 			EntAuth auth = new EntAuth(AppConfig.Load(), new SecretStore());
-			new EntLoginWindow(auth).Show();
+			new LoginWindow(new EntLoginFlow(auth)).Show();
 		});
 
 		return commands;
@@ -1384,7 +1384,7 @@ public partial class App
 	{
 		AppConfig config = AppConfig.Load();
 		App.ApplyLook(config);
-		EntLoginWindow window = new EntLoginWindow(new EntAuth(config, new SecretStore()));
+		LoginWindow window = new(new EntLoginFlow(new EntAuth(config, new SecretStore())));
 		window.Show();
 		await Task.Delay(4000);
 		SavePng(window, path);

@@ -603,7 +603,7 @@ Ui/RevisionPage.xaml       fiches de révision
 Ui/BubbleWindow.xaml       bulle à côté de la boule
 Ui/ReminderWindow.xaml     rappel des devoirs
 Core/RevisionStore.cs      fiches et échéances (J+1…J+30)
-Ui/EntLoginWindow.xaml     connexion WebView2
+Ui/LoginWindow.xaml        connexion WebView2 (ENT et Moodle)
 Ui/Theme.xaml              palette et styles
 Ui/BoardWindow.cs          fenêtre du tableau (outils, lecture, fichiers)
 Ui/BoardSurface.cs         gestes : encre, déplacement, zoom, sélection
