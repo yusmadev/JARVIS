@@ -613,6 +613,9 @@ public sealed class OrbView : FrameworkElement
         _ => Body(0x3573AC, 0x2D58A5),
     };
 
+    /// <summary>La palette d'un état, pour les tests : chaque état a la sienne.</summary>
+    internal static (Color Light, Color Mid, Color Deep) ColorsFor(OrbState state) => Palette(state);
+
     /// <summary>Le dégradé du corps : arrivée claire, milieu mêlé, départ sombre.</summary>
     private static (Color Light, Color Mid, Color Deep) Body(int end, int start)
     {
