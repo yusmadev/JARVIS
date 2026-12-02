@@ -11,7 +11,7 @@
     <RootNamespace>Jarvis</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\jarvis.ico</ApplicationIcon>
-    <Version>2.28.0</Version>
+    <Version>2.29.0</Version>
     <!-- Title donne FileDescription, Company donne CompanyName : sans eux,
          les propriétés du fichier affichaient une description vide et une
          société déduite du nom d'assembly, en désaccord avec la fenêtre
