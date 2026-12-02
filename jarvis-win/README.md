@@ -242,13 +242,24 @@ tu te connectes normalement avec ÉduConnect, Jarvis récupère le code de retou
 ## Moodle
 
 Le Moodle de l'établissement se règle dans **Réglages → Moodle** : l'adresse du
-site, l'identifiant et le mot de passe habituels. Jarvis les échange une fois
-contre un jeton du service « Application mobile » (`/login/token.php`), comme
-l'application officielle ; le mot de passe n'est pas conservé, seul le jeton
-l'est, chiffré. Certains établissements désactivent ce service, et un
-établissement en SSO/2FA refuse cette connexion directe. Jarvis lit alors le calendrier Moodle (`core_calendar_get_action_events_by_timesort`)
-— devoirs, quiz, ateliers — et l'ajoute aux faits transmis au modèle pour les
-questions de devoirs. Le jeton est chiffré (DPAPI) et jamais affiché.
+site suffit. La plupart des lycées (Mon Bureau Numérique, CAS, ÉduConnect)
+n'acceptent pas de mot de passe Moodle : le compte y est créé par le SSO. Jarvis
+ouvre donc la page de connexion du lycée dans une fenêtre, l'élève s'identifie
+comme d'habitude, et Moodle rend un jeton à Jarvis par le mécanisme officiel de
+l'application mobile (`/admin/tool/mobile/launch.php`, schéma
+`jarvismoodle://`). Aucun mot de passe ne traverse l'application ; seul le jeton
+est conservé, chiffré.
+
+Un Moodle qui accepte encore la connexion directe peut aussi être branché avec
+l'identifiant et le mot de passe (`/login/token.php`) : le mot de passe sert une
+fois et n'est pas enregistré.
+
+Une fois le jeton obtenu, Jarvis lit le calendrier Moodle
+(`core_calendar_get_action_events_by_timesort`) — devoirs, quiz, ateliers —,
+les cours, les notes et les rendus, et les ajoute aux faits transmis au modèle.
+Le jeton est chiffré (DPAPI) et jamais affiché. En cas de doute,
+`./Jarvis.exe --moodle-check rapport.txt` dit si le jeton est présent et ce que
+le site renvoie.
 - La recherche tolère le libellé complet (« Lycée-Collège Jean-Monnet ») : si
   l'annuaire ne renvoie rien, elle réessaie sans traits d'union ni mots de type
   (lycée, collège, professionnel…) et propose les établissements homonymes.
@@ -271,6 +282,13 @@ brancher **une fois**, côté distributeur. Tant que ce n'est pas fait, le bouto
 « Se connecter avec Google » reste désactivé et le dit. Il y a quatre choses à
 faire : les deux valeurs dans le code, le SQL, les adresses de retour, et
 l'activation de Google. Compter vingt minutes.
+
+> **Déjà branché dans le code :** le projet `lrmnovhhxgfjbjcocyxe` est inscrit
+> dans `Core/SupabaseProject.cs` (adresse et clé `anon`), donc le bouton
+> « Se connecter avec Google » est actif et pointe sur ce projet. Il ne reste
+> que l'étape 3 (adresses de retour) et l'étape 4 (fournisseur Google), qui se
+> font dans les tableaux de bord, pas dans le code. Les étapes 1 et 2 ne servent
+> que si tu repars d'un autre projet.
 
 ### 1. Créer le projet et relever les deux valeurs
 
@@ -354,11 +372,11 @@ refusée par Supabase.
    **Authorized redirect URIs** :
 
 ```
-https://abcdefghijkl.supabase.co/auth/v1/callback
+https://lrmnovhhxgfjbjcocyxe.supabase.co/auth/v1/callback
 ```
 
-   (remplacer `abcdefghijkl` par la référence du projet ; Supabase affiche
-   cette adresse exacte, en lecture seule, dans l'écran de l'étape suivante).
+   (c'est l'adresse du projet déjà inscrit dans le code ; Supabase l'affiche
+   aussi, en lecture seule, dans l'écran de l'étape suivante).
 4. Copier le **Client ID** et le **Client secret**.
 5. Dans Supabase : **Authentication → Providers → Google**, activer, coller les
    deux valeurs, **Save**.

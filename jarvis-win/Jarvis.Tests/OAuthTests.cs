@@ -62,7 +62,9 @@ public sealed class OAuthTests
         string path = Path.Combine(Path.GetTempPath(), "jarvis-oauth-" + Guid.NewGuid() + ".dat");
         try
         {
-            var supabase = new Supabase(new SecretStore(path));
+            // Le projet livré est renseigné : ce test vise l'état « vide », donc
+            // il l'impose au lieu de dépendre de SupabaseProject.
+            var supabase = new Supabase(new SecretStore(path), "", "");
             Assert.False(supabase.Configured);
             // Aucun navigateur ne doit s'ouvrir : l'erreur est immédiate et lisible.
             await Assert.ThrowsAsync<SupabaseException>(() => supabase.SignInWithGoogleAsync());

@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Nodes;
 
 namespace Jarvis.Core;
@@ -31,6 +33,9 @@ public sealed record MoodleTask(string Name, string Course, DateTimeOffset? Due,
 public sealed class MoodleClient(AppConfig config, SecretStore secrets)
 {
     public const string TokenSecret = "moodle";
+
+    /// <summary>Le schéma d'URL par lequel Moodle rend le jeton après le SSO.</summary>
+    public const string SsoScheme = "jarvismoodle";
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(30) };
 
@@ -77,6 +82,132 @@ public sealed class MoodleClient(AppConfig config, SecretStore secrets)
     private string Token() => secrets.Get(TokenSecret);
 
     /// <summary>
+    /// L'adresse à ouvrir pour la connexion du lycée (ÉduConnect, CAS, SSO) :
+    /// c'est le chemin officiel de l'application mobile Moodle. Le site demande
+    /// lui-même la connexion, puis rend un jeton à Jarvis. Le « passeport » est
+    /// un identifiant de tentative, sans secret.
+    /// </summary>
+    public string SsoLaunchUrl()
+    {
+        string baseUrl = BaseUrl();
+        if (baseUrl.Length == 0)
+        {
+            throw new MoodleException("Adresse du Moodle manquante.");
+        }
+        string passport = Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
+        return baseUrl + "/admin/tool/mobile/launch.php?service=moodle_mobile_app" +
+               "&passport=" + passport + "&urlscheme=" + SsoScheme;
+    }
+
+    /// <summary>Cette adresse est-elle le retour de la connexion Moodle ?</summary>
+    public static bool IsSsoCallback(string url) =>
+        url.StartsWith(SsoScheme + "://", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Le jeton que Moodle glisse dans l'adresse de retour : « jarvismoodle://
+    /// token= » suivi de, en base64, « signature:::jeton:::jeton privé ».
+    /// </summary>
+    public static string ParseSsoToken(string callbackUrl)
+    {
+        if (!IsSsoCallback(callbackUrl))
+        {
+            throw new MoodleException("Adresse de retour Moodle inattendue : recommence la connexion.");
+        }
+        string rest = callbackUrl[(SsoScheme.Length + 3)..];
+        int mark = rest.IndexOf("token=", StringComparison.OrdinalIgnoreCase);
+        if (mark < 0)
+        {
+            throw new MoodleException("Le retour de Moodle ne contient pas de jeton : recommence la connexion.");
+        }
+        string payload = rest[(mark + 6)..];
+        int end = payload.IndexOf('&');
+        if (end >= 0)
+        {
+            payload = payload[..end];
+        }
+        // Le navigateur peut avoir encodé le base64 (« = », « + », « / ») :
+        // on le décode quatre à quatre, sans jamais lire « + » comme un espace.
+        payload = Uri.UnescapeDataString(payload.Trim());
+        string decoded;
+        try
+        {
+            decoded = Encoding.UTF8.GetString(Convert.FromBase64String(Pad(payload)));
+        }
+        catch (FormatException)
+        {
+            throw new MoodleException("Le retour de Moodle est illisible : recommence la connexion.");
+        }
+        string[] parts = decoded.Split(":::");
+        string key = (parts.Length >= 2 ? parts[1] : parts[0]).Trim();
+        if (key.Length < 8)
+        {
+            throw new MoodleException("Moodle n'a pas renvoyé de jeton utilisable : recommence la connexion.");
+        }
+        return key;
+    }
+
+    private static string Pad(string base64)
+    {
+        string text = base64.Replace('-', '+').Replace('_', '/');
+        int remainder = text.Length % 4;
+        return remainder == 0 ? text : text + new string('=', 4 - remainder);
+    }
+
+    /// <summary>
+    /// Garde le jeton reçu par la fenêtre de connexion, après vérification qu'il
+    /// est accepté par le site : un jeton refusé ne doit pas laisser l'élève
+    /// devant un « connecté » qui ne lit rien.
+    /// </summary>
+    public async Task<string> CompleteSsoAsync(string callbackUrl, CancellationToken token = default)
+    {
+        string key = ParseSsoToken(callbackUrl);
+        secrets.Set(TokenSecret, key);
+        try
+        {
+            await SiteNameAsync(token);
+        }
+        catch
+        {
+            secrets.Set(TokenSecret, "");
+            throw;
+        }
+        return key;
+    }
+
+    /// <summary>
+    /// Les refus de Moodle arrivent dans la langue du site, mais le code, lui,
+    /// ne change pas : on regarde le code d'abord.
+    /// </summary>
+    internal static string ExplainLogin(string error, string code, int status)
+    {
+        string lower = error.ToLowerInvariant();
+        string lowerCode = code.ToLowerInvariant();
+        if (lowerCode.Contains("invalidlogin") || lower.Contains("invalid login"))
+        {
+            return "Identifiant ou mot de passe refusé. Si ton lycée passe par ÉduConnect " +
+                   "(Mon Bureau Numérique, CAS…), utilise « Se connecter avec ÉduConnect » : " +
+                   "un compte SSO n'a pas de mot de passe Moodle.";
+        }
+        if (lowerCode.Contains("servicenotavailable") || lowerCode.Contains("enablews") ||
+            lowerCode.Contains("webservice") || lower.Contains("web service") ||
+            lower.Contains("not enabled"))
+        {
+            return "Ce Moodle n'ouvre pas le service « application mobile » : demande-le à ton établissement.";
+        }
+        if (lowerCode.Contains("usernotfound") || lower.Contains("user not found"))
+        {
+            return "Ce compte n'existe pas sur ce Moodle : vérifie l'adresse du site.";
+        }
+        if (error.Length > 0)
+        {
+            return error;
+        }
+        return status >= 400
+            ? "Moodle a répondu " + status + ": vérifie l'adresse du site."
+            : "Moodle n'a pas renvoyé de jeton : vérifie l'adresse du site.";
+    }
+
+    /// <summary>
     /// Échange les identifiants habituels contre un jeton de service mobile :
     /// l'élève tape le mot de passe de son établissement comme sur le site, au
     /// lieu d'aller fabriquer une clé dans les préférences Moodle. Le mot de
@@ -105,11 +236,13 @@ public sealed class MoodleClient(AppConfig config, SecretStore secrets)
         string text = await response.Content.ReadAsStringAsync(token);
         string key = "";
         string error = "";
+        string code = "";
         try
         {
             JsonNode? payload = JsonNode.Parse(text);
             key = payload?["token"]?.GetValue<string>() ?? "";
             error = payload?["error"]?.GetValue<string>() ?? "";
+            code = payload?["errorcode"]?.GetValue<string>() ?? "";
         }
         catch (System.Text.Json.JsonException)
         {
@@ -117,18 +250,7 @@ public sealed class MoodleClient(AppConfig config, SecretStore secrets)
         }
         if (key.Length == 0)
         {
-            string lower = error.ToLowerInvariant();
-            throw new MoodleException(lower switch
-            {
-                _ when lower.Contains("invalid login") =>
-                    "Identifiant ou mot de passe incorrect.",
-                _ when lower.Contains("web service") || lower.Contains("not enabled") =>
-                    "Ce Moodle n'accepte pas le service mobile : demande à ton établissement de l'activer.",
-                _ when error.Length > 0 => error,
-                _ when !response.IsSuccessStatusCode =>
-                    "Moodle a répondu " + (int)response.StatusCode + ".",
-                _ => "Moodle n'a pas renvoyé de jeton : vérifie l'adresse du site.",
-            });
+            throw new MoodleException(ExplainLogin(error, code, (int)response.StatusCode));
         }
         secrets.Set(TokenSecret, key);
         return key;
@@ -590,7 +712,8 @@ public sealed class MoodleClient(AppConfig config, SecretStore secrets)
             $"{Uri.EscapeDataString(arg.Key)}={Uri.EscapeDataString(arg.Value)}"));
         string url = baseUrl + "/webservice/rest/server.php?" + string.Join("&", query);
 
-        string body = await Http.GetStringAsync(url, token);
+        using HttpResponseMessage response = await Http.GetAsync(url, token);
+        string body = await response.Content.ReadAsStringAsync(token);
         JsonNode? payload;
         try
         {
@@ -609,7 +732,17 @@ public sealed class MoodleClient(AppConfig config, SecretStore secrets)
             string message = error["message"]?.GetValue<string>()
                 ?? error["exception"]?.GetValue<string>() ?? "erreur inconnue";
             string code = error["errorcode"]?.GetValue<string>() ?? "";
+            if (code.Contains("invalidtoken", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new MoodleException(
+                    "Le jeton Moodle n'est plus valide : reconnecte-toi (Réglages → Moodle).");
+            }
             throw new MoodleException(code.Length > 0 ? $"{message} ({code})" : message);
+        }
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new MoodleException("Moodle a répondu " + (int)response.StatusCode +
+                " : le service web est peut-être fermé sur ce site.");
         }
         return payload;
     }

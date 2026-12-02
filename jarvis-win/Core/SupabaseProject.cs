@@ -20,9 +20,9 @@ namespace Jarvis.Core;
 /// </summary>
 public static class SupabaseProject
 {
-    private const string BuiltUrl = "";
+    private const string BuiltUrl = "https://lrmnovhhxgfjbjcocyxe.supabase.co";
 
-    private const string BuiltAnonKey = "";
+    private const string BuiltAnonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxybW5vdmhoeGdmamJqY29jeXhlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU4ODIzNDksImV4cCI6MjExMTQ1ODM0OX0.Lja98ZgK4ILOumI8I3Hw7ERcZqxBuglHuLGTxvdEZVc";
 
     public static string Url => Read("JARVIS_SUPABASE_URL", BuiltUrl);
 

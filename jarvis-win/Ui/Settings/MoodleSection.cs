@@ -1,11 +1,13 @@
+using System.Windows;
 using Jarvis.Core;
 
 namespace Jarvis.Ui;
 
 /// <summary>
-/// Le Moodle de l'établissement : une adresse et les identifiants habituels.
-/// Le mot de passe n'est jamais conservé : il sert une fois à obtenir un jeton,
-/// et c'est le jeton qui reste, chiffré.
+/// Le Moodle de l'établissement : une adresse, puis la connexion du lycée.
+/// C'est le chemin normal — un compte ÉduConnect ou CAS n'a pas de mot de passe
+/// Moodle. La connexion directe par mot de passe reste proposée pour les
+/// établissements qui l'autorisent ; le mot de passe n'est jamais conservé.
 /// </summary>
 internal sealed class MoodleSection(SettingsPage page, SettingsContext context)
 {
@@ -15,6 +17,7 @@ internal sealed class MoodleSection(SettingsPage page, SettingsContext context)
         page.MoodleUserField.Text = context.Config.Moodle.Username;
         page.MoodleUrlField.LostFocus += (_, _) => SaveAddresses();
         page.MoodleUserField.LostFocus += (_, _) => SaveAddresses();
+        page.MoodleSso.Click += async (_, _) => await ConnectSsoAsync();
         page.MoodleSave.Click += async (_, _) => await ConnectAsync();
     }
 
@@ -30,6 +33,42 @@ internal sealed class MoodleSection(SettingsPage page, SettingsContext context)
         context.Config.Moodle.Url = page.MoodleUrlField.Text.Trim();
         context.Config.Moodle.Username = page.MoodleUserField.Text.Trim();
         context.Config.Save();
+    }
+
+    /// <summary>La page du lycée s'ouvre : ÉduConnect, CAS, ce que le site demande.</summary>
+    private async Task ConnectSsoAsync()
+    {
+        SaveAddresses();
+        var moodle = new MoodleClient(context.Config, context.Secrets);
+        if (moodle.BaseUrl().Length == 0)
+        {
+            page.MoodleStatus.Text = "Renseigne d'abord l'adresse de ton Moodle.";
+            return;
+        }
+        page.MoodleSso.IsEnabled = false;
+        page.MoodleStatus.Text = "Ouverture de la page de connexion…";
+        try
+        {
+            var window = new MoodleLoginWindow(moodle) { Owner = Window.GetWindow(page) };
+            if (window.ShowDialog() == true)
+            {
+                page.MoodleStatus.Text = $"Connecté à {window.SiteName} : les échéances Moodle sont lues.";
+                context.RaiseKeysChanged();
+            }
+            else
+            {
+                page.MoodleStatus.Text = "Connexion annulée : rien n'a été enregistré.";
+            }
+        }
+        catch (Exception ex) when (ex is MoodleException or InvalidOperationException
+                                       or System.ComponentModel.Win32Exception or UriFormatException)
+        {
+            page.MoodleStatus.Text = "Connexion impossible : " + ex.Message;
+        }
+        finally
+        {
+            page.MoodleSso.IsEnabled = true;
+        }
     }
 
     private async Task ConnectAsync()
