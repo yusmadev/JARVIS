@@ -12,9 +12,7 @@ internal sealed class KeysSection(SettingsPage page, SettingsContext context)
     internal static readonly (string Name, string Key)[] Providers =
     [
         ("Groq", "groq"),
-        ("Cerebras", "cerebras"),
         ("Mistral", "mistral"),
-        ("Gemini", "gemini"),
         ("OpenRouter", "openrouter"),
         ("UnoRouter", "unorouter"),
         ("Brave", "brave"),
@@ -23,9 +21,7 @@ internal sealed class KeysSection(SettingsPage page, SettingsContext context)
     public void Bind()
     {
         page.GroqField.Password = context.Secrets.Get("groq");
-        page.CerebrasField.Password = context.Secrets.Get("cerebras");
         page.MistralField.Password = context.Secrets.Get("mistral");
-        page.GeminiField.Password = context.Secrets.Get("gemini");
         page.BraveField.Password = context.Secrets.Get("brave");
         page.OpenRouterField.Password = context.Secrets.Get("openrouter");
         page.UnoRouterField.Password = context.Secrets.Get("unorouter");
@@ -54,15 +50,9 @@ internal sealed class KeysSection(SettingsPage page, SettingsContext context)
         page.OpenRouterHint.Text = string.IsNullOrWhiteSpace(context.Secrets.Get("openrouter"))
             ? "Colle ici ta clé OpenRouter."
             : "Clé OpenRouter déjà chiffrée — colle une nouvelle clé uniquement pour la remplacer.";
-        page.CerebrasHint.Text = string.IsNullOrWhiteSpace(context.Secrets.Get("cerebras"))
-            ? "Cerebras n'offre plus de palier gratuit (essai payant, carte bancaire). Inutile pour Jarvis."
-            : "Clé Cerebras déjà chiffrée — Cerebras n'a plus d'offre gratuite, cette clé ne sert qu'à un compte payant.";
         page.MistralHint.Text = string.IsNullOrWhiteSpace(context.Secrets.Get("mistral"))
             ? "Colle ici ta clé Mistral (offre gratuite)."
             : "Clé Mistral déjà chiffrée — colle une nouvelle clé uniquement pour la remplacer.";
-        page.GeminiHint.Text = string.IsNullOrWhiteSpace(context.Secrets.Get("gemini"))
-            ? "Gemini : le palier gratuit est interdit pour une application distribuée en France (conditions Google). Clé payante uniquement."
-            : "Clé Gemini déjà chiffrée — le palier gratuit reste interdit en France, seul un compte payant est utilisable.";
         page.BraveHint.Text = string.IsNullOrWhiteSpace(context.Secrets.Get("brave"))
             ? "Colle ici ta clé Brave Search : 2 000 recherches par mois, gratuites. Sans clé, la recherche web passe par Wikipédia."
             : "Clé Brave déjà chiffrée — colle une nouvelle clé uniquement pour la remplacer.";
@@ -144,16 +134,12 @@ internal sealed class KeysSection(SettingsPage page, SettingsContext context)
     private void Save()
     {
         Record("groq", page.GroqField);
-        Record("cerebras", page.CerebrasField);
         Record("mistral", page.MistralField);
-        Record("gemini", page.GeminiField);
         Record("brave", page.BraveField);
         Record("openrouter", page.OpenRouterField);
         Record("unorouter", page.UnoRouterField);
         page.GroqField.Clear();
-        page.CerebrasField.Clear();
         page.MistralField.Clear();
-        page.GeminiField.Clear();
         page.BraveField.Clear();
         page.OpenRouterField.Clear();
         page.UnoRouterField.Clear();

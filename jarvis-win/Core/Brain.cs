@@ -169,12 +169,16 @@ public sealed class Brain(EntService ent, MoodleClient moodle)
             Directory.CreateDirectory(Path.Combine(Root, "Mémoire"));
             string path = Path.Combine(Root, "Mémoire", "Journal.md");
             var entry = new StringBuilder();
+            int learned = await RememberProfileAsync(question, token);
             entry.AppendLine($"## {DateTime.Now:dddd dd MMMM yyyy — HH:mm}");
             entry.AppendLine();
             entry.AppendLine("**Moi :** " + Trim(question, 600));
             entry.AppendLine();
             entry.AppendLine("**Jarvis :** " + Trim(answer, 1200));
             entry.AppendLine();
+            entry.AppendLine(learned == 0
+                ? "**Profil :** rien de nouveau à noter."
+                : $"**Profil :** {learned} fait{(learned > 1 ? "s" : "")} ajouté{(learned > 1 ? "s" : "")} à [[Mémoire/Profil|Profil]].");
             await File.AppendAllTextAsync(path, entry.ToString(), token);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -379,4 +383,260 @@ public sealed class Brain(EntService ent, MoodleClient moodle)
 
     private static string Trim(string text, int limit) =>
         text.Length <= limit ? text : text[..(limit - 1)] + "…";
+
+    /// <summary>Les sections du profil, dans l'ordre où l'élève les relit.</summary>
+    private static readonly string[] SectionNames =
+        ["Identité", "Préférences", "Habitudes", "Points à retenir"];
+
+    /// <summary>« je suis en 2nde », « ma classe est la 1re » : la classe de l'élève.</summary>
+    private static readonly Regex ClassLine = new(
+        @"\b(je suis en|je suis au|je suis a|ma classe est|je passe en)\s+" +
+        @"(2nde|seconde|1re|premiere|terminale|3e|4e|5e|6e|cap|bac)\b",
+        RegexOptions.CultureInvariant);
+
+    /// <summary>« j'ai 15 ans » : l'âge, gardé dans l'identité.</summary>
+    private static readonly Regex AgeLine = new(@"\bj'ai\s+\d{1,2}\s*ans?\b",
+        RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// Note les faits durables de l'élève dans Mémoire/Profil.md. Chaque ligne
+    /// vient d'une phrase qu'il a lui-même écrite : rien n'est deviné. Le
+    /// journal garde l'échange entier, le profil garde ce qui sert plus tard.
+    /// </summary>
+    private async Task<int> RememberProfileAsync(string question, CancellationToken token)
+    {
+        List<(string Section, string Fact)> found = Facts(question);
+        if (found.Count == 0)
+        {
+            return 0;
+        }
+        try
+        {
+            string path = ProfilePath();
+            Dictionary<string, List<string>> sections = ReadProfile(path);
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (List<string> lines in sections.Values)
+            {
+                foreach (string line in lines)
+                {
+                    seen.Add(KeyOf(line));
+                }
+            }
+            string stamp = DateTime.Now.ToString("dd/MM/yyyy");
+            int saved = 0;
+            foreach ((string section, string fact) in found)
+            {
+                if (!seen.Add(KeyOf(fact)))
+                {
+                    continue;
+                }
+                sections[section].Add($"- **{stamp}** — {fact} {TagOf(section)}");
+                saved++;
+            }
+            if (saved == 0)
+            {
+                return 0;
+            }
+            // Un profil ne doit pas devenir un roman : chaque section garde ses
+            // faits les plus récents, et le fichier reste court à relire.
+            foreach (string section in SectionNames)
+            {
+                List<string> lines = sections[section];
+                if (lines.Count > 40)
+                {
+                    lines.RemoveRange(0, lines.Count - 40);
+                }
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            await File.WriteAllTextAsync(path, ProfileText(sections), token);
+            return saved;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Le journal suffit : un disque plein ne coupe jamais la réponse.
+            return 0;
+        }
+    }
+
+    /// <summary>La note de profil à nous : jamais par-dessus celle de l'élève.</summary>
+    private string ProfilePath()
+    {
+        string ours = Path.Combine(Root, "Mémoire", "Profil.md");
+        if (!File.Exists(ours))
+        {
+            return ours;
+        }
+        string head;
+        try
+        {
+            using var reader = new StreamReader(ours);
+            char[] buffer = new char[600];
+            int read = reader.Read(buffer, 0, buffer.Length);
+            head = new string(buffer, 0, read);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Path.Combine(Root, "Mémoire", "Profil (Jarvis).md");
+        }
+        // Une note écrite par l'élève n'est jamais réécrite : la nôtre vit à côté.
+        return head.Contains("source: Jarvis", StringComparison.Ordinal)
+            ? ours
+            : Path.Combine(Root, "Mémoire", "Profil (Jarvis).md");
+    }
+
+    /// <summary>Les faits déjà notés, section par section (un fichier absent est vide).</summary>
+    private static Dictionary<string, List<string>> ReadProfile(string path)
+    {
+        var sections = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (string name in SectionNames)
+        {
+            sections[name] = new List<string>();
+        }
+        try
+        {
+            if (!File.Exists(path))
+            {
+                return sections;
+            }
+            string current = "";
+            foreach (string line in File.ReadLines(path))
+            {
+                string trimmed = line.Trim();
+                if (trimmed.StartsWith("## ", StringComparison.Ordinal))
+                {
+                    string title = trimmed[3..].Trim();
+                    current = sections.ContainsKey(title) ? title : "";
+                    continue;
+                }
+                if (current.Length > 0 && trimmed.StartsWith("- ", StringComparison.Ordinal))
+                {
+                    sections[current].Add(trimmed);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Un profil illisible repart de ce qu'on vient de comprendre.
+        }
+        return sections;
+    }
+
+    /// <summary>Le profil entier, avec son en-tête que Obsidian lit.</summary>
+    private static string ProfileText(Dictionary<string, List<string>> sections)
+    {
+        var text = new StringBuilder();
+        text.AppendLine("---");
+        text.AppendLine("titre: Profil de l'élève");
+        text.AppendLine("mis à jour: " + DateTime.Now.ToString("dd/MM/yyyy HH:mm"));
+        text.AppendLine("source: Jarvis");
+        text.AppendLine("tags: [profil, eleve, memoire]");
+        text.AppendLine("---");
+        text.AppendLine();
+        text.AppendLine("# Profil de l'élève");
+        text.AppendLine();
+        text.AppendLine("Faits notés automatiquement à partir de ce que l'élève me raconte : rien n'est");
+        text.AppendLine("deviné. Journal complet : [[Mémoire/Journal|Journal]]. Ce fichier se modifie dans");
+        text.AppendLine("Obsidian, et Jarvis ne réécrit jamais une note que l'élève a écrite lui-même.");
+        foreach (string name in SectionNames)
+        {
+            text.AppendLine();
+            text.AppendLine("## " + name);
+            text.AppendLine();
+            List<string> lines = sections[name];
+            if (lines.Count == 0)
+            {
+                text.AppendLine("_Rien de noté pour l'instant._");
+                continue;
+            }
+            foreach (string line in lines)
+            {
+                text.AppendLine(line);
+            }
+        }
+        return text.ToString();
+    }
+
+    /// <summary>Le tag Obsidian d'une section, pour retrouver les faits dans le graphe.</summary>
+    private static string TagOf(string section) => section switch
+    {
+        "Identité" => "#identite",
+        "Préférences" => "#preferences",
+        "Habitudes" => "#habitudes",
+        _ => "#objectifs",
+    };
+
+    /// <summary>La clé d'un fait : sans la date, les puces ni le tag, pour comparer.</summary>
+    private static string KeyOf(string line)
+    {
+        string plain = Regex.Replace(line, @"^- \*\*\d{2}/\d{2}/\d{4}\*\* — ", "");
+        plain = Regex.Replace(plain, @"\s#[a-z]+\s*$", "");
+        return Fold(plain);
+    }
+
+    /// <summary>Les faits durables d'un message : des phrases entières, jamais inventées.</summary>
+    private static List<(string Section, string Fact)> Facts(string question)
+    {
+        var found = new List<(string Section, string Fact)>();
+        foreach (string raw in Regex.Split(question, @"(?<=[.!?;])\s+|\r?\n+"))
+        {
+            string sentence = raw.Trim().Trim('-', '–', '*', '"', '«', '»');
+            // Une question n'est pas un fait, et une phrase vide ne dit rien.
+            if (sentence.Length < 6 || sentence.Contains('?') || sentence.Length > 240)
+            {
+                continue;
+            }
+            string section = SectionFor(Fold(sentence));
+            if (section.Length == 0)
+            {
+                continue;
+            }
+            found.Add((section, sentence.Length <= 180 ? sentence : sentence[..179] + "…"));
+        }
+        return found;
+    }
+
+    /// <summary>La section d'une phrase, d'après ce que l'élève y raconte.</summary>
+    private static string SectionFor(string plain)
+    {
+        if (plain.Contains("je m'appelle") || plain.Contains("moi c'est") ||
+            plain.Contains("mon prenom") || plain.Contains("j'habite") ||
+            plain.Contains("je vis a") || plain.Contains("mon lycee") ||
+            plain.Contains("mon college") || plain.Contains("ma classe") ||
+            plain.Contains("je suis ne") || ClassLine.IsMatch(plain) || AgeLine.IsMatch(plain))
+        {
+            return "Identité";
+        }
+        if (plain.Contains("j'aime") || plain.Contains("je prefere") ||
+            plain.Contains("j'adore") || plain.Contains("je deteste") ||
+            plain.Contains("matiere preferee") || plain.Contains("ma passion") ||
+            plain.Contains("je suis fort") || plain.Contains("je suis doue"))
+        {
+            return "Préférences";
+        }
+        if (plain.Contains("je galere") || plain.Contains("j'ai du mal") ||
+            plain.Contains("j'ai un controle") || plain.Contains("j'ai un devoir") ||
+            plain.Contains("controle de") || plain.Contains("objectif") ||
+            plain.Contains("je veux") || plain.Contains("j'aimerais") ||
+            plain.Contains("je dois") || plain.Contains("mon prof") ||
+            plain.Contains("ma prof") || plain.Contains("je stresse") ||
+            plain.Contains("je suis nul") || plain.Contains("je comprends pas") ||
+            plain.Contains("je comprends rien") || plain.Contains("j'arrive pas") ||
+            plain.Contains("besoin d'aide") || plain.Contains("j'ai peur"))
+        {
+            return "Points à retenir";
+        }
+        if (plain.Contains("je travaille") || plain.Contains("je revise") ||
+            plain.Contains("je me couche") || plain.Contains("je me leve") ||
+            plain.Contains("le soir") || plain.Contains("le matin") ||
+            plain.Contains("le week-end") || plain.Contains("tous les jours") ||
+            plain.Contains("chaque jour") || plain.Contains("je dors") ||
+            plain.Contains("je fais du") || plain.Contains("je joue") ||
+            plain.Contains("je lis") || plain.Contains("je regarde") ||
+            plain.Contains("je mange") || plain.Contains("je prends le") ||
+            plain.Contains("j'ai sport") || plain.Contains("j'ai entrainement"))
+        {
+            return "Habitudes";
+        }
+        return "";
+    }
 }

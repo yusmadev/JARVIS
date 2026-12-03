@@ -9,8 +9,9 @@ using Jarvis.Core.Ent;
 namespace Jarvis.Ui;
 
 /// <summary>
-/// Les réglages, en six sections : Profil, Voix, Micro, École, Services,
-/// Avancé. Cette page crée les sections et relaye ce dont l'application a
+/// Les réglages, en dix sections : Profil, Modèle et clés, Voix,
+/// Personnalité, École, Ordinateur, Apparence, Plugins, Mémoire et données,
+/// Diagnostic. Cette page crée les sections et relaye ce dont l'application a
 /// besoin ; chaque section vit dans un fichier de <c>Ui/Settings/</c>.
 /// </summary>
 public partial class SettingsPage : UserControl
@@ -30,7 +31,11 @@ public partial class SettingsPage : UserControl
     private string _pane = "Profil";
 
     /// <summary>L'ordre du menu, pour savoir dans quel sens glisse une section.</summary>
-    private static readonly string[] Panes = ["Profil", "Voix", "Micro", "École", "Services", "Avancé"];
+    private static readonly string[] Panes =
+    [
+        "Profil", "Modèle", "Voix", "Personnalité", "École",
+        "Ordinateur", "Apparence", "Plugins", "Mémoire", "Diagnostic",
+    ];
 
     public SettingsPage(AppConfig config, SecretStore secrets, Voice voice, EntService ent,
         Action entLogin, Action appearanceChanged, Func<uint, uint, bool> updateHotkey,
@@ -100,19 +105,23 @@ public partial class SettingsPage : UserControl
 
     public void RefreshHotkeyDisplay() => _hotkey.RefreshFromSystem();
 
-    // ---- Les six sections -------------------------------------------------
+    // ---- Les dix sections -------------------------------------------------
 
-    private void OnNavProfil(object sender, RoutedEventArgs e) => Show("Profil");
+    /// <summary>Les boutons du menu, dans l'ordre des sections.</summary>
+    private RadioButton[] NavButtons =>
+    [
+        NavProfil, NavModele, NavVoix, NavPersonnalite, NavEcole,
+        NavOrdinateur, NavApparence, NavPlugins, NavMemoire, NavDiagnostic,
+    ];
 
-    private void OnNavVoix(object sender, RoutedEventArgs e) => Show("Voix");
-
-    private void OnNavMicro(object sender, RoutedEventArgs e) => Show("Micro");
-
-    private void OnNavEcole(object sender, RoutedEventArgs e) => Show("École");
-
-    private void OnNavServices(object sender, RoutedEventArgs e) => Show("Services");
-
-    private void OnNavAvance(object sender, RoutedEventArgs e) => Show("Avancé");
+    /// <summary>Un seul gestionnaire : chaque bouton porte sa section en Tag.</summary>
+    private void OnSectionNav(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string pane })
+        {
+            Show(pane);
+        }
+    }
 
     // ---- Thème et plug-ins, relayés aux sections --------------------------
 
@@ -138,82 +147,78 @@ public partial class SettingsPage : UserControl
             return;
         }
 
-        bool changed = pane != _pane;
-        int direction = Math.Sign(Array.IndexOf(Panes, pane) - Array.IndexOf(Panes, _pane));
-        _pane = pane;
+        int target = Math.Max(0, Array.IndexOf(Panes, pane));
+        string wanted = Panes[target];
+        bool changed = wanted != _pane;
+        int direction = Math.Sign(target - Math.Max(0, Array.IndexOf(Panes, _pane)));
+        _pane = wanted;
 
-        PaneProfil.Visibility = pane == "Profil" ? Visibility.Visible : Visibility.Collapsed;
-        PaneVoix.Visibility = pane == "Voix" ? Visibility.Visible : Visibility.Collapsed;
-        PaneMicro.Visibility = pane == "Micro" ? Visibility.Visible : Visibility.Collapsed;
-        PaneEcole.Visibility = pane == "École" ? Visibility.Visible : Visibility.Collapsed;
-        PaneServices.Visibility = pane == "Services" ? Visibility.Visible : Visibility.Collapsed;
-        PaneAvance.Visibility = pane == "Avancé" ? Visibility.Visible : Visibility.Collapsed;
+        FrameworkElement[] panes =
+        [
+            PaneProfil, PaneModele, PaneVoix, PanePersonnalite, PaneEcole,
+            PaneOrdinateur, PaneApparence, PanePlugins, PaneMemoire, PaneDiagnostic,
+        ];
+        for (int index = 0; index < panes.Length; index++)
+        {
+            panes[index].Visibility = index == target ? Visibility.Visible : Visibility.Collapsed;
+        }
 
         // Le panneau arrive du côté où l'on va, et son trait de titre se
         // redessine : le changement de section ne « saute » plus d'un coup.
         if (changed)
         {
-            FrameworkElement? shown = pane switch
-            {
-                "Profil" => PaneProfil,
-                "Voix" => PaneVoix,
-                "Micro" => PaneMicro,
-                "École" => PaneEcole,
-                "Services" => PaneServices,
-                _ => PaneAvance,
-            };
-            if (shown is not null)
-            {
-                Motion.PageIn(shown, direction == 0 ? 1 : direction);
-            }
-            Motion.DrawRule(FindName("TitleRule" + (pane == "Profil" ? "" : Suffix(pane))) as Border);
+            Motion.PageIn(panes[target], direction == 0 ? 1 : direction);
+            Motion.DrawRule(FindName(RuleName(wanted)) as Border);
         }
 
         // Le menu suit la section, sans rappeler les gestionnaires en boucle.
         if (!_switching)
         {
             _switching = true;
-            NavProfil.IsChecked = pane == "Profil";
-            NavVoix.IsChecked = pane == "Voix";
-            NavMicro.IsChecked = pane == "Micro";
-            NavEcole.IsChecked = pane == "École";
-            NavServices.IsChecked = pane == "Services";
-            NavAvance.IsChecked = pane == "Avancé";
+            foreach (RadioButton nav in NavButtons)
+            {
+                nav.IsChecked = (string?)nav.Tag == wanted;
+            }
             _switching = false;
         }
         PageScroll.ScrollToTop();
     }
 
-    /// <summary>« Voix » → « Voix », « École » → « Ecole », « Avancé » → « Avance ».</summary>
-    private static string Suffix(string pane) => pane switch
+    /// <summary>Le trait sous le titre de chaque section, retrouvé par son nom XAML.</summary>
+    private static string RuleName(string pane) => pane switch
     {
-        "Voix" => "Voix",
-        "Micro" => "Micro",
-        "École" => "Ecole",
-        "Services" => "Services",
-        _ => "Avance",
+        "Modèle" => "TitleRuleModele",
+        "Voix" => "TitleRuleVoix",
+        "Personnalité" => "TitleRulePersonnalite",
+        "École" => "TitleRuleEcole",
+        "Ordinateur" => "TitleRuleOrdinateur",
+        "Apparence" => "TitleRuleApparence",
+        "Plugins" => "TitleRulePlugins",
+        "Mémoire" => "TitleRuleMemoire",
+        "Diagnostic" => "TitleRuleDiagnostic",
+        _ => "TitleRule",
     };
 
     internal void ScrollToBottom()
     {
-        Show("Avancé");
+        Show("Diagnostic");
         Dispatcher.BeginInvoke(new Action(() => PageScroll.ScrollToEnd()));
     }
 
-    internal void ScrollToKeys() => Jump("Avancé", UnoRouterField, 420);
+    internal void ScrollToKeys() => Jump("Modèle", UnoRouterField, 420);
 
-    internal void ScrollToPlugins() => ScrollTo(PluginsHost);
+    internal void ScrollToPlugins() => ScrollTo("Plugins", PluginsHost);
 
-    internal void ScrollToCloud() => ScrollTo(CloudPush);
+    internal void ScrollToCloud() => ScrollTo("Mémoire", CloudPush);
 
     /// <summary>
     /// Amène un contrôle à l'écran. Le panneau vient d'être rendu visible : sa
     /// hauteur n'est connue qu'au tour de mise en page suivant, d'où l'attente
     /// courte avant de calculer la position.
     /// </summary>
-    private void ScrollTo(FrameworkElement target)
+    private void ScrollTo(string pane, FrameworkElement target)
     {
-        Show("Avancé");
+        Show(pane);
         var timer = new System.Windows.Threading.DispatcherTimer
         {
             Interval = TimeSpan.FromMilliseconds(120),
@@ -236,7 +241,7 @@ public partial class SettingsPage : UserControl
 
     internal void ScrollToMoodle() => Jump("École", MoodleUrlField, 150);
 
-    internal void ScrollToWake() => Jump("Micro", WakeToggle, 150);
+    internal void ScrollToWake() => Jump("Voix", WakeToggle, 150);
 
     /// <summary>Ouvre la bonne section puis amène le contrôle demandé à l'écran.</summary>
     private void Jump(string pane, FrameworkElement target, double offset)

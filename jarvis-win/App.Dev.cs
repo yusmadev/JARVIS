@@ -1625,6 +1625,10 @@ public partial class App
 		bool loadingPreview = path.Contains("-attente", StringComparison.OrdinalIgnoreCase);
 		bool chatPreview = path.EndsWith("-chat.png", StringComparison.OrdinalIgnoreCase);
 		bool markdownPreview = path.EndsWith("-md.png", StringComparison.OrdinalIgnoreCase);
+		// Le panneau de réflexion et le rail masqué n'ont pas d'état dans le
+		// dossier de l'élève : la capture les fabrique exprès.
+		bool thinkingPreview = path.Contains("-reflexion", StringComparison.OrdinalIgnoreCase);
+		bool railPreview = path.Contains("-rail-cache", StringComparison.OrdinalIgnoreCase);
 		((DispatcherObject)window).Dispatcher.BeginInvoke((Delegate)(Func<Task>)(async () =>
 		{
 			if (settingsProfil)
@@ -1719,6 +1723,14 @@ public partial class App
 			{
 				chat.Messages.Add(new ChatMessage("user", "Explique-moi les fractions simplement."));
 				chat.Messages.Add(new ChatMessage("assistant", "Une fraction, c'est **un partage en parts égales** : le nombre du bas dit en combien de parts on coupe, celui du haut combien on en prend.\r\n\r\n## Un exemple\r\n\r\nDans 3/4, on coupe une pizza en **4 parts** et on en mange **3**.\r\n\r\n- le bas (4) : le nombre total de parts ;\r\n- le haut (3) : les parts prises.\r\n\r\n| Fraction | Décimal |\r\n|---|---|\r\n| 1/2 | 0,5 |\r\n| 3/4 | 0,75 |\r\n\r\n> Astuce : 2/4 et 1/2 donnent la même quantité."));
+			}
+			else if (thinkingPreview)
+			{
+				window.PreviewThinking();
+			}
+			else if (railPreview)
+			{
+				window.PreviewRailHidden();
 			}
 			else if (chatPreview)
 			{

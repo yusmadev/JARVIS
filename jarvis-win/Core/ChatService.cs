@@ -53,6 +53,22 @@ public sealed class ChatService
     /// <summary>Prévenu quand la réponse dit qu'aucune clé n'est configurée.</summary>
     public event Action? KeyMissing;
 
+    /// <summary>Le début d'une réponse : l'interface efface la réflexion précédente.</summary>
+    public event Action? ThinkingStarted;
+
+    /// <summary>Un morceau du raisonnement du modèle, affiché au fil de l'eau.</summary>
+    public event Action<string>? ThinkingChanged;
+
+    /// <summary>Une étape d'outil, affichée pendant que la tâche se fait.</summary>
+    public event Action<string>? StepChanged;
+
+    /// <summary>
+    /// La réponse finale, une fois complète : la bulle de bureau s'en sert. Un
+    /// message ajouté vide puis rempli ne prévenait personne, si bien que la
+    /// bulle ne sortait que pour les erreurs.
+    /// </summary>
+    public event Action<string>? Replied;
+
     public void Clear()
     {
         Messages.Clear();
@@ -142,6 +158,9 @@ public sealed class ChatService
         ChatMessage? reply = null;
         try
         {
+            // Le raisonnement du modèle s'affiche pendant qu'il cherche :
+            // l'élève voit ce qui se passe au lieu de trois points muets.
+            OnUi(() => ThinkingStarted?.Invoke());
             string facts = "";
             string memory = _brain?.Recall(text) ?? "";
             string skills = _skills?.PromptFor(text) ?? "";
@@ -174,7 +193,7 @@ public sealed class ChatService
             // modèle — sinon il répondrait qu'il a oublié sans rien effacer.
             if (_brain is not null && WantsForget(text))
             {
-                bool everything = HasWord(text, "tout", "toute", "mémoire", "memoire",
+                bool everything = HasFoldedWord(text, "tout", "toute", "memoire",
                     "journal", "conversation", "conversations");
                 int removed = await _brain.ForgetAsync(everything ? null : text);
                 string done = removed == 0
@@ -188,15 +207,23 @@ public sealed class ChatService
 
             // La trace des outils, montrée sous la réponse : l'élève voit ce que
             // Jarvis a réellement fait au lieu de deviner si la coche est passée.
+            // Les étapes partent aussi en direct, pendant que la tâche se fait.
             var toolLog = new List<string>();
+            void NoteStep(string line)
+            {
+                toolLog.Add(line);
+                OnUi(() => StepChanged?.Invoke(line));
+            }
             async Task<string> RunTool(ToolCall call)
             {
                 string outcome = await _tools!.RunAsync(call.Name, call.Arguments);
-                toolLog.Add(call.Name + " → " + FirstLine(outcome));
+                NoteStep(call.Name + " → " + FirstLine(outcome));
                 return outcome;
             }
-            if (_tools is not null && (action || board || homework || SchoolContext.Wants(text) ||
-                 WantsNotes(text) || WantsWeb(text) || text.Contains('?') || text.Length > 30))
+            // Seule une vraie demande d'action ou de données impose un outil.
+            // Une simple question n'en a pas besoin : lui faire payer un tour de
+            // modèle supplémentaire allongeait chaque réponse d'une minute.
+            if (_tools is not null && (action || board || homework || NeedsTools(text)))
             {
                 // Une action demandée ou une donnée scolaire impose un outil :
                 // sans ça le modèle peut inventer un résultat sans rien exécuter.
@@ -231,7 +258,12 @@ public sealed class ChatService
                           "avec des éléments et des étapes, une phrase par élément.";
                     turns.Add(TurnMessage.Invite(instruction));
                 }
-                for (int round = 0; round < 3; round++)
+                // Une étape par tour suffit quand l'outil n'était pas imposé :
+                // deux tours de modèle avant la réponse, c'était une minute de
+                // plus pour chaque question de données. Une action demandée
+                // garde deux tours, pour ouvrir puis agir.
+                OnUi(() => StepChanged?.Invoke("Je regarde ce qu'il faut faire…"));
+                for (int round = 0; round < (required ? 2 : 1); round++)
                 {
                     ToolTurn turn = await _llm.ProposeToolsAsync(turns,
                         SystemPrompt(facts, memory, _config.Control.Enabled, skills),
@@ -304,6 +336,26 @@ public sealed class ChatService
                 }
             }
 
+            // Une méthode qui vient de servir est retenue : la fois suivante,
+            // la compétence est proposée au modèle au lieu de refaire tâtonner.
+            if (toolLog.Count > 0 && _skills is not null)
+            {
+                List<string> steps = toolLog.ToList();
+                string asked = text;
+                Skills skillsBook = _skills;
+                _ = Task.Run(() =>
+                {
+                    try
+                    {
+                        skillsBook.Learn(asked, steps);
+                    }
+                    catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+                    {
+                        // Une compétence non écrite ne doit jamais perdre une réponse.
+                    }
+                });
+            }
+
             // La voix reste « en train de parler » du premier mot au dernier,
             // même quand la phrase suivante se fait attendre.
             if (speak)
@@ -349,7 +401,7 @@ public sealed class ChatService
                         _voice.SpeakQueued(sentence);
                     }
                 }
-            }, token);
+            }, token, thought => OnUi(() => ThinkingChanged?.Invoke(thought)));
 
                 string tail = SpeechText(pending.ToString());
                 if (speak && tail.Length > 0)
@@ -378,6 +430,7 @@ public sealed class ChatService
                 OnUi(() => reply!.Text = answer);
             }
             ApplyActivity(reply, toolLog);
+            OnUi(() => Replied?.Invoke(answer));
             _history.Add(new ChatMessage("assistant", answer));
             if (_brain is not null)
             {
@@ -451,7 +504,11 @@ public sealed class ChatService
         });
     }
 
-    public void PostSystem(string text) => Append("assistant", text);
+    public void PostSystem(string text)
+    {
+        Append("assistant", text);
+        OnUi(() => Replied?.Invoke(text));
+    }
 
     /// <summary>Une question dite à voix haute, recopiée dans le fil.</summary>
     public void PostUser(string text) => Append("user", text);
@@ -460,6 +517,7 @@ public sealed class ChatService
     private void Reply(string text, bool speak)
     {
         Append("assistant", text);
+        OnUi(() => Replied?.Invoke(text));
         if (text.StartsWith("Aucune clé d'API", StringComparison.Ordinal))
         {
             KeyMissing?.Invoke();
@@ -475,23 +533,33 @@ public sealed class ChatService
     /// une actualité. Sans cela, une question courte partait sans l'outil et le
     /// modèle inventait la réponse au lieu d'aller la chercher.
     /// </summary>
-    private static bool WantsWeb(string text) => HasWord(text,
+    /// <summary>
+    /// Vrai quand la réponse dépend de vraies données (école, notes, web).
+    /// Une question courte suffit : « mes devoirs », « mon contrôle », « mes
+    /// notes ». La longueur et le « ? » ne sont plus des déclencheurs, mais la
+    /// suppression ne doit pas priver une question courte de ses données.
+    /// </summary>
+    internal static bool NeedsTools(string text) =>
+        SchoolContext.Wants(text) || WantsNotes(text) || WantsWeb(text);
+
+    internal static bool WantsWeb(string text) => HasFoldedWord(text,
         "internet", "sur le web", "sur internet", "recherche", "cherche sur",
-        "actualité", "actualite", "dernière nouvelle", "derniere nouvelle",
-        "prix", "wikipédia", "wikipedia", "source", "en ligne");
+        "actualite", "actualites", "derniere nouvelle", "dernieres nouvelles",
+        "prix", "wikipedia", "source", "en ligne");
 
     /// <summary>
     /// L'élève demande une action sur l'ordinateur. Les mots trop courants
     /// (« cherche », « écran », « volume ») sont écartés : une question de cours
-    /// les emploie sans vouloir toucher à la machine.
+    /// les emploie sans vouloir toucher à la machine. Les accents sont retirés
+    /// de part et d'autre : « Éteins » et « éteins » rejoignent la même entrée.
     /// </summary>
-    internal static bool WantsComputer(string text) => HasWord(text,
+    internal static bool WantsComputer(string text) => HasFoldedWord(text,
         "ouvre", "ouvrir", "lance", "lancer", "ferme", "fermer", "tape", "taper",
-        "clique", "cliquer", "souris", "capture d'écran", "capture d'ecran",
+        "clique", "cliquer", "souris", "capture d'ecran",
         "fichier", "fichiers", "dossier", "dossiers", "presse-papiers", "presse papier",
-        "commande", "redémarre", "redemarre", "éteins", "eteins", "fenêtre", "fenetre",
-        "application", "logiciel", "clavier", "exécute", "execute", "installe",
-        "désinstalle", "desinstalle");
+        "commande", "redemarre", "eteins", "fenetre",
+        "application", "logiciel", "clavier", "execute", "installe",
+        "desinstalle");
 
     /// <summary>L'élève demande explicitement un dessin, un schéma ou le tableau.</summary>
     internal static bool WantsBoard(string text)
@@ -578,20 +646,24 @@ public sealed class ChatService
         return false;
     }
 
-    /// <summary>La question peut porter sur les notes ou l'historique.</summary>
-    internal static bool WantsNotes(string text) => HasWord(text,
+    /// <summary>
+    /// La question peut porter sur les notes ou l'historique. Les accents sont
+    /// retirés de part et d'autre : « MÉMOIRE » et « memoire » rejoignent la
+    /// même entrée, sinon la liste doublait chaque mot accentué.
+    /// </summary>
+    internal static bool WantsNotes(string text) => HasFoldedWord(text,
         "note", "notes", "journal", "souvenir", "souvenirs", "rappelle",
-        "mémoire", "memoire", "hier");
+        "memoire", "hier");
 
     /// <summary>
-    /// Vrai si le texte contient le mot en entier. Une sous-chaîne matchait
-    /// « note » dans « notebook », « cherche » dans « chercheur », et une
-    /// question de cours déclenchait alors les outils Windows.
+    /// Vrai si le texte contient un de ces mots, accents retirés des deux côtés.
+    /// Une sous-chaîne ne suffit pas : « note » dans « notebook » ne doit pas
+    /// déclencher la mémoire.
     /// </summary>
-    private static bool HasWord(string text, params string[] words)
+    private static bool HasFoldedWord(string text, params string[] words)
     {
-        string plain = text.ToLowerInvariant();
-        return words.Any(word => Regex.IsMatch(plain, $@"\b{Regex.Escape(word)}\b",
+        string plain = TextFold.Fold(text);
+        return words.Any(word => Regex.IsMatch(plain, $"\\b{Regex.Escape(word)}\\b",
             RegexOptions.CultureInvariant));
     }
 

@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -24,6 +25,7 @@ public partial class MainWindow : Window
     private bool _maximizedToWorkArea;
     private Rect _restoreBounds;
     private int _pageIndex;
+    private bool _railHidden;
     private readonly double _preferredWidth;
     private readonly double _preferredHeight;
 
@@ -155,7 +157,7 @@ public partial class MainWindow : Window
     internal void PreviewSettingsMicro()
     {
         ShowSettings();
-        _settingsPage.Show("Micro");
+        _settingsPage.Show("Voix");
     }
 
     internal void PreviewSettingsEcole()
@@ -167,7 +169,7 @@ public partial class MainWindow : Window
     internal void PreviewSettingsServices()
     {
         ShowSettings();
-        _settingsPage.Show("Services");
+        _settingsPage.Show("Mémoire");
     }
 
     internal void PreviewSettingsPlugins()
@@ -185,7 +187,24 @@ public partial class MainWindow : Window
     internal void PreviewSettingsAvance()
     {
         ShowSettings();
-        _settingsPage.Show("Avancé");
+        _settingsPage.Show("Diagnostic");
+    }
+
+    /// <summary>Le panneau de réflexion, tel qu'il s'affiche pendant une tâche.</summary>
+    internal void PreviewThinking()
+    {
+        ShowChat();
+        _chatPage.PreviewThinking();
+    }
+
+    /// <summary>Le rail masqué, tel qu'il apparaît après Ctrl+B.</summary>
+    internal void PreviewRailHidden()
+    {
+        ShowChat();
+        if (!_railHidden)
+        {
+            ToggleRail();
+        }
     }
 
     internal void PreviewSchedule(IReadOnlyList<EntDay> days)
@@ -287,6 +306,11 @@ public partial class MainWindow : Window
         }
         switch (e.Key)
         {
+            case Key.B:
+                // Le rail peut disparaître : le même raccourci le replie et le rouvre.
+                ToggleRail();
+                e.Handled = true;
+                break;
             case Key.D1 or Key.NumPad1:
                 ChatNav.IsChecked = true;
                 e.Handled = true;
@@ -426,8 +450,37 @@ public partial class MainWindow : Window
         MoveIndicator(animate: true);
     }
 
+    /// <summary>
+    /// Replie ou rouvre le rail de navigation. Replié, la page prend toute la
+    /// largeur et la pastille disparaît avec lui ; rouverte, elle reprend sa
+    /// place sous l'onglet courant. L'état ne dure que la session : ce n'est pas
+    /// un réglage du profil.
+    /// </summary>
+    private void OnRailToggle(object sender, RoutedEventArgs e) => ToggleRail();
+
+    private void ToggleRail()
+    {
+        _railHidden = !_railHidden;
+        RailColumn.Width = _railHidden ? new GridLength(0) : new GridLength(232);
+        Sidebar.Visibility = _railHidden ? Visibility.Collapsed : Visibility.Visible;
+        // Le menu masqué disparaît tout à fait : le hamburger de la barre de
+        // titre et Ctrl+B le rouvrent, sans languette sur le bord.
+        string label = _railHidden ? "Afficher le menu" : "Masquer le menu";
+        RailToggle.ToolTip = label + " (Ctrl+B)";
+        AutomationProperties.SetName(RailToggle, label);
+        // MoveIndicator cache déjà la pastille quand le rail est masqué.
+        MoveIndicator(animate: false);
+    }
+
     private void MoveIndicator(bool animate)
     {
+        if (_railHidden)
+        {
+            // La pastille n'a plus de rail où glisser.
+            NavIndicator.Visibility = Visibility.Collapsed;
+            return;
+        }
+
         FrameworkElement? active =
             ChatNav.IsChecked == true ? ChatNav
             : ScheduleNav.IsChecked == true ? ScheduleNav

@@ -23,6 +23,10 @@ public class ChatServiceRoutingTests
     [InlineData("Ouvre le dossier de mes cours")]
     [InlineData("Prends une capture d'écran")]
     [InlineData("Lance le Bloc-notes")]
+    [InlineData("Éteins l'ordinateur")]
+    [InlineData("Ferme la fenêtre")]
+    [InlineData("Désinstalle cette application")]
+    [InlineData("Exécute la commande")]
     public void Une_action_demandee_reste_reconnue(string text)
     {
         Assert.True(ChatService.WantsComputer(text));
@@ -49,6 +53,52 @@ public class ChatServiceRoutingTests
     {
         Assert.False(ChatService.WantsNotes("Mon notebook de cours"));
         Assert.True(ChatService.WantsNotes("Rappelle-moi mes notes de maths"));
+    }
+
+    [Theory]
+    [InlineData("ma mémoire de maths")]
+    [InlineData("MÉMOIRE")]
+    [InlineData("mes souvenirs de cours")]
+    public void La_memoire_est_reconnue_avec_ou_sans_accent(string text)
+    {
+        Assert.True(ChatService.WantsNotes(text));
+    }
+
+    [Theory]
+    [InlineData("l'actualité du jour")]
+    [InlineData("ACTUALITÉ")]
+    [InlineData("les dernières nouvelles")]
+    public void Le_web_est_reconnu_avec_ou_sans_accent(string text)
+    {
+        Assert.True(ChatService.WantsWeb(text));
+    }
+
+    [Theory]
+    [InlineData("mes devoirs")]
+    [InlineData("mes notes")]
+    [InlineData("emploi du temps")]
+    [InlineData("mon contrôle")]
+    [InlineData("moodle")]
+    [InlineData("sur internet")]
+    [InlineData("devoir de maths")]
+    public void Une_question_courte_de_donnees_declenche_le_tour_d_outil(string text)
+    {
+        // Le « ? » et « plus de 30 caractères » ne sont plus des
+        // déclencheurs : une question courte doit quand même lire les vraies
+        // données au lieu de laisser le modèle les inventer.
+        Assert.True(ChatService.NeedsTools(text));
+    }
+
+    [Theory]
+    [InlineData("Bonjour")]
+    [InlineData("ça va ?")]
+    [InlineData("Explique-moi Pythagore")]
+    [InlineData("Quelle est la capitale de la France ?")]
+    public void Une_question_de_cours_ne_declenche_pas_le_tour_d_outil(string text)
+    {
+        // Sans cela, chaque question ordinaire repaierait un appel de modèle
+        // supplémentaire, et la réponse prendrait une minute de plus.
+        Assert.False(ChatService.NeedsTools(text));
     }
 
     [Theory]

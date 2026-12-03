@@ -272,6 +272,196 @@ public sealed class Skills
         return result.Length <= 2600 ? result : result[..2599] + "…";
     }
 
+    /// <summary>Mots vides : ils ne décrivent aucune méthode.</summary>
+    private static readonly HashSet<string> Empty = new(StringComparer.Ordinal)
+    {
+        "alors", "apres", "assez", "aujourd", "aussi", "autre", "avant", "avec",
+        "avoir", "beaucoup", "bien", "ca", "car", "ce", "cela", "celle", "ces",
+        "cest", "cette", "chaque", "chez", "comme", "comment", "dans", "deja",
+        "depuis", "des", "donc", "dont", "elle", "encore", "entre", "est", "etre",
+        "eux", "fais", "faire", "fait", "faut", "fois", "grand", "http", "ici", "il",
+        "ils", "jamais", "je", "jai", "jusqu", "la", "le", "les", "leur", "lui",
+        "ma", "mais", "me", "mes", "moi", "mon", "ne", "nos", "notre", "nous",
+        "on", "ont", "ou", "oui", "par", "parce", "pas", "peu", "peut", "plus",
+        "pour", "pourquoi", "pouvoir", "prend", "prendre", "puis", "quand", "que",
+        "quel", "quelle", "qui", "quoi", "rien", "sa", "sans", "se", "selon", "ses",
+        "si", "son", "sont", "sous", "stp", "sur", "svp", "ta", "te", "tes", "toi",
+        "ton", "toujours", "tous", "tout", "toute", "tres", "tu", "un", "une", "va",
+        "vais", "veux", "voici", "voila", "votre", "vous", "etc", "merci", "peux",
+        "dois", "doit",
+    };
+
+    /// <summary>Où couper une question en mots.</summary>
+    private static readonly char[] Breaks =
+    [
+        ' ', '\'', '’', '-', '_', '.', ',', ';', ':', '!', '?', '(', ')', '[', ']', '"',
+        '«', '»', '/', '\\', '+', '=', '*', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
+        '\r', '\n', '\t',
+    ];
+
+    /// <summary>
+    /// Enregistre la méthode d'une tâche réussie. Renvoie le nom créé, ou null
+    /// quand la leçon est trop mince, déjà connue ou le plafond atteint.
+    /// </summary>
+    public string? Learn(string question, IReadOnlyList<string> steps)
+    {
+        string asked = (question ?? "").Trim();
+        if (asked.Length < 12 || steps is null)
+        {
+            return null;
+        }
+        List<string> useful = steps
+            .Select(step => (step ?? "").Trim())
+            .Where(step => step.Length > 0)
+            .ToList();
+        if (useful.Count < 2)
+        {
+            return null;
+        }
+        string[] words = Keywords(asked);
+        if (words.Length == 0)
+        {
+            return null;
+        }
+        try
+        {
+            Directory.CreateDirectory(Folder);
+            if (Learned() >= 60)
+            {
+                return null;
+            }
+            // Une compétence qui partage déjà deux mots-clés dit la même chose :
+            // en créer une autre ferait deux méthodes concurrentes.
+            foreach (Skill skill in All)
+            {
+                if (skill.Keywords.Intersect(words, StringComparer.Ordinal).Count() >= 2)
+                {
+                    return null;
+                }
+            }
+            string name = NameFor(words);
+            string file = Path.Combine(Folder, name + ".md");
+            // Un fichier existant est une méthode écrite par l'élève : jamais écrasé.
+            for (int suffix = 2; File.Exists(file); suffix++)
+            {
+                file = Path.Combine(Folder, name + "-" + suffix + ".md");
+            }
+            File.WriteAllText(file, SkillText(Path.GetFileNameWithoutExtension(file), asked, words, useful));
+            Load();
+            return Path.GetFileNameWithoutExtension(file);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Dossier inaccessible : la réponse reste servie, sans compétence en plus.
+            return null;
+        }
+    }
+
+    /// <summary>Le nombre de compétences apprises, pour ne pas envahir le dossier.</summary>
+    private int Learned()
+    {
+        try
+        {
+            int count = 0;
+            foreach (string file in Directory.EnumerateFiles(Folder, "*.md"))
+            {
+                string head;
+                using (var reader = new StreamReader(file))
+                {
+                    char[] buffer = new char[700];
+                    int read = reader.Read(buffer, 0, buffer.Length);
+                    head = new string(buffer, 0, read);
+                }
+                if (head.Contains("source: apprise", StringComparison.Ordinal))
+                {
+                    count++;
+                }
+            }
+            return count;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return 0;
+        }
+    }
+
+    /// <summary>Les mots significatifs d'une question, sans accents ni mots vides.</summary>
+    private static string[] Keywords(string question) => TextFold.Fold(question)
+        .Split(Breaks, StringSplitOptions.RemoveEmptyEntries)
+        .Where(word => word.Length >= 4 && !Empty.Contains(word))
+        .Distinct()
+        .Take(6)
+        .ToArray();
+
+    /// <summary>Un nom de fichier court, lisible et sans accent.</summary>
+    private static string NameFor(IReadOnlyList<string> words)
+    {
+        string joined = string.Join("-", words.Take(3));
+        var clean = new StringBuilder();
+        foreach (char letter in joined)
+        {
+            if (char.IsLetterOrDigit(letter) || letter == '-')
+            {
+                clean.Append(char.ToLowerInvariant(letter));
+            }
+        }
+        string name = clean.ToString().Trim('-');
+        if (name.Length == 0)
+        {
+            name = "methode";
+        }
+        return name.Length <= 42 ? name : name[..42].TrimEnd('-');
+    }
+
+    /// <summary>Le Markdown d'une compétence apprise, relisible et modifiable.</summary>
+    private static string SkillText(string name, string question, IReadOnlyList<string> words,
+        IReadOnlyList<string> steps)
+    {
+        string flat = question.Replace('\r', ' ').Replace('\n', ' ').Trim();
+        if (flat.Length > 160)
+        {
+            flat = flat[..159] + "…";
+        }
+        string shortText = flat.Length <= 70 ? flat : flat[..69] + "…";
+        var text = new StringBuilder();
+        text.AppendLine("---");
+        text.AppendLine("nom: " + name);
+        text.AppendLine("description: Méthode apprise le " + DateTime.Now.ToString("dd/MM") +
+                        " — " + shortText.Replace(':', '—'));
+        text.AppendLine("mots-cles: " + string.Join(", ", words));
+        text.AppendLine("source: apprise");
+        text.AppendLine("apprise: " + DateTime.Now.ToString("dd/MM/yyyy"));
+        text.AppendLine("---");
+        text.AppendLine();
+        text.AppendLine("Quand l'élève demande quelque chose comme « " + flat + " », voici la");
+        text.AppendLine("méthode qui a réellement fonctionné :");
+        text.AppendLine();
+        text.AppendLine("## Étapes");
+        text.AppendLine();
+        int number = 1;
+        foreach (string step in steps.Take(8))
+        {
+            string line = step.Replace('\r', ' ').Replace('\n', ' ').Trim();
+            if (line.Length > 220)
+            {
+                line = line[..219] + "…";
+            }
+            text.AppendLine(number++ + ". " + line);
+        }
+        text.AppendLine();
+        text.AppendLine("## À vérifier");
+        text.AppendLine();
+        text.AppendLine("- Les données changent (emploi du temps, devoirs, notes) : relis l'outil au");
+        text.AppendLine("  lieu de recopier un ancien résultat.");
+        text.AppendLine("- Vérifie le résultat avant de l'annoncer, et ne promets pas une action qui");
+        text.AppendLine("  n'a pas été faite.");
+        text.AppendLine("- Si la demande est plus simple, réponds directement : cette méthode n'est pas");
+        text.AppendLine("  obligatoire.");
+        text.AppendLine();
+        text.AppendLine("Méthode apprise automatiquement : modifie-la ou supprime-la comme tu veux.");
+        return text.ToString();
+    }
+
     public string Describe() => All.Count == 0
         ? $"Aucune compétence installée ({Folder})."
         : string.Join("\n", All.Select(skill =>

@@ -20,17 +20,22 @@ public sealed class SchoolContext(EntService ent, MoodleClient moodle)
         "reviser", "travail", "lecon", "lecons", "echeance", "echeances", "date", "limite",
     };
 
-    /// <summary>La question demande-t-elle des données de l'école ?</summary>
+    /// <summary>
+    /// La question demande-t-elle des données de l'école ?
+    /// Les accents sont retirés avant la comparaison : « mon contrôle », court,
+    /// ne déclenchait plus l'outil depuis que le « ? » et la longueur ne sont
+    /// plus des déclencheurs, parce que « contrôle » ne ressemblait pas à la
+    /// liste écrite sans accent.
+    /// </summary>
     public static bool Wants(string text)
     {
-        string plain = text.ToLowerInvariant();
+        string plain = TextFold.Fold(text);
         if (plain.Contains("emploi du temps", StringComparison.Ordinal) ||
-            plain.Contains("à faire", StringComparison.Ordinal) ||
             plain.Contains("a faire", StringComparison.Ordinal))
         {
             return true;
         }
-        foreach (string word in Regex.Split(plain, "[^a-zà-ÿ]+"))
+        foreach (string word in Regex.Split(plain, "[^a-z0-9]+"))
         {
             if (word.Length > 0 && Keywords.Contains(word))
             {

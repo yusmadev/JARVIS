@@ -9,6 +9,7 @@ namespace Jarvis.Tests;
 /// le dossier de données : on le déplace dans un dossier temporaire le temps
 /// des tests, pour ne jamais toucher aux vraies fiches de l'élève.
 /// </summary>
+[Collection(DataFolderCollection.Name)]
 public class RevisionStoreTests : IDisposable
 {
     private readonly string _folder;

@@ -63,39 +63,108 @@
 
   <Grid>
     <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="176" />
+      <ColumnDefinition Width="212" />
       <ColumnDefinition Width="*" />
     </Grid.ColumnDefinitions>
 
-    <!-- Menu des sections : une seule page longue devient six sections. -->
+    <!-- Menu des sections : chaque réglage est rangé une seule fois. -->
     <StackPanel Margin="20,28,10,0" VerticalAlignment="Top">
       <TextBlock Text="Réglages" Style="{StaticResource PageTitle}" FontSize="22" Margin="10,0,0,10" />
-      <RadioButton x:Name="NavProfil" Style="{StaticResource NavPill}" GroupName="SetNav"
-                   IsChecked="True" Content="Profil" Checked="OnNavProfil" />
+      <RadioButton x:Name="NavProfil" Style="{StaticResource NavPill}" GroupName="SetNav" IsChecked="True"
+                   Checked="OnSectionNav" Tag="Profil">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="&#xE77B;" FontFamily="{StaticResource Icons}" FontSize="13"
+                     Width="18" TextAlignment="Center" VerticalAlignment="Center" />
+          <TextBlock Text="Profil" Margin="8,0,0,0" VerticalAlignment="Center" />
+        </StackPanel>
+      </RadioButton>
+      <RadioButton x:Name="NavModele" Style="{StaticResource NavPill}" GroupName="SetNav"
+                   Checked="OnSectionNav" Tag="Modèle">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="&#xE8BD;" FontFamily="{StaticResource Icons}" FontSize="13"
+                     Width="18" TextAlignment="Center" VerticalAlignment="Center" />
+          <TextBlock Text="Modèle et clés" Margin="8,0,0,0" VerticalAlignment="Center" />
+        </StackPanel>
+      </RadioButton>
       <RadioButton x:Name="NavVoix" Style="{StaticResource NavPill}" GroupName="SetNav"
-                   Content="Voix" Checked="OnNavVoix" />
-      <RadioButton x:Name="NavMicro" Style="{StaticResource NavPill}" GroupName="SetNav"
-                   Content="Micro" Checked="OnNavMicro" />
+                   Checked="OnSectionNav" Tag="Voix">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="&#xE720;" FontFamily="{StaticResource Icons}" FontSize="13"
+                     Width="18" TextAlignment="Center" VerticalAlignment="Center" />
+          <TextBlock Text="Voix" Margin="8,0,0,0" VerticalAlignment="Center" />
+        </StackPanel>
+      </RadioButton>
+      <RadioButton x:Name="NavPersonnalite" Style="{StaticResource NavPill}" GroupName="SetNav"
+                   Checked="OnSectionNav" Tag="Personnalité">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="&#xE8D6;" FontFamily="{StaticResource Icons}" FontSize="13"
+                     Width="18" TextAlignment="Center" VerticalAlignment="Center" />
+          <TextBlock Text="Personnalité" Margin="8,0,0,0" VerticalAlignment="Center" />
+        </StackPanel>
+      </RadioButton>
       <RadioButton x:Name="NavEcole" Style="{StaticResource NavPill}" GroupName="SetNav"
-                   Content="École" Checked="OnNavEcole" />
-      <RadioButton x:Name="NavServices" Style="{StaticResource NavPill}" GroupName="SetNav"
-                   Content="Services" Checked="OnNavServices" />
-      <RadioButton x:Name="NavAvance" Style="{StaticResource NavPill}" GroupName="SetNav"
-                   Content="Avancé" Checked="OnNavAvance" />
+                   Checked="OnSectionNav" Tag="École">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="&#xE787;" FontFamily="{StaticResource Icons}" FontSize="13"
+                     Width="18" TextAlignment="Center" VerticalAlignment="Center" />
+          <TextBlock Text="École" Margin="8,0,0,0" VerticalAlignment="Center" />
+        </StackPanel>
+      </RadioButton>
+      <RadioButton x:Name="NavOrdinateur" Style="{StaticResource NavPill}" GroupName="SetNav"
+                   Checked="OnSectionNav" Tag="Ordinateur">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="&#xE7F8;" FontFamily="{StaticResource Icons}" FontSize="13"
+                     Width="18" TextAlignment="Center" VerticalAlignment="Center" />
+          <TextBlock Text="Ordinateur" Margin="8,0,0,0" VerticalAlignment="Center" />
+        </StackPanel>
+      </RadioButton>
+      <RadioButton x:Name="NavApparence" Style="{StaticResource NavPill}" GroupName="SetNav"
+                   Checked="OnSectionNav" Tag="Apparence">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="&#xE790;" FontFamily="{StaticResource Icons}" FontSize="13"
+                     Width="18" TextAlignment="Center" VerticalAlignment="Center" />
+          <TextBlock Text="Apparence" Margin="8,0,0,0" VerticalAlignment="Center" />
+        </StackPanel>
+      </RadioButton>
+      <RadioButton x:Name="NavPlugins" Style="{StaticResource NavPill}" GroupName="SetNav"
+                   Checked="OnSectionNav" Tag="Plugins">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="&#xE8F1;" FontFamily="{StaticResource Icons}" FontSize="13"
+                     Width="18" TextAlignment="Center" VerticalAlignment="Center" />
+          <TextBlock Text="Plugins" Margin="8,0,0,0" VerticalAlignment="Center" />
+        </StackPanel>
+      </RadioButton>
+      <RadioButton x:Name="NavMemoire" Style="{StaticResource NavPill}" GroupName="SetNav"
+                   Checked="OnSectionNav" Tag="Mémoire">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="&#xE9D5;" FontFamily="{StaticResource Icons}" FontSize="13"
+                     Width="18" TextAlignment="Center" VerticalAlignment="Center" />
+          <TextBlock Text="Mémoire" Margin="8,0,0,0" VerticalAlignment="Center" />
+        </StackPanel>
+      </RadioButton>
+      <RadioButton x:Name="NavDiagnostic" Style="{StaticResource NavPill}" GroupName="SetNav"
+                   Checked="OnSectionNav" Tag="Diagnostic">
+        <StackPanel Orientation="Horizontal">
+          <TextBlock Text="&#xE9D9;" FontFamily="{StaticResource Icons}" FontSize="13"
+                     Width="18" TextAlignment="Center" VerticalAlignment="Center" />
+          <TextBlock Text="Diagnostic" Margin="8,0,0,0" VerticalAlignment="Center" />
+        </StackPanel>
+      </RadioButton>
     </StackPanel>
 
     <ScrollViewer x:Name="PageScroll" Grid.Column="1" ui:SmoothScroll.Enabled="True"
                   ui:SmoothScroll.Step="92" VerticalScrollBarVisibility="Auto"
                   HorizontalScrollBarVisibility="Disabled" Padding="0,0,10,0">
       <Grid x:Name="PaneHost" Margin="18,26,20,44" MaxWidth="720" HorizontalAlignment="Left">
-
-        <!-- ===================== PROFIL ===================== -->
         <StackPanel x:Name="PaneProfil">
-          <TextBlock Text="Profil" Style="{StaticResource PageTitle}" />
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE77B;" FontFamily="{StaticResource Icons}" FontSize="18"
+                       Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
+            <TextBlock Text="Profil" Style="{StaticResource PageTitle}" Margin="10,0,0,0" />
+          </StackPanel>
           <Border x:Name="TitleRule" Style="{StaticResource TitleRule}" />
           <TextBlock Style="{StaticResource Caption}" Margin="0,10,0,0"
-                     Text="Ton prénom, ta classe et la voix de Jarvis. Ces informations restent sur cet ordinateur." />
-
+                     Text="Ton prénom et ta classe. Ils restent sur cet ordinateur." />
           <Grid Style="{StaticResource SetRow}" Margin="0,20,0,0">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*" />
@@ -111,89 +180,75 @@
               <TextBox x:Name="ClassField" Style="{StaticResource Field}" AutomationProperties.Name="Classe" />
             </StackPanel>
           </Grid>
-
-          <TextBlock Text="Personnalité" Style="{StaticResource SectionTitle}" Margin="0,26,0,4" />
-          <TextBlock Style="{StaticResource Caption}"
-                     Text="Le ton et la longueur s'appliquent à la réponse suivante." />
-          <Grid Style="{StaticResource SetRow}">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="14" />
-              <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <StackPanel>
-              <TextBlock Text="Ton" Style="{StaticResource FieldLabel}" />
-              <ComboBox x:Name="ToneBox" AutomationProperties.Name="Ton des réponses">
-                <ComboBoxItem Content="Grand frère (défaut)" />
-                <ComboBoxItem Content="Professeur" />
-                <ComboBoxItem Content="Direct" />
-                <ComboBoxItem Content="Détendu" />
-              </ComboBox>
+        </StackPanel>
+        <StackPanel x:Name="PaneModele" Visibility="Collapsed">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE8BD;" FontFamily="{StaticResource Icons}" FontSize="18"
+                       Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
+            <TextBlock Text="Modèle et clés" Style="{StaticResource PageTitle}" Margin="10,0,0,0" />
+          </StackPanel>
+          <Border x:Name="TitleRuleModele" Style="{StaticResource TitleRule}" />
+          <TextBlock Style="{StaticResource Caption}" Margin="0,10,0,0"
+                     Text="Les clés d'API et le modèle local. Facultatif : OpenRouter en un clic, ou Ollama." />
+          <StackPanel Margin="0,14,0,0">
+            <TextBlock Style="{StaticResource Caption}" Margin="0,0,0,6">
+              <Run Text="Groq  " /><Hyperlink NavigateUri="https://console.groq.com/keys" RequestNavigate="OpenProviderKeyPage">Créer une clé</Hyperlink>
+            </TextBlock>
+            <PasswordBox x:Name="GroqField" Style="{StaticResource SecretField}"
+                         AutomationProperties.Name="Clé d'API Groq" />
+            <TextBlock x:Name="GroqHint" Style="{StaticResource Caption}" Margin="0,4,0,0" Text="Colle ici ta clé Groq." />
+            <TextBlock Style="{StaticResource Caption}" Margin="0,14,0,6">
+              <Run Text="OpenRouter  " /><Hyperlink NavigateUri="https://openrouter.ai/keys" RequestNavigate="OpenProviderKeyPage">Créer une clé</Hyperlink>
+            </TextBlock>
+            <PasswordBox x:Name="OpenRouterField" Style="{StaticResource SecretField}"
+                         AutomationProperties.Name="Clé d'API OpenRouter" />
+            <TextBlock x:Name="OpenRouterHint" Style="{StaticResource Caption}" Margin="0,4,0,0" Text="Colle ici ta clé OpenRouter." />
+            <Button x:Name="OpenRouterLogin" Style="{StaticResource SecondaryButton}"
+                    HorizontalAlignment="Left" Content="Se connecter avec OpenRouter" Margin="0,8,0,0" />
+            <TextBlock Style="{StaticResource Caption}" Margin="0,14,0,6">
+              <Run Text="UnoRouter  " /><Hyperlink NavigateUri="https://unorouter.com/en/tokens" RequestNavigate="OpenProviderKeyPage">Créer une clé</Hyperlink>
+            </TextBlock>
+            <PasswordBox x:Name="UnoRouterField" Style="{StaticResource SecretField}"
+                         AutomationProperties.Name="Clé d'API UnoRouter" />
+            <TextBlock x:Name="UnoRouterHint" Style="{StaticResource Caption}" Margin="0,4,0,0" />
+            <TextBlock Style="{StaticResource Caption}" Margin="0,14,0,6">
+              <Run Text="Mistral  " /><Hyperlink NavigateUri="https://console.mistral.ai/api-keys" RequestNavigate="OpenProviderKeyPage">Créer une clé</Hyperlink>
+            </TextBlock>
+            <PasswordBox x:Name="MistralField" Style="{StaticResource SecretField}"
+                         AutomationProperties.Name="Clé d'API Mistral" />
+            <TextBlock x:Name="MistralHint" Style="{StaticResource Caption}" Margin="0,4,0,0" Text="Colle ici ta clé Mistral." />
+            <TextBlock Style="{StaticResource Caption}" Margin="0,14,0,6">
+              <Run Text="Brave Search  " /><Hyperlink NavigateUri="https://api.search.brave.com/app/keys" RequestNavigate="OpenProviderKeyPage">Créer une clé</Hyperlink>
+            </TextBlock>
+            <PasswordBox x:Name="BraveField" Style="{StaticResource SecretField}"
+                         AutomationProperties.Name="Clé d'API Brave Search" />
+            <TextBlock x:Name="BraveHint" Style="{StaticResource Caption}" Margin="0,4,0,0"
+                       Text="Colle ici ta clé Brave Search : 2 000 recherches par mois, gratuites." />
+            <TextBlock x:Name="LocalHint" Style="{StaticResource Caption}" Margin="0,16,0,0"
+                       Text="Aucune clé n'est obligatoire : avec Ollama et le modèle local ci-dessous, Jarvis répond sans compte ni quota." />
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+              <Button x:Name="LocalPull" Style="{StaticResource SecondaryButton}"
+                      Content="Installer le modèle local" />
+              <TextBlock x:Name="LocalStatus" Style="{StaticResource Caption}" Margin="12,0,0,0"
+                         MaxWidth="340" VerticalAlignment="Center" />
             </StackPanel>
-            <StackPanel Grid.Column="2">
-              <TextBlock Text="Longueur" Style="{StaticResource FieldLabel}" />
-              <ComboBox x:Name="LengthBox" AutomationProperties.Name="Longueur des réponses">
-                <ComboBoxItem Content="Courte" />
-                <ComboBoxItem Content="Normale (défaut)" />
-                <ComboBoxItem Content="Détaillée" />
-              </ComboBox>
-            </StackPanel>
-          </Grid>
-
-          <CheckBox x:Name="HumorToggle" Content="Autoriser une pointe d'humour" Margin="0,12,0,0" />
-          <CheckBox x:Name="EmojiToggle" Content="Autoriser un emoji de temps en temps" Margin="0,2,0,0" />
-
-          <Grid Style="{StaticResource SetRow}">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <StackPanel>
-              <TextBlock Text="Surnom" Style="{StaticResource FieldLabel}" />
-              <TextBox x:Name="NicknameField" Style="{StaticResource Field}" Width="260"
-                       HorizontalAlignment="Left" AutomationProperties.Name="Surnom" />
-              <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0"
-                         Text="Vide : Jarvis t'appelle par ton prénom." />
-            </StackPanel>
-          </Grid>
-
-          <Grid Style="{StaticResource SetRow}">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBlock x:Name="TemperatureLabel" Text="Créativité" Style="{StaticResource RowTitle}"
-                       VerticalAlignment="Center" />
-            <StackPanel Grid.Column="1" Orientation="Horizontal">
-              <Slider x:Name="TemperatureSlider" Style="{StaticResource SetSlider}" Minimum="0"
-                      Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
-                      AutomationProperties.Name="Créativité des réponses" />
-              <TextBlock x:Name="TemperatureValue" Style="{StaticResource SetValue}" Text="0,40" />
-            </StackPanel>
-          </Grid>
-          <TextBlock Style="{StaticResource Caption}" Margin="0,2,0,0"
-                     Text="Bas : réponses stables. Haut : formulations plus libres, parfois moins précises." />
-
-          <Border Style="{StaticResource Hairline}" Margin="0,26,0,0" />
-          <TextBlock Text="Dossier des notes" Style="{StaticResource SectionTitle}" Margin="0,22,0,4" />
-          <TextBlock Style="{StaticResource Caption}"
-                     Text="Le coffre de notes de Jarvis : Documents\Jarvis. Il s'y trouve ton emploi du temps, tes devoirs et le journal des échanges." />
-          <TextBlock x:Name="BrainPath" Style="{StaticResource Caption}" Margin="0,6,0,0" />
-          <TextBlock x:Name="BrainStatus" Style="{StaticResource Caption}" Margin="0,4,0,0" />
-          <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-            <Button x:Name="BrainOpen" Style="{StaticResource SecondaryButton}" Content="Ouvrir le dossier" />
-            <Button x:Name="BrainSync" Style="{StaticResource SecondaryButton}" Content="Synchroniser"
-                    Margin="8,0,0,0" />
+            <TextBlock x:Name="ProviderHealth" Style="{StaticResource Caption}" Margin="0,10,0,0" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+            <Button x:Name="SaveKeys" Style="{StaticResource PrimaryButton}" Content="Enregistrer les clés" />
+            <TextBlock x:Name="KeysStatus" Style="{StaticResource Caption}" Margin="14,0,0,0"
+                       MaxWidth="340" VerticalAlignment="Center" />
           </StackPanel>
         </StackPanel>
-
-        <!-- ===================== VOIX ===================== -->
         <StackPanel x:Name="PaneVoix" Visibility="Collapsed">
-          <TextBlock Text="Voix" Style="{StaticResource PageTitle}" />
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE720;" FontFamily="{StaticResource Icons}" FontSize="18"
+                       Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
+            <TextBlock Text="Voix" Style="{StaticResource PageTitle}" Margin="10,0,0,0" />
+          </StackPanel>
           <Border x:Name="TitleRuleVoix" Style="{StaticResource TitleRule}" />
           <TextBlock Style="{StaticResource Caption}" Margin="0,10,0,0"
-                     Text="Ce que Jarvis lit à haute voix, et comment il s'arrête quand tu l'interromps." />
-
+                     Text="Ce que Jarvis lit à haute voix, l'interruption et le mot d'activation." />
           <CheckBox x:Name="VoiceToggle" Content="Lire les réponses à haute voix" Margin="0,18,0,0" />
           <Border Style="{StaticResource Note}">
             <TextBlock x:Name="VoicePrivacy" Style="{StaticResource Caption}"
@@ -312,15 +367,8 @@
             <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0"
                        Text="Vide : la première voix du compte lit." />
           </StackPanel>
-        </StackPanel>
-
-        <!-- ===================== MICRO ===================== -->
-        <StackPanel x:Name="PaneMicro" Visibility="Collapsed">
-          <TextBlock Text="Micro" Style="{StaticResource PageTitle}" />
-          <Border x:Name="TitleRuleMicro" Style="{StaticResource TitleRule}" />
-          <TextBlock Style="{StaticResource Caption}" Margin="0,10,0,0"
-                     Text="Le mot d'activation, le raccourci et le niveau du micro." />
-
+          <Border Style="{StaticResource Hairline}" Margin="0,24,0,0" />
+          <TextBlock Text="Mot d'activation et raccourci" Style="{StaticResource SectionTitle}" Margin="0,22,0,4" />
           <Grid Style="{StaticResource SetRow}" Margin="0,18,0,0">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*" />
@@ -332,9 +380,6 @@
                          Text="Module à télécharger (4 Mo), sans réseau ni clé d'API." />
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-              <Border x:Name="WakeSoon" Style="{StaticResource SoonBadge}">
-                <TextBlock Style="{StaticResource SoonText}" />
-              </Border>
               <Button x:Name="WakeInstall" Style="{StaticResource SecondaryButton}"
                       Content="Télécharger" Margin="8,0,0,0" />
               <CheckBox x:Name="WakeToggle" Content="Activer" Margin="12,0,0,0"
@@ -362,7 +407,6 @@
                      Text="Score en direct : —" />
           <ProgressBar x:Name="WakeMeterBar" Margin="0,6,0,0" Minimum="0" Maximum="1"
                        Visibility="Collapsed" />
-
           <Grid Style="{StaticResource SetRow}">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*" />
@@ -386,14 +430,83 @@
           <TextBlock x:Name="HotkeyStatus" Style="{StaticResource Caption}" Margin="0,5,0,0"
                      Text="Clique dans le champ puis saisis une combinaison avec Ctrl, Alt ou Maj." />
         </StackPanel>
+        <StackPanel x:Name="PanePersonnalite" Visibility="Collapsed">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE8D6;" FontFamily="{StaticResource Icons}" FontSize="18"
+                       Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
+            <TextBlock Text="Personnalité" Style="{StaticResource PageTitle}" Margin="10,0,0,0" />
+          </StackPanel>
+          <Border x:Name="TitleRulePersonnalite" Style="{StaticResource TitleRule}" />
+          <TextBlock Style="{StaticResource Caption}" Margin="0,10,0,0"
+                     Text="Le ton, la longueur et les habitudes de Jarvis." />
+          <Grid Style="{StaticResource SetRow}">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="14" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+              <TextBlock Text="Ton" Style="{StaticResource FieldLabel}" />
+              <ComboBox x:Name="ToneBox" AutomationProperties.Name="Ton des réponses">
+                <ComboBoxItem Content="Grand frère (défaut)" />
+                <ComboBoxItem Content="Professeur" />
+                <ComboBoxItem Content="Direct" />
+                <ComboBoxItem Content="Détendu" />
+              </ComboBox>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+              <TextBlock Text="Longueur" Style="{StaticResource FieldLabel}" />
+              <ComboBox x:Name="LengthBox" AutomationProperties.Name="Longueur des réponses">
+                <ComboBoxItem Content="Courte" />
+                <ComboBoxItem Content="Normale (défaut)" />
+                <ComboBoxItem Content="Détaillée" />
+              </ComboBox>
+            </StackPanel>
+          </Grid>
 
-        <!-- ===================== ÉCOLE ===================== -->
+          <CheckBox x:Name="HumorToggle" Content="Autoriser une pointe d'humour" Margin="0,12,0,0" />
+          <CheckBox x:Name="EmojiToggle" Content="Autoriser un emoji de temps en temps" Margin="0,2,0,0" />
+
+          <Grid Style="{StaticResource SetRow}">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+              <TextBlock Text="Surnom" Style="{StaticResource FieldLabel}" />
+              <TextBox x:Name="NicknameField" Style="{StaticResource Field}" Width="260"
+                       HorizontalAlignment="Left" AutomationProperties.Name="Surnom" />
+              <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0"
+                         Text="Vide : Jarvis t'appelle par ton prénom." />
+            </StackPanel>
+          </Grid>
+
+          <Grid Style="{StaticResource SetRow}">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="TemperatureLabel" Text="Créativité" Style="{StaticResource RowTitle}"
+                       VerticalAlignment="Center" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+              <Slider x:Name="TemperatureSlider" Style="{StaticResource SetSlider}" Minimum="0"
+                      Maximum="1" TickFrequency="0.05" IsSnapToTickEnabled="True"
+                      AutomationProperties.Name="Créativité des réponses" />
+              <TextBlock x:Name="TemperatureValue" Style="{StaticResource SetValue}" Text="0,40" />
+            </StackPanel>
+          </Grid>
+          <TextBlock Style="{StaticResource Caption}" Margin="0,2,0,0"
+                     Text="Bas : réponses stables. Haut : formulations plus libres, parfois moins précises." />
+        </StackPanel>
         <StackPanel x:Name="PaneEcole" Visibility="Collapsed">
-          <TextBlock Text="École" Style="{StaticResource PageTitle}" />
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE787;" FontFamily="{StaticResource Icons}" FontSize="18"
+                       Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
+            <TextBlock Text="École" Style="{StaticResource PageTitle}" Margin="10,0,0,0" />
+          </StackPanel>
           <Border x:Name="TitleRuleEcole" Style="{StaticResource TitleRule}" />
           <TextBlock Style="{StaticResource Caption}" Margin="0,10,0,0"
                      Text="Mon Bureau Numérique, Moodle et l'agenda de la classe." />
-
           <TextBlock x:Name="EntHeading" Text="Mon Bureau Numérique" Style="{StaticResource SectionTitle}"
                      Margin="0,22,0,4" />
           <TextBlock x:Name="EntStatus" Style="{StaticResource Caption}" Margin="0,0,0,10" />
@@ -483,82 +596,57 @@
                        MaxWidth="420" VerticalAlignment="Center" />
           </StackPanel>
         </StackPanel>
-
-        <!-- ===================== SERVICES ===================== -->
-        <StackPanel x:Name="PaneServices" Visibility="Collapsed">
-          <TextBlock Text="Services" Style="{StaticResource PageTitle}" />
-          <Border x:Name="TitleRuleServices" Style="{StaticResource TitleRule}" />
+        <StackPanel x:Name="PaneOrdinateur" Visibility="Collapsed">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE7F8;" FontFamily="{StaticResource Icons}" FontSize="18"
+                       Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
+            <TextBlock Text="Ordinateur" Style="{StaticResource PageTitle}" Margin="10,0,0,0" />
+          </StackPanel>
+          <Border x:Name="TitleRuleOrdinateur" Style="{StaticResource TitleRule}" />
           <TextBlock Style="{StaticResource Caption}" Margin="0,10,0,0"
-                     Text="Les comptes que tu connectes toi-même. Jarvis fonctionne sans aucun d'eux." />
-
-          <TextBlock Text="Compte Google" Style="{StaticResource SectionTitle}" Margin="0,22,0,4" />
-          <TextBlock Style="{StaticResource Caption}"
-                     Text="Facultatif : il garde ton profil pour le retrouver sur un autre ordinateur." />
-          <TextBlock x:Name="AccountStatus" Style="{StaticResource Caption}" Margin="0,8,0,0"
-                     Foreground="{DynamicResource Ink}" Text="" />
-          <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-            <Button x:Name="AccountSignIn" Style="{StaticResource PrimaryButton}"
-                    Content="Se connecter avec Google" />
-            <Button x:Name="AccountSignOut" Style="{StaticResource GhostButton}"
-                    FontFamily="{StaticResource Ui}" FontSize="12"
-                    Content="Se déconnecter" Margin="8,0,0,0" />
+                     Text="Ce que Jarvis peut faire sur la machine, et les cours qu'il peut lire." />
+          <TextBlock Text="Autorisations" Style="{StaticResource SectionTitle}" Margin="0,22,0,4" />
+          <TextBlock Text="Ordinateur" Style="{StaticResource SectionTitle}" Margin="0,22,0,4" />
+          <CheckBox x:Name="ControlToggle" Content="Autoriser Jarvis à contrôler l'ordinateur" />
+          <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0"
+                     Text="Applications, fichiers du dossier utilisateur, presse-papiers, fenêtres, capture d'écran, souris, clavier, commandes." />
+          <StackPanel Margin="0,8,0,0" MaxWidth="620" HorizontalAlignment="Left">
+            <CheckBox x:Name="ReadToggle"
+                      Content="Lire les fichiers, les fenêtres et l'écran sans me demander" />
+            <CheckBox x:Name="WriteToggle"
+                      Content="Écrire un fichier, cliquer ou taper au clavier sans me demander" />
+            <CheckBox x:Name="DestructiveToggle"
+                      Content="Fermer une application, exécuter une commande ou éteindre sans me demander" />
           </StackPanel>
-          <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-            <Button x:Name="AccountSend" Style="{StaticResource SecondaryButton}" Content="Envoyer mon profil" />
-            <Button x:Name="AccountFetch" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0"
-                    Content="Récupérer mon profil" />
-          </StackPanel>
-          <TextBlock Style="{StaticResource Caption}" Margin="0,6,0,0"
-                     Text="Le profil, c'est le prénom, la classe, le ton des réponses et la taille du texte — rien d'autre ne quitte l'ordinateur." />
-
           <Border Style="{StaticResource Hairline}" Margin="0,24,0,0" />
-          <TextBlock Text="Todoist" Style="{StaticResource SectionTitle}" Margin="0,22,0,4" />
+          <TextBlock Text="Mes cours" Style="{StaticResource SectionTitle}" Margin="0,22,0,4" />
+          <TextBlock Text="Mes cours" Style="{StaticResource SectionTitle}" Margin="0,22,0,4" />
           <TextBlock Style="{StaticResource Caption}"
-                     Text="Un clic, une autorisation dans ton navigateur : Jarvis lit tes tâches et peut en ajouter." />
+                     Text="Dépose les documents de tes cours : Jarvis les lit et retrouve le passage qui répond en citant le fichier." />
           <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-            <Button x:Name="TodoistConnect" Style="{StaticResource PrimaryButton}"
-                    Content="Se connecter avec Todoist" />
-            <Button x:Name="TodoistDisconnect" Style="{StaticResource GhostButton}"
-                    FontFamily="{StaticResource Ui}" FontSize="12"
-                    Content="Se déconnecter" Margin="8,0,0,0" />
+            <Button x:Name="CourseAdd" Style="{StaticResource SecondaryButton}" Content="Ajouter un cours" />
+            <Button x:Name="CourseOpen" Style="{StaticResource SecondaryButton}" Content="Ouvrir le dossier"
+                    Margin="8,0,0,0" />
+            <TextBlock x:Name="CourseStatus" Style="{StaticResource Caption}" Margin="12,0,0,0"
+                       MaxWidth="300" VerticalAlignment="Center" />
           </StackPanel>
-          <TextBlock x:Name="TodoistStatus" Style="{StaticResource Caption}" Margin="0,6,0,0"
-                     MaxWidth="560" Text="Non connecté." />
-
-          <TextBlock Text="Notion" Style="{StaticResource SectionTitle}" Margin="0,22,0,4" />
-          <TextBlock Style="{StaticResource Caption}"
-                     Text="Tu autorises Jarvis depuis ton navigateur, puis tu partages les pages de cours avec l'intégration." />
-          <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-            <Button x:Name="NotionConnect" Style="{StaticResource PrimaryButton}"
-                    Content="Se connecter avec Notion" />
-            <Button x:Name="NotionDisconnect" Style="{StaticResource GhostButton}"
-                    FontFamily="{StaticResource Ui}" FontSize="12"
-                    Content="Se déconnecter" Margin="8,0,0,0" />
-          </StackPanel>
-          <TextBlock x:Name="NotionStatus" Style="{StaticResource Caption}" Margin="0,6,0,0"
-                     MaxWidth="560" Text="Non connecté." />
-
-          <Border Style="{StaticResource Hairline}" Margin="0,24,0,0" />
-          <TextBlock Text="Connexions" Style="{StaticResource SectionTitle}" Margin="0,22,0,4" />
-          <TextBlock Style="{StaticResource Caption}"
-                     Text="L'état de tout ce qui relie Jarvis au dehors, d'après tes réglages enregistrés." />
-          <StackPanel x:Name="ConnectionsList" Margin="0,10,0,0" />
-          <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-            <Button x:Name="ConnectionsCheck" Style="{StaticResource SecondaryButton}"
-                    Content="Vérifier maintenant" />
-            <TextBlock x:Name="ConnectionsStatus" Style="{StaticResource Caption}" Margin="12,0,0,0"
-                       MaxWidth="380" VerticalAlignment="Center" />
-          </StackPanel>
+          <DockPanel Margin="0,10,0,0" MaxWidth="560" HorizontalAlignment="Left">
+            <TextBlock Text="Matière (facultatif)" Style="{StaticResource Caption}"
+                       VerticalAlignment="Center" Margin="0,0,8,0" />
+            <TextBox x:Name="CourseSubject" MinWidth="180" Style="{StaticResource Field}"
+                     AutomationProperties.Name="Matière du cours déposé" />
+          </DockPanel>
+          <StackPanel x:Name="CourseList" Margin="0,8,0,0" />
         </StackPanel>
-
-        <!-- ===================== AVANCÉ ===================== -->
-        <StackPanel x:Name="PaneAvance" Visibility="Collapsed">
-          <TextBlock Text="Avancé" Style="{StaticResource PageTitle}" />
-          <Border x:Name="TitleRuleAvance" Style="{StaticResource TitleRule}" />
+        <StackPanel x:Name="PaneApparence" Visibility="Collapsed">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE790;" FontFamily="{StaticResource Icons}" FontSize="18"
+                       Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
+            <TextBlock Text="Apparence" Style="{StaticResource PageTitle}" Margin="10,0,0,0" />
+          </StackPanel>
+          <Border x:Name="TitleRuleApparence" Style="{StaticResource TitleRule}" />
           <TextBlock Style="{StaticResource Caption}" Margin="0,10,0,0"
-                     Text="Apparence, clés d'API, contrôle de l'ordinateur, connecteurs et diagnostic." />
-
-          <TextBlock Text="Apparence" Style="{StaticResource SectionTitle}" Margin="0,22,0,4" />
+                     Text="Le thème, la taille de la boule et du texte, les animations." />
           <Grid Style="{StaticResource SetRow}">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*" />
@@ -613,123 +701,16 @@
           <CheckBox x:Name="StartupToggle" Content="Lancer Jarvis au démarrage de Windows" Margin="0,2,0,0" />
           <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0"
                      Text="La réduction coupe la respiration de la boule, ses clignements et les transitions." />
-
-          <Border Style="{StaticResource Hairline}" Margin="0,24,0,0" />
-          <TextBlock Text="Clés d'API" Style="{StaticResource SectionTitle}" Margin="0,22,0,4" />
-          <TextBlock Style="{StaticResource Caption}"
-                     Text="Facultatif : le plus simple est de te connecter avec OpenRouter, ou d'installer Ollama. Les fournisseurs sont essayés dans cet ordre, puis le modèle local." />
-          <StackPanel Margin="0,14,0,0">
-            <TextBlock Style="{StaticResource Caption}" Margin="0,0,0,6">
-              <Run Text="Groq  " /><Hyperlink NavigateUri="https://console.groq.com/keys" RequestNavigate="OpenProviderKeyPage">Créer une clé</Hyperlink>
-            </TextBlock>
-            <PasswordBox x:Name="GroqField" Style="{StaticResource SecretField}"
-                         AutomationProperties.Name="Clé d'API Groq" />
-            <TextBlock x:Name="GroqHint" Style="{StaticResource Caption}" Margin="0,4,0,0" Text="Colle ici ta clé Groq." />
-            <TextBlock Style="{StaticResource Caption}" Margin="0,14,0,6">
-              <Run Text="OpenRouter  " /><Hyperlink NavigateUri="https://openrouter.ai/keys" RequestNavigate="OpenProviderKeyPage">Créer une clé</Hyperlink>
-            </TextBlock>
-            <PasswordBox x:Name="OpenRouterField" Style="{StaticResource SecretField}"
-                         AutomationProperties.Name="Clé d'API OpenRouter" />
-            <TextBlock x:Name="OpenRouterHint" Style="{StaticResource Caption}" Margin="0,4,0,0" Text="Colle ici ta clé OpenRouter." />
-            <Button x:Name="OpenRouterLogin" Style="{StaticResource SecondaryButton}"
-                    HorizontalAlignment="Left" Content="Se connecter avec OpenRouter" Margin="0,8,0,0" />
-            <TextBlock Style="{StaticResource Caption}" Margin="0,14,0,6">
-              <Run Text="UnoRouter  " /><Hyperlink NavigateUri="https://unorouter.com/en/tokens" RequestNavigate="OpenProviderKeyPage">Créer une clé</Hyperlink>
-            </TextBlock>
-            <PasswordBox x:Name="UnoRouterField" Style="{StaticResource SecretField}"
-                         AutomationProperties.Name="Clé d'API UnoRouter" />
-            <TextBlock x:Name="UnoRouterHint" Style="{StaticResource Caption}" Margin="0,4,0,0" />
-            <TextBlock Style="{StaticResource Caption}" Margin="0,14,0,6">
-              <Run Text="Cerebras  " /><Hyperlink NavigateUri="https://cloud.cerebras.ai/" RequestNavigate="OpenProviderKeyPage">Créer une clé</Hyperlink>
-            </TextBlock>
-            <PasswordBox x:Name="CerebrasField" Style="{StaticResource SecretField}"
-                         AutomationProperties.Name="Clé d'API Cerebras" />
-            <TextBlock x:Name="CerebrasHint" Style="{StaticResource Caption}" Margin="0,4,0,0" Text="Colle ici ta clé Cerebras." />
-            <TextBlock Style="{StaticResource Caption}" Margin="0,14,0,6">
-              <Run Text="Mistral  " /><Hyperlink NavigateUri="https://console.mistral.ai/api-keys" RequestNavigate="OpenProviderKeyPage">Créer une clé</Hyperlink>
-            </TextBlock>
-            <PasswordBox x:Name="MistralField" Style="{StaticResource SecretField}"
-                         AutomationProperties.Name="Clé d'API Mistral" />
-            <TextBlock x:Name="MistralHint" Style="{StaticResource Caption}" Margin="0,4,0,0" Text="Colle ici ta clé Mistral." />
-            <TextBlock Style="{StaticResource Caption}" Margin="0,14,0,6">
-              <Run Text="Gemini  " /><Hyperlink NavigateUri="https://aistudio.google.com/apikey" RequestNavigate="OpenProviderKeyPage">Créer une clé</Hyperlink>
-            </TextBlock>
-            <PasswordBox x:Name="GeminiField" Style="{StaticResource SecretField}"
-                         AutomationProperties.Name="Clé d'API Gemini" />
-            <TextBlock x:Name="GeminiHint" Style="{StaticResource Caption}" Margin="0,4,0,0" Text="Colle ici ta clé Gemini." />
-            <TextBlock Style="{StaticResource Caption}" Margin="0,14,0,6">
-              <Run Text="Brave Search  " /><Hyperlink NavigateUri="https://api.search.brave.com/app/keys" RequestNavigate="OpenProviderKeyPage">Créer une clé</Hyperlink>
-            </TextBlock>
-            <PasswordBox x:Name="BraveField" Style="{StaticResource SecretField}"
-                         AutomationProperties.Name="Clé d'API Brave Search" />
-            <TextBlock x:Name="BraveHint" Style="{StaticResource Caption}" Margin="0,4,0,0"
-                       Text="Colle ici ta clé Brave Search : 2 000 recherches par mois, gratuites." />
-            <TextBlock x:Name="LocalHint" Style="{StaticResource Caption}" Margin="0,16,0,0"
-                       Text="Aucune clé n'est obligatoire : avec Ollama et le modèle local ci-dessous, Jarvis répond sans compte ni quota." />
-            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-              <Button x:Name="LocalPull" Style="{StaticResource SecondaryButton}"
-                      Content="Installer le modèle local" />
-              <TextBlock x:Name="LocalStatus" Style="{StaticResource Caption}" Margin="12,0,0,0"
-                         MaxWidth="340" VerticalAlignment="Center" />
-            </StackPanel>
-            <TextBlock x:Name="ProviderHealth" Style="{StaticResource Caption}" Margin="0,10,0,0" />
+        </StackPanel>
+        <StackPanel x:Name="PanePlugins" Visibility="Collapsed">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE8F1;" FontFamily="{StaticResource Icons}" FontSize="18"
+                       Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
+            <TextBlock Text="Plugins et compétences" Style="{StaticResource PageTitle}" Margin="10,0,0,0" />
           </StackPanel>
-          <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
-            <Button x:Name="SaveKeys" Style="{StaticResource PrimaryButton}" Content="Enregistrer les clés" />
-            <TextBlock x:Name="KeysStatus" Style="{StaticResource Caption}" Margin="14,0,0,0"
-                       MaxWidth="340" VerticalAlignment="Center" />
-          </StackPanel>
-
-          <Border Style="{StaticResource Hairline}" Margin="0,24,0,0" />
-          <TextBlock Text="Ordinateur" Style="{StaticResource SectionTitle}" Margin="0,22,0,4" />
-          <CheckBox x:Name="ControlToggle" Content="Autoriser Jarvis à contrôler l'ordinateur" />
-          <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0"
-                     Text="Applications, fichiers du dossier utilisateur, presse-papiers, fenêtres, capture d'écran, souris, clavier, commandes." />
-          <StackPanel Margin="0,8,0,0" MaxWidth="620" HorizontalAlignment="Left">
-            <CheckBox x:Name="ReadToggle"
-                      Content="Lire les fichiers, les fenêtres et l'écran sans me demander" />
-            <CheckBox x:Name="WriteToggle"
-                      Content="Écrire un fichier, cliquer ou taper au clavier sans me demander" />
-            <CheckBox x:Name="DestructiveToggle"
-                      Content="Fermer une application, exécuter une commande ou éteindre sans me demander" />
-          </StackPanel>
-
-          <Border Style="{StaticResource Hairline}" Margin="0,24,0,0" />
-          <TextBlock Text="Mes cours" Style="{StaticResource SectionTitle}" Margin="0,22,0,4" />
-          <TextBlock Style="{StaticResource Caption}"
-                     Text="Dépose les documents de tes cours : Jarvis les lit et retrouve le passage qui répond en citant le fichier." />
-          <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-            <Button x:Name="CourseAdd" Style="{StaticResource SecondaryButton}" Content="Ajouter un cours" />
-            <Button x:Name="CourseOpen" Style="{StaticResource SecondaryButton}" Content="Ouvrir le dossier"
-                    Margin="8,0,0,0" />
-            <TextBlock x:Name="CourseStatus" Style="{StaticResource Caption}" Margin="12,0,0,0"
-                       MaxWidth="300" VerticalAlignment="Center" />
-          </StackPanel>
-          <DockPanel Margin="0,10,0,0" MaxWidth="560" HorizontalAlignment="Left">
-            <TextBlock Text="Matière (facultatif)" Style="{StaticResource Caption}"
-                       VerticalAlignment="Center" Margin="0,0,8,0" />
-            <TextBox x:Name="CourseSubject" MinWidth="180" Style="{StaticResource Field}"
-                     AutomationProperties.Name="Matière du cours déposé" />
-          </DockPanel>
-          <StackPanel x:Name="CourseList" Margin="0,8,0,0" />
-
-          <Border Style="{StaticResource Card}" Padding="16" Margin="0,24,0,0">
-            <StackPanel>
-              <TextBlock Text="Sauvegarde en ligne" Style="{StaticResource SectionTitle}" />
-              <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,0"
-                         Text="Ton profil et tes réglages partent dans ton projet Supabase. Aucune clé d'API ne monte : elles restent dans le coffre local." />
-              <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                <Button x:Name="CloudPush" Style="{StaticResource SecondaryButton}" Content="Envoyer" />
-                <Button x:Name="CloudPull" Style="{StaticResource SecondaryButton}" Content="Restaurer"
-                        Margin="8,0,0,0" />
-                <Button x:Name="CloudOpen" Style="{StaticResource QuietButton}" Content="Ouvrir Supabase"
-                        Margin="8,0,0,0" />
-              </StackPanel>
-              <TextBlock x:Name="CloudStatus" Style="{StaticResource Caption}" Margin="0,8,0,0"
-                         TextWrapping="Wrap" />
-            </StackPanel>
-          </Border>
-
+          <Border x:Name="TitleRulePlugins" Style="{StaticResource TitleRule}" />
+          <TextBlock Style="{StaticResource Caption}" Margin="0,10,0,0"
+                     Text="Les compétences écrites et les connecteurs MCP." />
           <Border Style="{StaticResource Card}" Padding="0" Margin="0,16,0,0">
             <StackPanel>
               <DockPanel Margin="16,15,16,0" LastChildFill="False">
@@ -790,9 +771,111 @@
                          MaxWidth="560" TextWrapping="Wrap" />
             </StackPanel>
           </Border>
+        </StackPanel>
+        <StackPanel x:Name="PaneMemoire" Visibility="Collapsed">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE9D5;" FontFamily="{StaticResource Icons}" FontSize="18"
+                       Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
+            <TextBlock Text="Mémoire et données" Style="{StaticResource PageTitle}" Margin="10,0,0,0" />
+          </StackPanel>
+          <Border x:Name="TitleRuleMemoire" Style="{StaticResource TitleRule}" />
+          <TextBlock Style="{StaticResource Caption}" Margin="0,10,0,0"
+                     Text="Le coffre de notes, les comptes connectés et la sauvegarde du profil." />
+          <TextBlock Text="Dossier des notes" Style="{StaticResource SectionTitle}" Margin="0,22,0,4" />
+          <TextBlock x:Name="BrainPath" Style="{StaticResource Caption}" Margin="0,6,0,0" />
+          <TextBlock x:Name="BrainStatus" Style="{StaticResource Caption}" Margin="0,4,0,0" />
+          <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+            <Button x:Name="BrainOpen" Style="{StaticResource SecondaryButton}" Content="Ouvrir le dossier" />
+            <Button x:Name="BrainSync" Style="{StaticResource SecondaryButton}" Content="Synchroniser"
+                    Margin="8,0,0,0" />
+          </StackPanel>
+          <Border Style="{StaticResource Hairline}" Margin="0,24,0,0" />
+          <TextBlock Text="Comptes connectés" Style="{StaticResource SectionTitle}" Margin="0,22,0,4" />
+          <TextBlock Text="Compte Google" Style="{StaticResource SectionTitle}" Margin="0,22,0,4" />
+          <TextBlock Style="{StaticResource Caption}"
+                     Text="Facultatif : il garde ton profil pour le retrouver sur un autre ordinateur." />
+          <TextBlock x:Name="AccountStatus" Style="{StaticResource Caption}" Margin="0,8,0,0"
+                     Foreground="{DynamicResource Ink}" Text="" />
+          <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+            <Button x:Name="AccountSignIn" Style="{StaticResource PrimaryButton}"
+                    Content="Se connecter avec Google" />
+            <Button x:Name="AccountSignOut" Style="{StaticResource GhostButton}"
+                    FontFamily="{StaticResource Ui}" FontSize="12"
+                    Content="Se déconnecter" Margin="8,0,0,0" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+            <Button x:Name="AccountSend" Style="{StaticResource SecondaryButton}" Content="Envoyer mon profil" />
+            <Button x:Name="AccountFetch" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0"
+                    Content="Récupérer mon profil" />
+          </StackPanel>
+          <TextBlock Style="{StaticResource Caption}" Margin="0,6,0,0"
+                     Text="Le profil, c'est le prénom, la classe, le ton des réponses et la taille du texte — rien d'autre ne quitte l'ordinateur." />
 
           <Border Style="{StaticResource Hairline}" Margin="0,24,0,0" />
-          <TextBlock Text="Diagnostic" Style="{StaticResource SectionTitle}" Margin="0,22,0,4" />
+          <TextBlock Text="Todoist" Style="{StaticResource SectionTitle}" Margin="0,22,0,4" />
+          <TextBlock Style="{StaticResource Caption}"
+                     Text="Un clic, une autorisation dans ton navigateur : Jarvis lit tes tâches et peut en ajouter." />
+          <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+            <Button x:Name="TodoistConnect" Style="{StaticResource PrimaryButton}"
+                    Content="Se connecter avec Todoist" />
+            <Button x:Name="TodoistDisconnect" Style="{StaticResource GhostButton}"
+                    FontFamily="{StaticResource Ui}" FontSize="12"
+                    Content="Se déconnecter" Margin="8,0,0,0" />
+          </StackPanel>
+          <TextBlock x:Name="TodoistStatus" Style="{StaticResource Caption}" Margin="0,6,0,0"
+                     MaxWidth="560" Text="Non connecté." />
+
+          <TextBlock Text="Notion" Style="{StaticResource SectionTitle}" Margin="0,22,0,4" />
+          <TextBlock Style="{StaticResource Caption}"
+                     Text="Tu autorises Jarvis depuis ton navigateur, puis tu partages les pages de cours avec l'intégration." />
+          <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+            <Button x:Name="NotionConnect" Style="{StaticResource PrimaryButton}"
+                    Content="Se connecter avec Notion" />
+            <Button x:Name="NotionDisconnect" Style="{StaticResource GhostButton}"
+                    FontFamily="{StaticResource Ui}" FontSize="12"
+                    Content="Se déconnecter" Margin="8,0,0,0" />
+          </StackPanel>
+          <TextBlock x:Name="NotionStatus" Style="{StaticResource Caption}" Margin="0,6,0,0"
+                     MaxWidth="560" Text="Non connecté." />
+
+          <Border Style="{StaticResource Hairline}" Margin="0,24,0,0" />
+          <TextBlock Text="Connexions" Style="{StaticResource SectionTitle}" Margin="0,22,0,4" />
+          <TextBlock Style="{StaticResource Caption}"
+                     Text="L'état de tout ce qui relie Jarvis au dehors, d'après tes réglages enregistrés." />
+          <StackPanel x:Name="ConnectionsList" Margin="0,10,0,0" />
+          <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+            <Button x:Name="ConnectionsCheck" Style="{StaticResource SecondaryButton}"
+                    Content="Vérifier maintenant" />
+            <TextBlock x:Name="ConnectionsStatus" Style="{StaticResource Caption}" Margin="12,0,0,0"
+                       MaxWidth="380" VerticalAlignment="Center" />
+          </StackPanel>
+          <Border Style="{StaticResource Hairline}" Margin="0,24,0,0" />
+          <Border Style="{StaticResource Card}" Padding="16" Margin="0,24,0,0">
+            <StackPanel>
+              <TextBlock Text="Sauvegarde en ligne" Style="{StaticResource SectionTitle}" />
+              <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,0"
+                         Text="Ton profil et tes réglages partent dans ton projet Supabase. Aucune clé d'API ne monte : elles restent dans le coffre local." />
+              <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                <Button x:Name="CloudPush" Style="{StaticResource SecondaryButton}" Content="Envoyer" />
+                <Button x:Name="CloudPull" Style="{StaticResource SecondaryButton}" Content="Restaurer"
+                        Margin="8,0,0,0" />
+                <Button x:Name="CloudOpen" Style="{StaticResource QuietButton}" Content="Ouvrir Supabase"
+                        Margin="8,0,0,0" />
+              </StackPanel>
+              <TextBlock x:Name="CloudStatus" Style="{StaticResource Caption}" Margin="0,8,0,0"
+                         TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+        <StackPanel x:Name="PaneDiagnostic" Visibility="Collapsed">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE9D9;" FontFamily="{StaticResource Icons}" FontSize="18"
+                       Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
+            <TextBlock Text="Diagnostic" Style="{StaticResource PageTitle}" Margin="10,0,0,0" />
+          </StackPanel>
+          <Border x:Name="TitleRuleDiagnostic" Style="{StaticResource TitleRule}" />
+          <TextBlock Style="{StaticResource Caption}" Margin="0,10,0,0"
+                     Text="Un rapport court, sans aucune clé d'API." />
           <TextBlock Style="{StaticResource Caption}"
                      Text="Un rapport court : version, système, fournisseur, état de l'ENT, dernière erreur. Les clés d'API n'y figurent jamais." />
           <StackPanel Margin="0,10,0,0">
@@ -803,7 +886,6 @@
                     Margin="0,8,0,0" />
           </StackPanel>
           <TextBlock x:Name="ReportStatus" Style="{StaticResource Caption}" Margin="0,10,0,0" />
-
           <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
             <Button x:Name="AccountPresentation" Style="{StaticResource SecondaryButton}"
                     Content="Présentation du logiciel" />

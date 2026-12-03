@@ -1,5 +1,6 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -22,6 +23,10 @@ public partial class ChatPage : UserControl
     private bool _sendReady;
     private bool _stick = true;
     private DispatcherTimer? _statusTimer;
+    private readonly StringBuilder _thought = new();
+    private bool _thinkExpanded = true;
+    private DispatcherTimer? _thinkClock;
+    private int _thinkSeconds;
 
     public ChatPage(ChatService chat, Action micToggle, RevisionStore revision,
         Action? openSettings = null)
@@ -36,6 +41,11 @@ public partial class ChatPage : UserControl
         _chat.Messages.CollectionChanged += OnMessagesChanged;
         _chat.BusyChanged += busy => Dispatcher.Invoke(() => SetBusy(busy));
         _chat.KeyMissing += () => Dispatcher.Invoke(ShowNoKey);
+        // Le raisonnement et les outils arrivent pendant que Jarvis travaille :
+        // l'élève voit ce qu'il fait au lieu d'attendre devant trois points.
+        _chat.ThinkingStarted += () => Dispatcher.Invoke(BeginThinking);
+        _chat.ThinkingChanged += delta => Dispatcher.Invoke(() => AppendThinking(delta));
+        _chat.StepChanged += step => Dispatcher.Invoke(() => AppendStep(step));
         MicButton.Click += (_, _) => _micToggle();
 
         Input.TextChanged += (_, _) =>
@@ -109,6 +119,127 @@ public partial class ChatPage : UserControl
         Typing.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         StopButton.IsEnabled = busy;
         Motion.Typing(TypingDots, busy);
+        ThinkingTitle.Text = busy ? "Réflexion…" : "Réflexion";
+        if (busy)
+        {
+            // Un compteur honnête : l'élève voit le temps qui passe, plutôt
+            // que de se demander si l'application est bloquée.
+            _thinkSeconds = 0;
+            _thinkClock ??= CreateThinkClock();
+            _thinkClock.Start();
+        }
+        else
+        {
+            _thinkClock?.Stop();
+            // Le panneau ne doit pas rester au-dessus du fil : la trace des
+            // outils reste attachée à la réponse, sous elle.
+            ThinkingCard.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private DispatcherTimer CreateThinkClock()
+    {
+        var clock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        clock.Tick += (_, _) =>
+        {
+            if (!_busy)
+            {
+                clock.Stop();
+                return;
+            }
+            _thinkSeconds++;
+            ThinkingTitle.Text = "Réflexion… " + _thinkSeconds + " s";
+        };
+        return clock;
+    }
+
+    /// <summary>Une nouvelle réponse : la réflexion de la précédente s'efface.</summary>
+    private void BeginThinking()
+    {
+        _thought.Clear();
+        Reasoning.Text = "";
+        Steps.Text = "";
+        ThinkingScroll.Visibility = Visibility.Collapsed;
+        ThinkingChevron.Text = "\uE70D";
+        _thinkExpanded = true;
+        ThinkingTitle.Text = "Réflexion…";
+        ThinkingCard.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>Un morceau de raisonnement : il s'écrit au fil de l'eau.</summary>
+    private void AppendThinking(string delta)
+    {
+        if (delta.Length == 0)
+        {
+            return;
+        }
+        // Un modèle bavard ne doit pas faire grossir la fenêtre sans fin : on
+        // garde la fin du raisonnement, celle qui explique la réponse.
+        _thought.Append(delta);
+        if (_thought.Length > 4000)
+        {
+            _thought.Remove(0, _thought.Length - 4000);
+        }
+        ShowThinking();
+        Reasoning.Text = _thought.ToString().TrimStart();
+        ThinkingScroll.Visibility = _thinkExpanded ? Visibility.Visible : Visibility.Collapsed;
+        if (_thinkExpanded)
+        {
+            ThinkingScroll.ScrollToEnd();
+        }
+    }
+
+    /// <summary>Une étape d'outil : elle s'ajoute sous la réflexion.</summary>
+    private void AppendStep(string step)
+    {
+        if (string.IsNullOrWhiteSpace(step))
+        {
+            return;
+        }
+        ShowThinking();
+        string line = "• " + step.Trim();
+        Steps.Text = Steps.Text.Length == 0 ? line : Steps.Text + "\n" + line;
+        // Les dernières étapes suffisent : au-delà, la carte masquerait le fil.
+        string[] lines = Steps.Text.Split('\n');
+        if (lines.Length > 12)
+        {
+            Steps.Text = string.Join("\n", lines[^12..]);
+        }
+    }
+
+    private void ShowThinking()
+    {
+        if (ThinkingCard.Visibility == Visibility.Visible)
+        {
+            return;
+        }
+        ThinkingCard.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>
+    /// Le panneau de réflexion avec un exemple, pour la capture de contrôle :
+    /// il emprunte le même chemin d'affichage que le direct.
+    /// </summary>
+    internal void PreviewThinking()
+    {
+        SetBusy(true);
+        BeginThinking();
+        AppendThinking("L'élève demande ses devoirs de la semaine. Je dois lire l'ENT, puis " +
+                       "Moodle, avant de répondre : je vérifie l'emploi du temps, puis les " +
+                       "devoirs à rendre, pour ne donner aucune date inventée. ");
+        AppendStep("emploi_du_temps → lundi 8h maths, mardi 10h français");
+        AppendStep("devoirs → DM de maths pour jeudi");
+        AppendStep("moodle → QCM vendredi");
+    }
+
+    /// <summary>Un clic sur l'en-tête replie ou déplie le raisonnement.</summary>
+    private void OnThinkingToggle(object sender, MouseButtonEventArgs e)
+    {
+        _thinkExpanded = !_thinkExpanded;
+        ThinkingChevron.Text = _thinkExpanded ? "\uE70D" : "\uE70E";
+        ThinkingScroll.Visibility = _thinkExpanded && Reasoning.Text.Length > 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
     }
 
     // Le bouton reste gris tant que le champ est vide ou qu'une réponse arrive.

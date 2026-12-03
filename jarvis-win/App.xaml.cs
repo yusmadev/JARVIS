@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -323,7 +322,15 @@ public partial class App : Application
 			Dispatcher.InvokeAsync(() => _ = RunAuraLiveAsync(_auraLive));
 		}
 #endif
-		_chat.Messages.CollectionChanged += OnMessageAdded;
+		// La réponse normale est ajoutée vide puis remplie au fil de l'eau : la
+		// collection seule ne la voyait pas, et la bulle ne servait qu'aux erreurs.
+		_chat.Replied += text => Dispatcher.InvokeAsync(() =>
+		{
+			if (!_main.IsVisible)
+			{
+				ShowBubble(text);
+			}
+		});
 		DispatcherTimer reminderTimer = new DispatcherTimer
 		{
 			Interval = TimeSpan.FromMinutes(30)
@@ -340,6 +347,7 @@ public partial class App : Application
 		{
 			if (_main.IsVisible)
 			{
+				_bubble?.Hide();
 				_orb.Hide();
 			}
 			else
@@ -533,21 +541,6 @@ public partial class App : Application
 	{
 		_bubble?.Hide();
 		_main.ShowChat();
-	}
-
-	private void OnMessageAdded(object? sender, NotifyCollectionChangedEventArgs e)
-	{
-		if (e.Action != NotifyCollectionChangedAction.Add || e.NewItems is not { } added || _main.IsVisible)
-		{
-			return;
-		}
-		foreach (ChatMessage message in added)
-		{
-			if (message.Role == "assistant" && message.Text.Length > 0)
-			{
-				ShowBubble(message.Text);
-			}
-		}
 	}
 
 	private void ShowBubble(string text)

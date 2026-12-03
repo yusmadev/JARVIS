@@ -286,7 +286,8 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
     /// laisse sa réponse partielle plutôt que de tout recommencer.
     /// </summary>
     public async Task<string> StreamAsync(IReadOnlyList<TurnMessage> turns, string systemPrompt,
-        string? preferProvider, Action<string> onDelta, CancellationToken token = default)
+        string? preferProvider, Action<string> onDelta, CancellationToken token = default,
+        Action<string>? onReasoning = null)
     {
         var failures = new List<string>();
         foreach ((string name, string key) in Candidates(preferProvider))
@@ -300,7 +301,7 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
 
             try
             {
-                await StreamProviderAsync(name, key, turns, systemPrompt, Push, token);
+                await StreamProviderAsync(name, key, turns, systemPrompt, Push, onReasoning, token);
                 _answered = Label(name);
                 LlmHealth.Ok(name);
                 return received.ToString().Trim();
@@ -332,7 +333,7 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
                     await Task.Delay(wait + TimeSpan.FromMilliseconds(250), token);
                     try
                     {
-                        await StreamProviderAsync(name, key, turns, systemPrompt, Push, token);
+                        await StreamProviderAsync(name, key, turns, systemPrompt, Push, onReasoning, token);
                         _answered = Label(name);
                         LlmHealth.Ok(name);
                         return received.ToString().Trim();
@@ -364,38 +365,39 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
 
     /// <summary>Envoie le tour au fournisseur, avec le modèle vérifié si celui enregistré a disparu.</summary>
     private async Task StreamProviderAsync(string name, string key, IReadOnlyList<TurnMessage> turns,
-        string systemPrompt, Action<string> onDelta, CancellationToken token)
+        string systemPrompt, Action<string> onDelta, Action<string>? onReasoning, CancellationToken token)
     {
         string model = ModelFor(name);
         try
         {
-            await StreamOnceAsync(name, key, model, turns, systemPrompt, onDelta, token);
+            await StreamOnceAsync(name, key, model, turns, systemPrompt, onDelta, onReasoning, token);
         }
         catch (LlmException ex) when (IsModelUnavailable(ex.Message) && DefaultModel(name) != model)
         {
-            await StreamOnceAsync(name, key, DefaultModel(name), turns, systemPrompt, onDelta, token);
+            await StreamOnceAsync(name, key, DefaultModel(name), turns, systemPrompt, onDelta, onReasoning, token);
         }
     }
 
     private Task StreamOnceAsync(string name, string key, string model, IReadOnlyList<TurnMessage> turns,
-        string systemPrompt, Action<string> onDelta, CancellationToken token) =>
+        string systemPrompt, Action<string> onDelta, Action<string>? onReasoning,
+        CancellationToken token) =>
         name switch
         {
             "groq" => OpenAiStreamAsync("https://api.groq.com/openai/v1/chat/completions", key, model,
-                turns, systemPrompt, onDelta, token),
+                turns, systemPrompt, onDelta, onReasoning, token),
             "cerebras" => OpenAiStreamAsync("https://api.cerebras.ai/v1/chat/completions", key, model,
-                turns, systemPrompt, onDelta, token),
+                turns, systemPrompt, onDelta, onReasoning, token),
             "mistral" => OpenAiStreamAsync("https://api.mistral.ai/v1/chat/completions", key, model,
-                turns, systemPrompt, onDelta, token),
+                turns, systemPrompt, onDelta, onReasoning, token),
             "gemini" => OpenAiStreamAsync(
                 "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", key, model,
-                turns, systemPrompt, onDelta, token),
+                turns, systemPrompt, onDelta, onReasoning, token),
             "openrouter" => OpenAiStreamAsync("https://openrouter.ai/api/v1/chat/completions", key, model,
-                turns, systemPrompt, onDelta, token),
+                turns, systemPrompt, onDelta, onReasoning, token),
             "unorouter" => OpenAiStreamAsync("https://api.unorouter.com/v1/chat/completions", key, model,
-                turns, systemPrompt, onDelta, token),
+                turns, systemPrompt, onDelta, onReasoning, token),
             "ollama" => OpenAiStreamAsync("http://127.0.0.1:11434/v1/chat/completions", key, model,
-                turns, systemPrompt, onDelta, token),
+                turns, systemPrompt, onDelta, onReasoning, token),
             _ => throw new LlmException($"Fournisseur inconnu : {name}."),
         };
 
@@ -437,7 +439,7 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
 
     private async Task OpenAiStreamAsync(string url, string key, string model,
         IReadOnlyList<TurnMessage> turns, string systemPrompt, Action<string> onDelta,
-        CancellationToken token)
+        Action<string>? onReasoning, CancellationToken token)
     {
         var messages = new List<object>
         {
@@ -522,10 +524,24 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
                 {
                     continue;
                 }
-                if (delta.TryGetProperty("reasoning", out JsonElement reasoning) &&
-                    reasoning.ValueKind == JsonValueKind.String)
+                // La réflexion du modèle (gpt-oss, nemotron) arrive à part du
+                // texte : on la transmet pendant qu'elle s'écrit, comme le font
+                // les interfaces grand public. Certains fournisseurs l'appellent
+                // « reasoning », d'autres « reasoning_content ».
+                string? thought = null;
+                if (delta.TryGetProperty("reasoning", out JsonElement reasoning))
                 {
-                    reasoningChars += reasoning.GetString()?.Length ?? 0;
+                    thought = ReasoningText(reasoning);
+                }
+                if (thought is null &&
+                    delta.TryGetProperty("reasoning_content", out JsonElement reasoningContent))
+                {
+                    thought = ReasoningText(reasoningContent);
+                }
+                if (!string.IsNullOrEmpty(thought))
+                {
+                    reasoningChars += thought.Length;
+                    onReasoning?.Invoke(thought);
                 }
                 if (!delta.TryGetProperty("content", out JsonElement content) ||
                     content.ValueKind != JsonValueKind.String)
@@ -550,6 +566,16 @@ public sealed class LlmClient(AppConfig config, SecretStore secrets, ToolBox? to
                     : "réponse vide : le fournisseur n'a rien renvoyé");
         }
     }
+
+    /// <summary>Le texte d'un morceau de raisonnement, si le fournisseur en donne un.</summary>
+    private static string? ReasoningText(JsonElement element) => element.ValueKind switch
+    {
+        JsonValueKind.String => element.GetString(),
+        JsonValueKind.Object when element.TryGetProperty("content", out JsonElement content) &&
+                                   content.ValueKind == JsonValueKind.String
+            => content.GetString(),
+        _ => null,
+    };
 
     /// <summary>Demande au modèle s'il veut appeler un outil.</summary>
     public async Task<ToolTurn> ProposeToolsAsync(IReadOnlyList<TurnMessage> turns, string systemPrompt,

@@ -32,7 +32,12 @@
         <ColumnDefinition Width="Auto" />
       </Grid.ColumnDefinitions>
 
-      <StackPanel Orientation="Horizontal" Margin="20,0,0,0" VerticalAlignment="Center">
+      <StackPanel Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center">
+        <!-- Le rail de navigation se replie : ce bouton le masque, Ctrl+B aussi. -->
+        <Button x:Name="RailToggle" Style="{StaticResource GhostButton}" Content="&#xE700;"
+                Width="34" Height="32" Padding="0" FontSize="13" Margin="0,0,4,0"
+                ToolTip="Masquer le menu (Ctrl+B)"
+                AutomationProperties.Name="Masquer le menu" Click="OnRailToggle" />
         <Image Width="26" Height="26" Source="/Assets/jarvis-icon.png"
                RenderOptions.BitmapScalingMode="HighQuality"
                AutomationProperties.Name="Jarvis" />
@@ -66,11 +71,11 @@
     <!-- Corps : un rail de navigation à gauche, la page à droite. -->
     <Grid Grid.Row="1">
       <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="232" />
+        <ColumnDefinition x:Name="RailColumn" Width="232" />
         <ColumnDefinition Width="*" />
       </Grid.ColumnDefinitions>
 
-      <Border Background="{DynamicResource Sidebar}" BorderBrush="{DynamicResource Line}"
+      <Border x:Name="Sidebar" Background="{DynamicResource Sidebar}" BorderBrush="{DynamicResource Line}"
               BorderThickness="0,0,1,0">
         <Grid>
           <Grid x:Name="NavHost" Margin="14,20,14,0" VerticalAlignment="Top">
@@ -159,7 +164,9 @@
       </Border>
 
       <Border Grid.Column="1" Background="{DynamicResource Bg}">
-        <ContentControl x:Name="Host" />
+        <Grid>
+          <ContentControl x:Name="Host" />
+        </Grid>
       </Border>
     </Grid>
   </Grid>
