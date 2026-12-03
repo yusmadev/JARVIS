@@ -195,7 +195,8 @@
       <!-- Réflexion : le raisonnement et les outils s'affichent au fil de
            l'eau, comme dans les assistants grand public, au lieu de trois
            points muets. La carte monte au-dessus de la réponse dès que son
-           texte commence ; elle se replie d'un clic et disparaît à la fin. -->
+           texte commence, et reste là après la fin, repliée sous son
+           en-tête : un clic la rouvre. -->
       <Grid x:Name="Typing" Grid.Row="1" Margin="32,6,26,8" MaxWidth="980"
             HorizontalAlignment="Stretch" Visibility="Collapsed">
         <StackPanel x:Name="ThinkDock">
@@ -205,23 +206,46 @@
                   BorderThickness="1" CornerRadius="12" Padding="12,9"
                   AutomationProperties.Name="Raisonnement de Jarvis">
             <StackPanel>
-              <Grid x:Name="ThinkingHeader" Background="Transparent" Cursor="Hand"
-                    MouseLeftButtonUp="OnThinkingToggle"
-                    AutomationProperties.Name="Replier le raisonnement">
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition Width="Auto" />
-                  <ColumnDefinition Width="*" />
-                  <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Text="&#xE945;" FontFamily="{StaticResource Icons}" FontSize="11"
-                           Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
-                <TextBlock x:Name="ThinkingTitle" Grid.Column="1" Text="Réflexion…"
-                           FontSize="11.5" FontWeight="SemiBold" Margin="7,0,0,0"
-                           VerticalAlignment="Center" Foreground="{DynamicResource Muted}" />
-                <TextBlock x:Name="ThinkingChevron" Grid.Column="2" Text="&#xE70D;"
-                           FontFamily="{StaticResource Icons}" FontSize="9"
-                           Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
-              </Grid>
+              <!-- Un bouton, pas une zone cliquable au clavier seulement :
+                   l'en-tête se replie et se rouvre aussi au clavier et par
+                   l'accessibilité, après la fin de la réponse. -->
+              <Button x:Name="ThinkingHeader" Background="Transparent"
+                      Padding="0" BorderThickness="0" Cursor="Hand"
+                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                      FocusVisualStyle="{StaticResource FocusRing}"
+                      Click="OnThinkingToggle"
+                      AutomationProperties.Name="Replier le raisonnement">
+                <Button.Template>
+                  <ControlTemplate TargetType="Button">
+                    <Border x:Name="Shell" Background="{TemplateBinding Background}"
+                            CornerRadius="8" Padding="{TemplateBinding Padding}">
+                      <ContentPresenter HorizontalAlignment="Stretch"
+                                        VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsMouseOver" Value="True">
+                        <Setter TargetName="Shell" Property="Background"
+                                Value="{DynamicResource HoverFill}" />
+                      </Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </Button.Template>
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <TextBlock Text="&#xE945;" FontFamily="{StaticResource Icons}" FontSize="11"
+                             Foreground="{DynamicResource Accent}" VerticalAlignment="Center" />
+                  <TextBlock x:Name="ThinkingTitle" Grid.Column="1" Text="Réflexion…"
+                             FontSize="11.5" FontWeight="SemiBold" Margin="7,0,0,0"
+                             VerticalAlignment="Center" Foreground="{DynamicResource Muted}" />
+                  <TextBlock x:Name="ThinkingChevron" Grid.Column="2" Text="&#xE70D;"
+                             FontFamily="{StaticResource Icons}" FontSize="9"
+                             Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
+                </Grid>
+              </Button>
               <ScrollViewer x:Name="ThinkingScroll" MaxHeight="132" Margin="0,7,0,0"
                             VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
                 <TextBlock x:Name="Reasoning" FontSize="12" LineHeight="18" TextWrapping="Wrap"

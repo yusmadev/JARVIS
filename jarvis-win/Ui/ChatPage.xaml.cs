@@ -2,6 +2,7 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Text;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
@@ -122,9 +123,9 @@ public partial class ChatPage : UserControl
         Typing.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         StopButton.IsEnabled = busy;
         Motion.Typing(TypingDots, busy);
-        ThinkingTitle.Text = busy ? "Réflexion…" : "Réflexion";
         if (busy)
         {
+            ThinkingTitle.Text = "Réflexion…";
             // Un compteur honnête : l'élève voit le temps qui passe, plutôt
             // que de se demander si l'application est bloquée.
             _thinkSeconds = 0;
@@ -134,8 +135,9 @@ public partial class ChatPage : UserControl
         else
         {
             _thinkClock?.Stop();
-            // La carte s'efface à la fin : le fil garde la réponse seule.
-            ThinkingCard.Visibility = Visibility.Collapsed;
+            // La carte reste au-dessus de la réponse, repliée sous son
+            // en-tête : un clic la rouvre après coup.
+            CollapseThinking();
         }
     }
 
@@ -165,8 +167,10 @@ public partial class ChatPage : UserControl
         Reasoning.Text = "";
         Steps.Text = "";
         ThinkingScroll.Visibility = Visibility.Collapsed;
-        ThinkingChevron.Text = "\uE70D";
+        Steps.Visibility = Visibility.Visible;
+        ThinkingChevron.Text = "\uE70E";
         _thinkExpanded = true;
+        AutomationProperties.SetName(ThinkingHeader, "Replier le raisonnement");
         ThinkingTitle.Text = "Réflexion…";
         ThinkingCard.Visibility = Visibility.Collapsed;
     }
@@ -293,13 +297,46 @@ public partial class ChatPage : UserControl
     }
 
     /// <summary>Un clic sur l'en-tête replie ou déplie le raisonnement.</summary>
-    private void OnThinkingToggle(object sender, MouseButtonEventArgs e)
+    private void OnThinkingToggle(object sender, RoutedEventArgs e)
     {
         _thinkExpanded = !_thinkExpanded;
-        ThinkingChevron.Text = _thinkExpanded ? "\uE70D" : "\uE70E";
+        ThinkingChevron.Text = _thinkExpanded ? "\uE70E" : "\uE70D";
         ThinkingScroll.Visibility = _thinkExpanded && Reasoning.Text.Length > 0
             ? Visibility.Visible
             : Visibility.Collapsed;
+        Steps.Visibility = _thinkExpanded && Steps.Text.Length > 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        AutomationProperties.SetName(ThinkingHeader,
+            _thinkExpanded ? "Replier le raisonnement" : "Déplier le raisonnement");
+        if (_thinkExpanded && Reasoning.Text.Length > 0)
+        {
+            ThinkingScroll.ScrollToEnd();
+        }
+    }
+
+    /// <summary>
+    /// La réponse est finie : la carte reste dans le fil, repliée sous son
+    /// en-tête. L'en-tête devient « Déplier le raisonnement » et le clic
+    /// rouvre le raisonnement et les outils.
+    /// </summary>
+    private void CollapseThinking()
+    {
+        if (ThinkingCard.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+        // La réponse vient d'arriver : la carte prend sa place au-dessus
+        // d'elle si le premier mot l'a devancée.
+        AttachThinking();
+        _thinkExpanded = false;
+        ThinkingScroll.Visibility = Visibility.Collapsed;
+        Steps.Visibility = Visibility.Collapsed;
+        ThinkingChevron.Text = "\uE70D";
+        AutomationProperties.SetName(ThinkingHeader, "Déplier le raisonnement");
+        ThinkingTitle.Text = _thinkSeconds > 0
+            ? "Réflexion · " + _thinkSeconds + " s"
+            : "Réflexion";
     }
 
     // Le bouton reste gris tant que le champ est vide ou qu'une réponse arrive.
@@ -366,6 +403,8 @@ public partial class ChatPage : UserControl
         // La carte quitte la réponse effacée avant que le fil ne disparaisse.
         ParkThinking();
         _chat.Reset();
+        // La discussion neuve ne garde pas la réflexion de la précédente.
+        BeginThinking();
         Input.Clear();
         UpdateEmpty();
         FocusInput();
