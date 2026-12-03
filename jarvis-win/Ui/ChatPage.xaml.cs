@@ -27,6 +27,9 @@ public partial class ChatPage : UserControl
     private bool _thinkExpanded = true;
     private DispatcherTimer? _thinkClock;
     private int _thinkSeconds;
+    // La carte de réflexion vit au bas du fil pendant le raisonnement, puis
+    // dans la réponse qu'elle prépare : au-dessus du texte, jamais dessous.
+    private ContentControl? _thinkHost;
 
     public ChatPage(ChatService chat, Action micToggle, RevisionStore revision,
         Action? openSettings = null)
@@ -131,8 +134,7 @@ public partial class ChatPage : UserControl
         else
         {
             _thinkClock?.Stop();
-            // Le panneau ne doit pas rester au-dessus du fil : la trace des
-            // outils reste attachée à la réponse, sous elle.
+            // La carte s'efface à la fin : le fil garde la réponse seule.
             ThinkingCard.Visibility = Visibility.Collapsed;
         }
     }
@@ -156,6 +158,9 @@ public partial class ChatPage : UserControl
     /// <summary>Une nouvelle réponse : la réflexion de la précédente s'efface.</summary>
     private void BeginThinking()
     {
+        // La carte de la réponse précédente revient au bas du fil : sans ça,
+        // elle resterait dans l'ancien message et la nouvelle n'en aurait plus.
+        ParkThinking();
         _thought.Clear();
         Reasoning.Text = "";
         Steps.Text = "";
@@ -214,6 +219,55 @@ public partial class ChatPage : UserControl
             return;
         }
         ThinkingCard.Visibility = Visibility.Visible;
+        // La réponse est déjà là, par exemple un raisonnement tardif : la
+        // carte prend tout de suite sa place au-dessus du texte.
+        AttachThinking();
+    }
+
+    /// <summary>
+    /// Le raisonnement prend sa place au-dessus de la réponse qu'il prépare :
+    /// la carte quitte le bas du fil pour la première ligne du message.
+    /// </summary>
+    private void AttachThinking()
+    {
+        if (ThinkingCard.Visibility != Visibility.Visible || List.Items.Count == 0)
+        {
+            return;
+        }
+        int index = List.Items.Count - 1;
+        if (List.Items[index] is not ChatMessage { Role: "assistant" } ||
+            List.ItemContainerGenerator.ContainerFromIndex(index) is not ContentPresenter presenter)
+        {
+            return;
+        }
+        presenter.ApplyTemplate();
+        if (presenter.ContentTemplate?.FindName("ThinkHost", presenter) is not ContentControl host ||
+            host == _thinkHost)
+        {
+            return;
+        }
+        ParkThinking();
+        if (ThinkingCard.Parent is Panel dock)
+        {
+            dock.Children.Remove(ThinkingCard);
+        }
+        host.Content = ThinkingCard;
+        _thinkHost = host;
+    }
+
+    /// <summary>La carte revient au bas du fil, prête pour la réponse suivante.</summary>
+    private void ParkThinking()
+    {
+        if (_thinkHost is null)
+        {
+            return;
+        }
+        _thinkHost.Content = null;
+        _thinkHost = null;
+        if (ThinkingCard.Parent != ThinkDock)
+        {
+            ThinkDock.Children.Insert(0, ThinkingCard);
+        }
     }
 
     /// <summary>
@@ -222,14 +276,20 @@ public partial class ChatPage : UserControl
     /// </summary>
     internal void PreviewThinking()
     {
+        // La capture montre la scène réelle : une question, la réflexion, puis
+        // la réponse — la carte se range au-dessus du texte, pas sous le fil.
+        _chat.Messages.Add(new ChatMessage("user", "Explique-moi la photosynthèse simplement."));
+        _chat.Messages.Add(new ChatMessage("assistant",
+            "La photosynthèse permet à la plante de fabriquer son alimentation à partir " +
+            "de lumière, d'eau et de dioxyde de carbone. La chlorophylle capte la lumière, " +
+            "puis la plante fabrique du glucose et libère de l'oxygène."));
         SetBusy(true);
         BeginThinking();
-        AppendThinking("L'élève demande ses devoirs de la semaine. Je dois lire l'ENT, puis " +
-                       "Moodle, avant de répondre : je vérifie l'emploi du temps, puis les " +
-                       "devoirs à rendre, pour ne donner aucune date inventée. ");
-        AppendStep("emploi_du_temps → lundi 8h maths, mardi 10h français");
-        AppendStep("devoirs → DM de maths pour jeudi");
-        AppendStep("moodle → QCM vendredi");
+        AppendThinking("L'élève demande une explication de cours sur la photosynthèse. " +
+                       "Aucune donnée de l'école n'est nécessaire : je réponds en deux " +
+                       "phrases, sans appeler l'ENT ni Moodle. ");
+        AppendStep("notion → lumière + eau + dioxyde de carbone → glucose + oxygène");
+        Dispatcher.BeginInvoke(new Action(AttachThinking), DispatcherPriority.Loaded);
     }
 
     /// <summary>Un clic sur l'en-tête replie ou déplie le raisonnement.</summary>
@@ -269,6 +329,9 @@ public partial class ChatPage : UserControl
             {
                 Motion.MessageIn(row);
             }
+            // Le premier mot de la réponse arrive : la carte de réflexion
+            // monte au-dessus du texte au lieu de rester sous le fil.
+            AttachThinking();
         }));
     }
 
@@ -300,6 +363,8 @@ public partial class ChatPage : UserControl
             return;
         }
         Search.Clear();
+        // La carte quitte la réponse effacée avant que le fil ne disparaisse.
+        ParkThinking();
         _chat.Reset();
         Input.Clear();
         UpdateEmpty();

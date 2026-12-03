@@ -83,7 +83,7 @@
     </Border>
 
     <!-- Messages : une colonne de lecture étroite, centrée. La réflexion
-         prend sa place sous le fil au lieu de le recouvrir. -->
+         prend sa place dans le fil, au-dessus de la réponse qu'elle prépare. -->
     <Grid Grid.Row="2" Margin="0,10,0,0">
       <Grid.RowDefinitions>
         <RowDefinition Height="*" />
@@ -112,6 +112,10 @@
                   <Grid Grid.Column="1">
                     <!-- Réponse : la voix de Jarvis, en Inter, sans cadre. -->
                     <StackPanel x:Name="Answer" HorizontalAlignment="Left">
+                      <!-- La carte de réflexion se range ici, au-dessus du
+                           texte : le raisonnement se lit avant la réponse. -->
+                      <ContentControl x:Name="ThinkHost" Focusable="False"
+                                      HorizontalAlignment="Stretch" />
                       <!-- Une réponse très longue reste lisible d'un coup d'œil :
                            on en montre le début, « Voir plus » déplie le reste. -->
                       <Border x:Name="BodyClip" MaxHeight="420" ClipToBounds="True">
@@ -190,11 +194,11 @@
 
       <!-- Réflexion : le raisonnement et les outils s'affichent au fil de
            l'eau, comme dans les assistants grand public, au lieu de trois
-           points muets. Le panneau se replie d'un clic et disparaît quand la
-           réponse est écrite. -->
+           points muets. La carte monte au-dessus de la réponse dès que son
+           texte commence ; elle se replie d'un clic et disparaît à la fin. -->
       <Grid x:Name="Typing" Grid.Row="1" Margin="32,6,26,8" MaxWidth="980"
             HorizontalAlignment="Stretch" Visibility="Collapsed">
-        <StackPanel>
+        <StackPanel x:Name="ThinkDock">
           <Border x:Name="ThinkingCard" Visibility="Collapsed" MaxWidth="720"
                   HorizontalAlignment="Left" Margin="0,0,0,8"
                   Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}"
