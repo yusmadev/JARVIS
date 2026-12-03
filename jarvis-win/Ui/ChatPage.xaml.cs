@@ -1,8 +1,6 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
-using System.Text;
 using System.Windows;
-using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
@@ -24,13 +22,11 @@ public partial class ChatPage : UserControl
     private bool _sendReady;
     private bool _stick = true;
     private DispatcherTimer? _statusTimer;
-    private readonly StringBuilder _thought = new();
-    private bool _thinkExpanded = true;
+    // Le raisonnement de la réponse en cours, et la réponse qui porte sa carte
+    // dès son premier mot : chaque réponse garde la sienne, ouverte ou repliée.
+    private ThinkingState? _thinking;
+    private ChatMessage? _thinkingReply;
     private DispatcherTimer? _thinkClock;
-    private int _thinkSeconds;
-    // La carte de réflexion vit au bas du fil pendant le raisonnement, puis
-    // dans la réponse qu'elle prépare : au-dessus du texte, jamais dessous.
-    private ContentControl? _thinkHost;
 
     public ChatPage(ChatService chat, Action micToggle, RevisionStore revision,
         Action? openSettings = null)
@@ -125,10 +121,8 @@ public partial class ChatPage : UserControl
         Motion.Typing(TypingDots, busy);
         if (busy)
         {
-            ThinkingTitle.Text = "Réflexion…";
             // Un compteur honnête : l'élève voit le temps qui passe, plutôt
             // que de se demander si l'application est bloquée.
-            _thinkSeconds = 0;
             _thinkClock ??= CreateThinkClock();
             _thinkClock.Start();
         }
@@ -151,127 +145,62 @@ public partial class ChatPage : UserControl
                 clock.Stop();
                 return;
             }
-            _thinkSeconds++;
-            ThinkingTitle.Text = "Réflexion… " + _thinkSeconds + " s";
+            _thinking?.Tick();
         };
         return clock;
     }
 
-    /// <summary>Une nouvelle réponse : la réflexion de la précédente s'efface.</summary>
+    /// <summary>Une réponse neuve : elle a sa propre carte de réflexion.</summary>
     private void BeginThinking()
     {
-        // La carte de la réponse précédente revient au bas du fil : sans ça,
-        // elle resterait dans l'ancien message et la nouvelle n'en aurait plus.
-        ParkThinking();
-        _thought.Clear();
-        Reasoning.Text = "";
-        Steps.Text = "";
-        ThinkingScroll.Visibility = Visibility.Collapsed;
-        Steps.Visibility = Visibility.Visible;
-        ThinkingChevron.Text = "\uE70E";
-        _thinkExpanded = true;
-        AutomationProperties.SetName(ThinkingHeader, "Replier le raisonnement");
-        ThinkingTitle.Text = "Réflexion…";
-        ThinkingCard.Visibility = Visibility.Collapsed;
+        // Rien n'est repris à la réponse précédente : sa carte reste chez
+        // elle, repliée, avec son raisonnement et ses étapes.
+        _thinking = new ThinkingState();
+        _thinkingReply = null;
+        ThinkDockCard.Content = _thinking;
     }
 
     /// <summary>Un morceau de raisonnement : il s'écrit au fil de l'eau.</summary>
     private void AppendThinking(string delta)
     {
-        if (delta.Length == 0)
+        if (_thinking is null)
         {
             return;
         }
-        // Un modèle bavard ne doit pas faire grossir la fenêtre sans fin : on
-        // garde la fin du raisonnement, celle qui explique la réponse.
-        _thought.Append(delta);
-        if (_thought.Length > 4000)
-        {
-            _thought.Remove(0, _thought.Length - 4000);
-        }
-        ShowThinking();
-        Reasoning.Text = _thought.ToString().TrimStart();
-        ThinkingScroll.Visibility = _thinkExpanded ? Visibility.Visible : Visibility.Collapsed;
-        if (_thinkExpanded)
-        {
-            ThinkingScroll.ScrollToEnd();
-        }
+        _thinking.Append(delta);
+        HandOverThinking();
     }
 
     /// <summary>Une étape d'outil : elle s'ajoute sous la réflexion.</summary>
     private void AppendStep(string step)
     {
-        if (string.IsNullOrWhiteSpace(step))
+        if (_thinking is null || string.IsNullOrWhiteSpace(step))
         {
             return;
         }
-        ShowThinking();
-        string line = "• " + step.Trim();
-        Steps.Text = Steps.Text.Length == 0 ? line : Steps.Text + "\n" + line;
-        // Les dernières étapes suffisent : au-delà, la carte masquerait le fil.
-        string[] lines = Steps.Text.Split('\n');
-        if (lines.Length > 12)
-        {
-            Steps.Text = string.Join("\n", lines[^12..]);
-        }
-    }
-
-    private void ShowThinking()
-    {
-        if (ThinkingCard.Visibility == Visibility.Visible)
-        {
-            return;
-        }
-        ThinkingCard.Visibility = Visibility.Visible;
-        // La réponse est déjà là, par exemple un raisonnement tardif : la
-        // carte prend tout de suite sa place au-dessus du texte.
-        AttachThinking();
+        _thinking.AddStep(step.Trim());
+        HandOverThinking();
     }
 
     /// <summary>
-    /// Le raisonnement prend sa place au-dessus de la réponse qu'il prépare :
-    /// la carte quitte le bas du fil pour la première ligne du message.
+    /// La réponse a son premier message : le raisonnement passe chez elle, dans
+    /// sa carte au-dessus du texte. C'est une propriété de données du message
+    /// et non un élément déplacé : rien à retrouver plus tard, et le filtre du
+    /// fil garde la carte telle quelle.
     /// </summary>
-    private void AttachThinking()
+    private void HandOverThinking()
     {
-        if (ThinkingCard.Visibility != Visibility.Visible || List.Items.Count == 0)
+        // Le dernier message du fil, pas la dernière ligne affichée : une
+        // recherche en cours ne donne pas la carte d'une autre réponse.
+        if (_thinking is null || _thinkingReply is not null || _chat.Messages.Count == 0 ||
+            _chat.Messages[^1] is not ChatMessage reply || reply.Role != "assistant")
         {
             return;
         }
-        int index = List.Items.Count - 1;
-        if (List.Items[index] is not ChatMessage { Role: "assistant" } ||
-            List.ItemContainerGenerator.ContainerFromIndex(index) is not ContentPresenter presenter)
-        {
-            return;
-        }
-        presenter.ApplyTemplate();
-        if (presenter.ContentTemplate?.FindName("ThinkHost", presenter) is not ContentControl host ||
-            host == _thinkHost)
-        {
-            return;
-        }
-        ParkThinking();
-        if (ThinkingCard.Parent is Panel dock)
-        {
-            dock.Children.Remove(ThinkingCard);
-        }
-        host.Content = ThinkingCard;
-        _thinkHost = host;
-    }
-
-    /// <summary>La carte revient au bas du fil, prête pour la réponse suivante.</summary>
-    private void ParkThinking()
-    {
-        if (_thinkHost is null)
-        {
-            return;
-        }
-        _thinkHost.Content = null;
-        _thinkHost = null;
-        if (ThinkingCard.Parent != ThinkDock)
-        {
-            ThinkDock.Children.Insert(0, ThinkingCard);
-        }
+        _thinkingReply = reply;
+        reply.Thinking = _thinking;
+        // La carte ne reste pas en double au bas du fil.
+        ThinkDockCard.Content = null;
     }
 
     /// <summary>
@@ -293,26 +222,24 @@ public partial class ChatPage : UserControl
                        "Aucune donnée de l'école n'est nécessaire : je réponds en deux " +
                        "phrases, sans appeler l'ENT ni Moodle. ");
         AppendStep("notion → lumière + eau + dioxyde de carbone → glucose + oxygène");
-        Dispatcher.BeginInvoke(new Action(AttachThinking), DispatcherPriority.Loaded);
     }
 
     /// <summary>Un clic sur l'en-tête replie ou déplie le raisonnement.</summary>
     private void OnThinkingToggle(object sender, RoutedEventArgs e)
     {
-        _thinkExpanded = !_thinkExpanded;
-        ThinkingChevron.Text = _thinkExpanded ? "\uE70E" : "\uE70D";
-        ThinkingScroll.Visibility = _thinkExpanded && Reasoning.Text.Length > 0
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-        Steps.Visibility = _thinkExpanded && Steps.Text.Length > 0
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-        AutomationProperties.SetName(ThinkingHeader,
-            _thinkExpanded ? "Replier le raisonnement" : "Déplier le raisonnement");
-        if (_thinkExpanded && Reasoning.Text.Length > 0)
+        if (sender is not FrameworkElement { DataContext: ThinkingState state })
         {
-            ThinkingScroll.ScrollToEnd();
+            return;
         }
+        state.Toggle();
+        if (!state.Expanded || sender is not FrameworkElement card ||
+            card.FindName("ThinkingScroll") is not ScrollViewer view)
+        {
+            return;
+        }
+        // La mise en page mesure le raisonnement à la prochaine image : on
+        // défile alors jusqu'à la fin, là où la réponse se prépare.
+        view.Dispatcher.BeginInvoke(new Action(view.ScrollToEnd), DispatcherPriority.Loaded);
     }
 
     /// <summary>
@@ -322,21 +249,28 @@ public partial class ChatPage : UserControl
     /// </summary>
     private void CollapseThinking()
     {
-        if (ThinkingCard.Visibility != Visibility.Visible)
+        if (_thinking is null)
         {
             return;
         }
-        // La réponse vient d'arriver : la carte prend sa place au-dessus
-        // d'elle si le premier mot l'a devancée.
-        AttachThinking();
-        _thinkExpanded = false;
-        ThinkingScroll.Visibility = Visibility.Collapsed;
-        Steps.Visibility = Visibility.Collapsed;
-        ThinkingChevron.Text = "\uE70D";
-        AutomationProperties.SetName(ThinkingHeader, "Déplier le raisonnement");
-        ThinkingTitle.Text = _thinkSeconds > 0
-            ? "Réflexion · " + _thinkSeconds + " s"
-            : "Réflexion";
+        // Rien n'est arrivé : une carte vide n'a pas sa place au bas du fil.
+        if (!_thinking.Visible)
+        {
+            ThinkDockCard.Content = null;
+            _thinking = null;
+            return;
+        }
+        // Une réponse en erreur n'a pas eu de premier mot : la carte prend sa
+        // place au-dessus de ce message plutôt que de rester sous le fil.
+        HandOverThinking();
+        _thinking.Finish();
+        if (_thinkingReply is null)
+        {
+            // La réponse a été retirée (Stop sur une réponse vide) : sa carte
+            // part avec elle, au lieu de rester seule sous le fil.
+            ThinkDockCard.Content = null;
+        }
+        _thinking = null;
     }
 
     // Le bouton reste gris tant que le champ est vide ou qu'une réponse arrive.
@@ -368,7 +302,7 @@ public partial class ChatPage : UserControl
             }
             // Le premier mot de la réponse arrive : la carte de réflexion
             // monte au-dessus du texte au lieu de rester sous le fil.
-            AttachThinking();
+            HandOverThinking();
         }));
     }
 
@@ -401,7 +335,9 @@ public partial class ChatPage : UserControl
         }
         Search.Clear();
         // La carte quitte la réponse effacée avant que le fil ne disparaisse.
-        ParkThinking();
+        _thinking = null;
+        _thinkingReply = null;
+        ThinkDockCard.Content = null;
         _chat.Reset();
         // La discussion neuve ne garde pas la réflexion de la précédente.
         BeginThinking();

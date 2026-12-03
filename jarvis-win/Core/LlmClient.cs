@@ -76,6 +76,27 @@ public sealed class ChatMessage : INotifyPropertyChanged
         }
     }
 
+    private ThinkingState? _thinking;
+
+    /// <summary>
+    /// Le raisonnement de cette réponse : sa carte, ouverte pendant qu'elle se
+    /// prépare puis repliée. Nul pour les questions, les réponses sans
+    /// raisonnement et les fils restaurés — comme la trace des outils.
+    /// </summary>
+    public ThinkingState? Thinking
+    {
+        get => _thinking;
+        set
+        {
+            if (ReferenceEquals(_thinking, value))
+            {
+                return;
+            }
+            _thinking = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Thinking)));
+        }
+    }
+
     public DateTime SentAt { get; init; } = DateTime.Now;
 
     public event PropertyChangedEventHandler? PropertyChanged;

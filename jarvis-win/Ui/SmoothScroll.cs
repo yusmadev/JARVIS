@@ -39,6 +39,38 @@ public static class SmoothScroll
     public static double GetStep(DependencyObject element) =>
         (double)element.GetValue(StepProperty);
 
+    /// <summary>
+    /// La fin d'un texte qui grandit, par exemple un raisonnement : la vue
+    /// suit sa fin. La carte se lie ainsi à son état, sans retrouver ses
+    /// éléments par leur nom dans le modèle du message.
+    /// </summary>
+    public static readonly DependencyProperty TailProperty =
+        DependencyProperty.RegisterAttached("Tail", typeof(string), typeof(SmoothScroll),
+            new PropertyMetadata(null, OnTailChanged));
+
+    public static void SetTail(DependencyObject element, string? value) =>
+        element.SetValue(TailProperty, value);
+
+    public static string? GetTail(DependencyObject element) =>
+        (string?)element.GetValue(TailProperty);
+
+    private static void OnTailChanged(DependencyObject element, DependencyPropertyChangedEventArgs e)
+    {
+        if (element is not ScrollViewer view || e.NewValue is not string)
+        {
+            return;
+        }
+        // Le texte vient de changer : la mise en page le mesure à la prochaine
+        // image, donc on ne défile qu'une fois qu'il a grandi.
+        view.Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (view.IsVisible && view.ScrollableHeight > 0)
+            {
+                view.ScrollToEnd();
+            }
+        }), DispatcherPriority.Loaded);
+    }
+
     private static readonly DependencyProperty GlideProperty =
         DependencyProperty.RegisterAttached("Glide", typeof(GlideState), typeof(SmoothScroll));
 
